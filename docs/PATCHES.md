@@ -87,9 +87,9 @@ overlay-derived, or still need separate provenance review.
 - [`zstd-clang-cl-bmi2-detection.patch`](../other/zstd-clang-cl-bmi2-detection.patch) (apply root: `third_party/zstd/src`) - Keeps clang-cl AVX2 builds on zstd's runtime BMI2 dispatch unless `-mbmi2` is explicitly enabled.
 - [`v8-remove-local-sse2-override.patch`](../other/v8-remove-local-sse2-override.patch) (apply root: `v8`)
 - [`v8-linux-snapshot-toolchain.patch`](../other/v8-linux-snapshot-toolchain.patch) (apply root: `v8`)
-- [`angle-fallbacks-angle.patch`](../other/angle-fallbacks-angle.patch) (apply root: `third_party/angle`) — Restores ANGLE's Direct3D 9 backend (renderer, HLSL 3.0 shader output and build wiring), ported to the ANGLE revision of Chromium `158.0.8127.41`. Reports why a D3D renderer failed to initialise instead of a bare "No available renderers". On Linux, no longer refuses the OpenGL ES platform on Intel and NVIDIA drivers under GLX, which is the only one available on drivers that stop at OpenGL 2.1.
+- [`angle-fallbacks-angle.patch`](../other/angle-fallbacks-angle.patch) (apply root: `third_party/angle`) — Restores ANGLE's Direct3D 9 renderer, HLSL 3.0 shader output and build wiring for Chromium `159.0.8154.36`. Reports the reason each D3D renderer failed to initialise. On Linux, allows the OpenGL ES fallback on Intel and NVIDIA GLX drivers when desktop OpenGL is unavailable.
 - [`angle-lockfree.patch`](../other/SSE2/angle-lockfree.patch) (apply root: `third_party/angle/src`; condition: `sse2`) - Fails the build if `std::atomic<uint64_t>` is not lock-free, which on 32-bit x86 needs an i586 or newer baseline for `cmpxchg8b`.
-- [`perfetto-generated-header-build-order.patch`](../other/perfetto-generated-header-build-order.patch) (apply root: `third_party/perfetto`) - Backport of Perfetto [`acafa5de`](https://github.com/google/perfetto/commit/acafa5dedfd6fb10a6bd04fd9426e42db51c1a3f) ("fix generated header build order with newer GN") to the Perfetto revision Chromium `158.0.8127.106` pins. Moves the proto libraries whose generated headers a target's own headers include from `deps` to `public_deps`, so that dependents wait for those headers to be generated; without it a build can fail at random with `'protos/perfetto/...pbzero.h' file not found`. Drop it once Chromium rolls Perfetto past that commit.
+- [`perfetto-generated-header-build-order.patch`](../other/perfetto-generated-header-build-order.patch) (apply root: `third_party/perfetto`) — Backports [Perfetto's generated-header build-order fix](https://github.com/google/perfetto/commit/acafa5dedfd6fb10a6bd04fd9426e42db51c1a3f) to Chromium `159.0.8154.36` so dependent targets wait for generated proto headers.
 
 ### 10 - Media, codecs, and third_party-facing browser glue.
 
@@ -165,6 +165,7 @@ overlay-derived, or still need separate provenance review.
 - [`enable-chrome-labs-by-default.patch`](../other/enable-chrome-labs-by-default.patch)
 - [`enable-whats-new-by-default.patch`](../other/enable-whats-new-by-default.patch)
 - [`fix-policy-templates.patch`](../other/fix-policy-templates.patch)
+  Linux Thorium reads system policies from `/etc/thorium/policies/`. Before upgrading from M158, deploy Thorium's mandatory policies in `managed/` and recommended policies in `recommended/` under that directory. If you use enterprise enrollment, deploy Thorium's enrollment settings in `enrollment/`. Device trust also uses that directory for its signing key.
 - [`ftp-support-thorium.patch`](../other/ftp-support-thorium.patch)
 - [`GPC.patch`](../other/GPC.patch)
   Keeps Thorium's default-enabled `enable_gpc` preference and settings UI, using M154's shared GPC predicate for headers and Navigator APIs, including workers. The API remains exposed when disabled and reports the effective signal state.

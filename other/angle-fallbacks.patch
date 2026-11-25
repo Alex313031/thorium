@@ -1,8 +1,8 @@
 diff --git a/chrome/browser/about_flags.cc b/chrome/browser/about_flags.cc
-index 0f43cb2..c74fd51 100644
+index ac9ff09a79559..d43bca96444d9 100644
 --- a/chrome/browser/about_flags.cc
 +++ b/chrome/browser/about_flags.cc
-@@ -605,6 +605,8 @@ const FeatureEntry::Choice kUseAngleChoicesWindows[] = {
+@@ -608,6 +608,8 @@ const FeatureEntry::Choice kUseAngleChoicesWindows[] = {
      {flag_descriptions::kUseAngleDefault, "", ""},
      {flag_descriptions::kUseAngleD3D11, switches::kUseANGLE,
       gl::kANGLEImplementationD3D11Name},
@@ -12,10 +12,10 @@ index 0f43cb2..c74fd51 100644
       gl::kANGLEImplementationD3D11WarpName}};
  #elif BUILDFLAG(IS_ANDROID)
 diff --git a/chrome/browser/flag_descriptions.h b/chrome/browser/flag_descriptions.h
-index ccecbad..489a81c 100644
+index 9c521986b1787..59226003a672d 100644
 --- a/chrome/browser/flag_descriptions.h
 +++ b/chrome/browser/flag_descriptions.h
-@@ -7315,6 +7315,7 @@ inline constexpr char kUseAngleDescriptionWindows[] =
+@@ -7380,6 +7380,7 @@ inline constexpr char kUseAngleDescriptionWindows[] =
      "computers by default.";
  
  inline constexpr char kUseAngleD3D11[] = "D3D11";
@@ -24,10 +24,10 @@ index ccecbad..489a81c 100644
  
  inline constexpr char kUseWaitableSwapChainName[] = "Use waitable swap chains";
 diff --git a/components/viz/common/features.cc b/components/viz/common/features.cc
-index ce726a8..9ae43aa 100644
+index 9c7c8ee8fc5a2..f7e852970f5b5 100644
 --- a/components/viz/common/features.cc
 +++ b/components/viz/common/features.cc
-@@ -568,11 +568,12 @@ bool ShouldRemoveRedirectionBitmap() {
+@@ -576,11 +576,12 @@ bool ShouldRemoveRedirectionBitmap() {
      return false;
    }
  
@@ -43,10 +43,10 @@ index ce726a8..9ae43aa 100644
    }
  
 diff --git a/gpu/config/gpu_info_collector.cc b/gpu/config/gpu_info_collector.cc
-index 8b3210f..bd6d6c6 100644
+index 0e75000d9ca5e..4303718cc11f4 100644
 --- a/gpu/config/gpu_info_collector.cc
 +++ b/gpu/config/gpu_info_collector.cc
-@@ -91,7 +91,11 @@ scoped_refptr<gl::GLSurface> InitializeGLSurface(gl::GLDisplay* display) {
+@@ -93,7 +93,11 @@ scoped_refptr<gl::GLSurface> InitializeGLSurface(gl::GLDisplay* display) {
  scoped_refptr<gl::GLContext> InitializeGLContext(gl::GLSurface* surface) {
    TRACE_EVENT("gpu,startup", "gpu_info_collector::InitializeGLContext");
    gl::GLContextAttribs attribs;
@@ -59,7 +59,7 @@ index 8b3210f..bd6d6c6 100644
    scoped_refptr<gl::GLContext> context(
        gl::init::CreateGLContext(nullptr, surface, attribs));
    if (!context.get()) {
-@@ -165,6 +169,8 @@ std::string GetDisplayTypeString(gl::DisplayType type) {
+@@ -167,6 +171,8 @@ std::string GetDisplayTypeString(gl::DisplayType type) {
        return "SWIFT_SHADER";
      case gl::ANGLE_WARP:
        return "ANGLE_WARP";
@@ -69,7 +69,7 @@ index 8b3210f..bd6d6c6 100644
        return "ANGLE_D3D11";
      case gl::ANGLE_OPENGL:
 diff --git a/tools/metrics/histograms/metadata/gpu/enums.xml b/tools/metrics/histograms/metadata/gpu/enums.xml
-index 75e7fcb..433174e 100644
+index e5962318d9a46..564e7bee2ff1d 100644
 --- a/tools/metrics/histograms/metadata/gpu/enums.xml
 +++ b/tools/metrics/histograms/metadata/gpu/enums.xml
 @@ -390,7 +390,7 @@ chromium-metrics-reviews@google.com.
@@ -82,7 +82,7 @@ index 75e7fcb..433174e 100644
    <int value="5" label="ANGLE OpenGL"/>
    <int value="6" label="ANGLE OpenGL ES"/>
 diff --git a/ui/gl/angle_implementation.h b/ui/gl/angle_implementation.h
-index e1971a5..76e6ed4 100644
+index e1971a57996f7..76e6ed48d1eda 100644
 --- a/ui/gl/angle_implementation.h
 +++ b/ui/gl/angle_implementation.h
 @@ -9,15 +9,16 @@ namespace gl {
@@ -112,7 +112,7 @@ index e1971a5..76e6ed4 100644
  };
  
 diff --git a/ui/gl/gl_angle_util_win.cc b/ui/gl/gl_angle_util_win.cc
-index 3da67b8..1468458 100644
+index 3da67b84fe52c..1468458bd7901 100644
 --- a/ui/gl/gl_angle_util_win.cc
 +++ b/ui/gl/gl_angle_util_win.cc
 @@ -73,4 +73,16 @@ Microsoft::WRL::ComPtr<ID3D11Device> QueryD3D11DeviceObjectFromANGLE() {
@@ -133,7 +133,7 @@ index 3da67b8..1468458 100644
 +
  }  // namespace gl
 diff --git a/ui/gl/gl_angle_util_win.h b/ui/gl/gl_angle_util_win.h
-index a14f222..3facabb 100644
+index a14f222ab5adf..3facabbedb140 100644
 --- a/ui/gl/gl_angle_util_win.h
 +++ b/ui/gl/gl_angle_util_win.h
 @@ -6,6 +6,7 @@
@@ -154,7 +154,7 @@ index a14f222..3facabb 100644
  }  // namespace gl
  
 diff --git a/ui/gl/gl_display.cc b/ui/gl/gl_display.cc
-index 171d487..455a97f 100644
+index 171d4870a79b9..455a97f8cdc8e 100644
 --- a/ui/gl/gl_display.cc
 +++ b/ui/gl/gl_display.cc
 @@ -159,6 +159,10 @@ EGLDisplay GetDisplayFromType(
@@ -187,7 +187,7 @@ index 171d487..455a97f 100644
        return "D3D11";
      case ANGLE_D3D11_WARP:
 diff --git a/ui/gl/gl_display.h b/ui/gl/gl_display.h
-index 2026648..9f74667 100644
+index 20266483fe975..9f74667e13e0f 100644
 --- a/ui/gl/gl_display.h
 +++ b/ui/gl/gl_display.h
 @@ -53,7 +53,7 @@ enum DisplayType {
@@ -200,7 +200,7 @@ index 2026648..9f74667 100644
    ANGLE_OPENGL = 5,
    ANGLE_OPENGLES = 6,
 diff --git a/ui/gl/gl_features.cc b/ui/gl/gl_features.cc
-index d35e3fc..c70a337 100644
+index d35e3fcf5f4d3..c70a337f23a43 100644
 --- a/ui/gl/gl_features.cc
 +++ b/ui/gl/gl_features.cc
 @@ -353,6 +353,12 @@ bool IsSoftwareGLFallbackDueToCrashesAllowed(
@@ -217,7 +217,7 @@ index d35e3fc..c70a337 100644
  BASE_FEATURE(kAndroidLimitRgb565DisplayToApi32,
               base::FEATURE_ENABLED_BY_DEFAULT);
 diff --git a/ui/gl/gl_features.h b/ui/gl/gl_features.h
-index 23d1c9b..bef75c4 100644
+index 23d1c9b32b255..bef75c4c369ea 100644
 --- a/ui/gl/gl_features.h
 +++ b/ui/gl/gl_features.h
 @@ -80,6 +80,10 @@ GL_EXPORT bool IsAnySoftwareGLAllowed(const base::CommandLine* command_line);
@@ -232,7 +232,7 @@ index 23d1c9b..bef75c4 100644
  GL_EXPORT BASE_DECLARE_FEATURE(kAndroidLimitRgb565DisplayToApi32);
  GL_EXPORT BASE_DECLARE_FEATURE(kAndroidSurfaceControlPartialDamage);
 diff --git a/ui/gl/gl_implementation.cc b/ui/gl/gl_implementation.cc
-index 0886011..a978a63 100644
+index 08860113c08e5..a978a63791955 100644
 --- a/ui/gl/gl_implementation.cc
 +++ b/ui/gl/gl_implementation.cc
 @@ -96,6 +96,8 @@ std::string GLImplementationParts::ANGLEString() const {
@@ -254,7 +254,7 @@ index 0886011..a978a63 100644
       GLImplementationParts(ANGLEImplementation::kD3D11)},
      {kGLImplementationANGLEName, kANGLEImplementationD3D11on12Name,
 diff --git a/ui/gl/gl_switches.cc b/ui/gl/gl_switches.cc
-index f1ef3b5..1e57acb 100644
+index 73346cc0609bd..17103117ae723 100644
 --- a/ui/gl/gl_switches.cc
 +++ b/ui/gl/gl_switches.cc
 @@ -42,6 +42,7 @@ const char kGLImplementationStubName[] = "stub";
@@ -266,7 +266,7 @@ index f1ef3b5..1e57acb 100644
  const char kANGLEImplementationD3D11on12Name[] = "d3d11on12";
  const char kANGLEImplementationD3D11WarpName[] = "d3d11-warp";
 diff --git a/ui/gl/gl_switches.h b/ui/gl/gl_switches.h
-index fbf5f84..8e92ab6 100644
+index 66887b0da4f36..34de2ace87854 100644
 --- a/ui/gl/gl_switches.h
 +++ b/ui/gl/gl_switches.h
 @@ -31,6 +31,7 @@ GL_EXPORT extern const char kGLImplementationStubName[];
@@ -278,10 +278,10 @@ index fbf5f84..8e92ab6 100644
  GL_EXPORT extern const char kANGLEImplementationD3D11on12Name[];
  GL_EXPORT extern const char kANGLEImplementationD3D11WarpName[];
 diff --git a/ui/gl/init/gl_display_initializer.cc b/ui/gl/init/gl_display_initializer.cc
-index 2421552..d9922e2 100644
+index 804f20bea1d8e..b8b2eaff5740e 100644
 --- a/ui/gl/init/gl_display_initializer.cc
 +++ b/ui/gl/init/gl_display_initializer.cc
-@@ -84,13 +84,18 @@ void GetEGLInitDisplays(bool supports_angle,
+@@ -89,13 +89,18 @@ void GetEGLInitDisplays(bool supports_angle,
  
    if (supports_angle_d3d) {
      if (use_angle_default) {
@@ -301,7 +301,7 @@ index 2421552..d9922e2 100644
        } else if (requested_renderer == kANGLEImplementationD3D11NULLName) {
          AddInitDisplay(init_displays, ANGLE_D3D11_NULL);
        } else if (requested_renderer == kANGLEImplementationD3D11on12Name) {
-@@ -203,8 +208,10 @@ void GetDisplayInitializationParams(bool* supports_angle,
+@@ -196,8 +201,10 @@ void GetDisplayInitializationParams(bool* supports_angle,
    if (g_driver_egl.client_ext.b_EGL_ANGLE_platform_angle) {
      supports_angle_d3d =
          g_driver_egl.client_ext.b_EGL_ANGLE_platform_angle_d3d &&
@@ -315,7 +315,7 @@ index 2421552..d9922e2 100644
          g_driver_egl.client_ext.b_EGL_ANGLE_platform_angle_opengl &&
          (gl::GLImplementationParts(gl::ANGLEImplementation::kOpenGL)
 diff --git a/ui/gl/mojom/gl_implementation.mojom b/ui/gl/mojom/gl_implementation.mojom
-index a9571cd..905cfe2 100644
+index a9571cd54bea2..905cfe275ce71 100644
 --- a/ui/gl/mojom/gl_implementation.mojom
 +++ b/ui/gl/mojom/gl_implementation.mojom
 @@ -17,6 +17,7 @@ enum GLImplementation {
@@ -327,7 +327,7 @@ index a9571cd..905cfe2 100644
    kOpenGL,
    kOpenGLES,
 diff --git a/ui/gl/mojom/gl_implementation_mojom_traits.cc b/ui/gl/mojom/gl_implementation_mojom_traits.cc
-index d456f82..cdaa956 100644
+index d456f82601e25..cdaa956912a11 100644
 --- a/ui/gl/mojom/gl_implementation_mojom_traits.cc
 +++ b/ui/gl/mojom/gl_implementation_mojom_traits.cc
 @@ -56,6 +56,8 @@ EnumTraits<gl::mojom::ANGLEImplementation, gl::ANGLEImplementation>::ToMojom(
