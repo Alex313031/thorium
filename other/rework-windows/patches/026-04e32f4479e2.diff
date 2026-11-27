@@ -1,0 +1,28 @@
+diff --git a/third_party/angle/src/compiler/translator/hlsl/TextureFunctionHLSL.cpp b/third_party/angle/src/compiler/translator/hlsl/TextureFunctionHLSL.cpp
+index 9965997d97841d2c032a3fb2417692a4132aee41..25eabd0e082906d18ffff1ab3127dbc906255cab 100644
+--- a/third_party/angle/src/compiler/translator/hlsl/TextureFunctionHLSL.cpp
++++ b/third_party/angle/src/compiler/translator/hlsl/TextureFunctionHLSL.cpp
+@@ -254,6 +254,7 @@
+             case EbtSampler2D:
+             case EbtSamplerExternalOES:
+             case EbtSampler2DMS:
++            case EbtSamplerVideoWEBGL:
+                 hlslCoords = 2;
+                 break;
+             case EbtSamplerCube:
+@@ -303,6 +304,7 @@
+         switch (textureFunction.sampler)
+         {
+             case EbtSampler2D:
++            case EbtSamplerVideoWEBGL:
+             case EbtSamplerExternalOES:
+                 out << "sampler2D s";
+                 break;
+@@ -1045,6 +1047,7 @@
+         switch (textureFunction.sampler)
+         {
+             case EbtSampler2D:
++            case EbtSamplerVideoWEBGL:
+             case EbtSamplerExternalOES:
+                 out << "tex2D";
+                 break;
