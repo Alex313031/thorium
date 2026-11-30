@@ -14,7 +14,19 @@ import subprocess
 import sys
 from typing import Sequence
 
-from chromium_sync import CheckoutError, prepare_dependencies, prepare_git_checkout
+from chromium_sync import (
+    CheckoutError,
+    checkout_revision,
+    download_checkout,
+    fetch_revision,
+    is_shallow_checkout,
+    local_revision_ref,
+    prepare_dependencies,
+    prepare_git_checkout,
+    require_checkout,
+    resolve_target_os,
+    sync_dependencies,
+)
 
 
 EXIT_FAILURE = 111
@@ -38,6 +50,15 @@ def default_chromium_src() -> Path:
     return Path.home() / "chromium" / "src"
 
 
+def default_thorium_root() -> Path:
+    configured = os.environ.get("THOR_DIR")
+    if configured:
+        return environment_path(configured)
+    # This script lives in the Thorium checkout, so its own directory locates
+    # the gclient template even when the repository is not at ~/thorium.
+    return Path(__file__).resolve().parent
+
+
 def default_depot_tools() -> Path:
     configured = os.environ.get("DEPOT_TOOLS_DIR")
     if configured:
@@ -56,7 +77,37 @@ def sysroot_architectures() -> tuple[str, ...]:
 
 def parse_args(argv: Sequence[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Check out the Chromium tag used by the current Thorium version."
+        description=(
+            "Check out the Chromium tag used by the current Thorium version, "
+            "downloading the checkout first if asked."
+        ),
+        epilog=(
+            "A checkout without full Git history is detected automatically: "
+            "only the pinned tag is fetched and gclient syncs with "
+            "--no-history."
+        ),
+    )
+    parser.add_argument(
+        "--download",
+        action="store_true",
+        help=(
+            f"create a new Chromium checkout containing only {THORIUM_VERSION}; "
+            "aborts if the target directory is not empty"
+        ),
+    )
+    parser.add_argument(
+        "--target-os",
+        action="append",
+        metavar="OS",
+        help=(
+            "target_os entry for the .gclient written by --download; "
+            "repeatable and comma-separated (default: the host OS)"
+        ),
+    )
+    parser.add_argument(
+        "--full-history",
+        action="store_true",
+        help="with --download, clone the complete Chromium history",
     )
     parser.add_argument(
         "--chromium-src",
@@ -64,6 +115,16 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
         default=default_chromium_src(),
         metavar="PATH",
         help="Chromium src directory (default: CR_DIR or the platform default)",
+    )
+    parser.add_argument(
+        "--thorium-root",
+        type=environment_path,
+        default=default_thorium_root(),
+        metavar="PATH",
+        help=(
+            "Thorium repository root, which provides the gclient template "
+            "(default: THOR_DIR or this script's directory)"
+        ),
     )
     parser.add_argument(
         "--depot-tools",
@@ -111,20 +172,63 @@ def run(command: Sequence[str], cwd: Path) -> None:
         ) from error
 
 
-def require_directory(path: Path, description: str) -> None:
-    if not path.is_dir():
-        raise VersionError(f"{description} directory does not exist: {path}")
-
-
-def require_checkout(path: Path, description: str) -> None:
-    require_directory(path, description)
-    if not (path / ".git").exists():
-        raise VersionError(f"{description} is not a Git checkout: {path}")
-
-
 def require_file(path: Path, description: str) -> None:
     if not path.is_file():
         raise VersionError(f"{description} does not exist: {path}")
+
+
+def prepare_environment(depot_tools: Path) -> None:
+    os.environ["DEPOT_TOOLS_DIR"] = str(depot_tools)
+    os.environ["PATH"] = str(depot_tools) + os.pathsep + os.environ.get("PATH", "")
+
+
+def install_sysroots(chromium_src: Path) -> None:
+    sysroot_arches = sysroot_architectures()
+    if not sysroot_arches:
+        print("\nSkipping Linux sysroots on non-Linux host")
+        return
+    print("\nInstalling Linux sysroots for AMD64 and ARM64", flush=True)
+    sysroot_installer = (
+        chromium_src / "build" / "linux" / "sysroot_scripts" / "install-sysroot.py"
+    )
+    require_file(sysroot_installer, "Linux sysroot installer")
+    for architecture in sysroot_arches:
+        run(
+            [sys.executable, str(sysroot_installer), f"--arch={architecture}"],
+            chromium_src,
+        )
+
+
+def download(
+    chromium_src: Path,
+    thorium_root: Path,
+    depot_tools: Path,
+    target_os: Sequence[str],
+    *,
+    shallow: bool,
+) -> None:
+    chromium_src = chromium_src.expanduser().resolve()
+    thorium_root = thorium_root.expanduser().resolve()
+    depot_tools = depot_tools.expanduser().resolve()
+
+    prepare_environment(depot_tools)
+    git = find_command("git")
+    gclient = depot_command(depot_tools, "gclient")
+
+    download_checkout(
+        git,
+        gclient,
+        chromium_src,
+        thorium_root,
+        THORIUM_VERSION,
+        target_os,
+        shallow=shallow,
+        run=run,
+        banner=f"Current Thorium version is: {THORIUM_VERSION}",
+    )
+    install_sysroots(chromium_src)
+
+    print("\nDone! You can now run 'setup.py'.")
 
 
 def prepare_checkout(
@@ -134,55 +238,34 @@ def prepare_checkout(
     chromium_src = chromium_src.expanduser().resolve()
     depot_tools = depot_tools.expanduser().resolve()
 
-    os.environ["DEPOT_TOOLS_DIR"] = str(depot_tools)
-    os.environ["PATH"] = str(depot_tools) + os.pathsep + os.environ.get("PATH", "")
+    prepare_environment(depot_tools)
 
     require_checkout(chromium_src, "Chromium")
     git = find_command("git")
     gclient = depot_command(depot_tools, "gclient")
 
+    shallow = is_shallow_checkout(git, chromium_src)
+
     print(f"\nCurrent Thorium version is: {THORIUM_VERSION}\n")
     print(f"Checking out tags/{THORIUM_VERSION} in {chromium_src}")
+    if shallow:
+        print("Checkout has no Git history; fetching only that revision.")
 
     prepare_git_checkout(git, chromium_src)
-    run([git, "checkout", "-f", f"tags/{THORIUM_VERSION}"], chromium_src)
+
+    # A single-revision checkout only holds the tags it was asked for, so the
+    # pinned tag has to be fetched before it can be checked out.
+    checkout_ref = local_revision_ref(git, chromium_src, THORIUM_VERSION)
+    if checkout_ref is None:
+        checkout_ref = fetch_revision(
+            git, chromium_src, THORIUM_VERSION, shallow=shallow, run=run
+        )
+    checkout_revision(git, chromium_src, checkout_ref, run)
     run([git, "clean", "-ffd"], chromium_src)
 
     prepare_dependencies(gclient, git, chromium_src, run)
-
-    print("\ngclient sync", flush=True)
-    run(
-        [
-            gclient,
-            "sync",
-            "--with_branch_heads",
-            "--with_tags",
-            "--force",
-            "--reset",
-            "--nohooks",
-            "--delete_unversioned_trees",
-        ],
-        chromium_src,
-    )
-    run([git, "clean", "-ffd"], chromium_src)
-
-    print("\ngclient runhooks", flush=True)
-    run([gclient, "runhooks"], chromium_src)
-
-    sysroot_arches = sysroot_architectures()
-    if sysroot_arches:
-        print("\nInstalling Linux sysroots for AMD64 and ARM64", flush=True)
-        sysroot_installer = (
-            chromium_src / "build" / "linux" / "sysroot_scripts" / "install-sysroot.py"
-        )
-        require_file(sysroot_installer, "Linux sysroot installer")
-        for architecture in sysroot_arches:
-            run(
-                [sys.executable, str(sysroot_installer), f"--arch={architecture}"],
-                chromium_src,
-            )
-    else:
-        print("\nSkipping Linux sysroots on non-Linux host")
+    sync_dependencies(git, gclient, chromium_src, shallow=shallow, run=run)
+    install_sysroots(chromium_src)
 
     print(f"\nChromium tree is checked out at tag: {THORIUM_VERSION}")
     print("\nDone! You can now run 'setup.py'.")
@@ -198,7 +281,24 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     args = parse_args(sys.argv[1:] if argv is None else argv)
     try:
-        prepare_checkout(args.chromium_src, args.depot_tools)
+        download_only = (
+            ("--target-os", args.target_os),
+            ("--full-history", args.full_history),
+        )
+        if not args.download:
+            for name, value in download_only:
+                if value:
+                    raise VersionError(f"{name} requires --download")
+        if args.download:
+            download(
+                args.chromium_src,
+                args.thorium_root,
+                args.depot_tools,
+                resolve_target_os(args.target_os),
+                shallow=not args.full_history,
+            )
+        else:
+            prepare_checkout(args.chromium_src, args.depot_tools)
     except (VersionError, CheckoutError) as error:
         print(f"{Path(sys.argv[0]).name}: {error}", file=sys.stderr)
         return EXIT_FAILURE

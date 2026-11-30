@@ -19,6 +19,9 @@ MINIMUM_PYTHON = (3, 11)
 NINJA_STATUS = "[%r processes, %f/%t @ %o/s | %e sec. ] "
 SUPPORTED_DEFAULT_TARGET_OSES = {"android", "chromeos", "linux", "mac", "win"}
 
+# Unset any system wide Go toolchain, Chromium uses bundled one.
+os.environ.pop("GOPATH", None)
+os.environ.pop("GOROOT", None)
 
 class BuildError(RuntimeError):
     """An expected build configuration or command failure."""

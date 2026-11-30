@@ -2,7 +2,7 @@
 
 # Copyright (c) 2026 Alex313031, midzer, and gz83.
 
-"""Reset, rebase, and synchronize a Chromium checkout."""
+"""Download, reset, rebase, and synchronize a Chromium checkout."""
 
 import argparse
 import os
@@ -14,15 +14,26 @@ import subprocess
 import sys
 from typing import Sequence
 
-from chromium_sync import CheckoutError, prepare_dependencies, prepare_git_checkout
+from chromium_sync import (
+    CHROMIUM_NESTED_CHECKOUTS,
+    CheckoutError,
+    checkout_revision,
+    download_checkout,
+    fetch_revision,
+    is_shallow_checkout,
+    prepare_dependencies,
+    prepare_git_checkout,
+    require_checkout,
+    resolve_target_os,
+    sync_dependencies,
+)
+# The pinned Chromium revision lives in version.py, which stays the single
+# file to edit when bumping Thorium to a new Chromium release.
+from version import THORIUM_VERSION
 
 
 EXIT_FAILURE = 111
-CHROMIUM_NESTED_CHECKOUTS = (
-    (Path("v8"), "V8"),
-    (Path("third_party/devtools-frontend/src"), "DevTools"),
-    (Path("third_party/ffmpeg"), "FFmpeg"),
-)
+DEFAULT_TRUNK_REVISION = "main"
 
 
 class TrunkError(RuntimeError):
@@ -63,7 +74,46 @@ def default_depot_tools() -> Path:
 
 def parse_args(argv: Sequence[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Rebase/sync the Chromium repository and run its hooks."
+        description=(
+            "Download a fresh Chromium checkout, or rebase/sync an existing "
+            "one, and run Chromium's hooks."
+        ),
+        epilog=(
+            "Checkouts without full Git history are detected automatically: "
+            "only the selected revision is fetched and gclient syncs with "
+            "--no-history."
+        ),
+    )
+    parser.add_argument(
+        "--download",
+        action="store_true",
+        help=(
+            "create a new Chromium checkout containing only the selected "
+            "revision; aborts if the target directory is not empty"
+        ),
+    )
+    parser.add_argument(
+        "--revision",
+        metavar="REV",
+        help=(
+            "Chromium tag, branch, or commit to check out (default: "
+            f"{THORIUM_VERSION} with --download, {DEFAULT_TRUNK_REVISION} "
+            "otherwise)"
+        ),
+    )
+    parser.add_argument(
+        "--target-os",
+        action="append",
+        metavar="OS",
+        help=(
+            "target_os entry for the .gclient written by --download; "
+            "repeatable and comma-separated (default: the host OS)"
+        ),
+    )
+    parser.add_argument(
+        "--full-history",
+        action="store_true",
+        help="with --download, clone the complete Chromium history",
     )
     parser.add_argument(
         "--chromium-src",
@@ -125,13 +175,6 @@ def run(command: Sequence[str], cwd: Path) -> None:
         ) from error
 
 
-def require_checkout(path: Path, description: str) -> None:
-    if not path.is_dir():
-        raise TrunkError(f"{description} directory does not exist: {path}")
-    if not (path / ".git").exists():
-        raise TrunkError(f"{description} is not a Git checkout: {path}")
-
-
 def remove_tree(path: Path) -> None:
     if not path.exists() and not path.is_symlink():
         return
@@ -165,10 +208,52 @@ def print_logo(thorium_root: Path) -> None:
         print(f"warning: could not display {logo}: {error}", file=sys.stderr)
 
 
+def prepare_environment(depot_tools: Path) -> None:
+    os.environ["DEPOT_TOOLS_DIR"] = str(depot_tools)
+    os.environ["PATH"] = str(depot_tools) + os.pathsep + os.environ.get("PATH", "")
+
+
+def download(
+    chromium_src: Path,
+    thorium_root: Path,
+    depot_tools: Path,
+    revision: str,
+    target_os: Sequence[str],
+    *,
+    shallow: bool,
+) -> None:
+    chromium_src = chromium_src.expanduser().resolve()
+    thorium_root = thorium_root.expanduser().resolve()
+    depot_tools = depot_tools.expanduser().resolve()
+
+    git = find_command("git")
+    gclient = depot_command(depot_tools, "gclient")
+    prepare_environment(depot_tools)
+
+    download_checkout(
+        git,
+        gclient,
+        chromium_src,
+        thorium_root,
+        revision,
+        target_os,
+        shallow=shallow,
+        run=run,
+        banner="Script to download the Chromium repo.",
+    )
+
+    if revision == THORIUM_VERSION:
+        print("\nDone! You can now run 'setup.py'.")
+    else:
+        print("\nDone! You can now run 'version.py'.")
+    print_logo(thorium_root)
+
+
 def synchronize(
     chromium_src: Path,
     thorium_root: Path,
     depot_tools: Path,
+    revision: str,
 ) -> None:
     chromium_src = chromium_src.expanduser().resolve()
     thorium_root = thorium_root.expanduser().resolve()
@@ -184,16 +269,24 @@ def synchronize(
 
     git = find_command("git")
     gclient = depot_command(depot_tools, "gclient")
-    rebase_update = depot_tools / "git-rebase-update"
-    if not rebase_update.is_file():
-        raise TrunkError(
-            f"depot_tools command does not exist: {rebase_update}"
-        )
-    os.environ["DEPOT_TOOLS_DIR"] = str(depot_tools)
-    os.environ["PATH"] = str(depot_tools) + os.pathsep + os.environ.get("PATH", "")
+    prepare_environment(depot_tools)
+
+    shallow = is_shallow_checkout(git, chromium_src)
+    # git rebase-update and a full tag fetch both want the history that a
+    # single-revision checkout deliberately does not have.
+    rebase = not shallow and revision == DEFAULT_TRUNK_REVISION
+    if rebase:
+        rebase_update = depot_tools / "git-rebase-update"
+        if not rebase_update.is_file():
+            raise TrunkError(
+                f"depot_tools command does not exist: {rebase_update}"
+            )
 
     print("\nScript to Rebase/Sync the Chromium repo.\n")
     print(f"Rebasing/Syncing and running hooks in {chromium_src}")
+    print(f"Target revision: {revision}")
+    if shallow:
+        print("Checkout has no Git history; fetching only that revision.")
 
     prepare_git_checkout(git, chromium_src)
 
@@ -202,31 +295,24 @@ def synchronize(
 
     remove_tree(chromium_src / "third_party" / "pak")
 
-    run([git, "checkout", "-f", "origin/main"], chromium_src)
-    run([git, "clean", "-ffd"], chromium_src)
-    run([git, "rebase-update"], chromium_src)
-    run([git, "fetch", "--tags"], chromium_src)
+    if rebase:
+        run([git, "checkout", "-f", f"origin/{revision}"], chromium_src)
+        run([git, "clean", "-ffd"], chromium_src)
+        run([git, "rebase-update"], chromium_src)
+        run([git, "fetch", "--tags"], chromium_src)
+    else:
+        checkout_revision(
+            git,
+            chromium_src,
+            fetch_revision(
+                git, chromium_src, revision, shallow=shallow, run=run
+            ),
+            run,
+        )
+        run([git, "clean", "-ffd"], chromium_src)
 
     prepare_dependencies(gclient, git, chromium_src, run)
-
-    print("\ngclient sync", flush=True)
-    run(
-        [
-            gclient,
-            "sync",
-            "--with_branch_heads",
-            "--with_tags",
-            "--force",
-            "--reset",
-            "--nohooks",
-            "--delete_unversioned_trees",
-        ],
-        chromium_src,
-    )
-    run([git, "clean", "-ffd"], chromium_src)
-
-    print("\ngclient runhooks", flush=True)
-    run([gclient, "runhooks"], chromium_src)
+    sync_dependencies(git, gclient, chromium_src, shallow=shallow, run=run)
 
     print("\nDone! You can now run 'version.py'.")
     print_logo(thorium_root)
@@ -242,7 +328,33 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     args = parse_args(sys.argv[1:] if argv is None else argv)
     try:
-        synchronize(args.chromium_src, args.thorium_root, args.depot_tools)
+        download_only = (
+            ("--target-os", args.target_os),
+            ("--full-history", args.full_history),
+        )
+        if not args.download:
+            for name, value in download_only:
+                if value:
+                    raise TrunkError(f"{name} requires --download")
+        revision = args.revision or (
+            THORIUM_VERSION if args.download else DEFAULT_TRUNK_REVISION
+        )
+        if args.download:
+            download(
+                args.chromium_src,
+                args.thorium_root,
+                args.depot_tools,
+                revision,
+                resolve_target_os(args.target_os),
+                shallow=not args.full_history,
+            )
+        else:
+            synchronize(
+                args.chromium_src,
+                args.thorium_root,
+                args.depot_tools,
+                revision,
+            )
     except (TrunkError, CheckoutError) as error:
         print(f"{Path(sys.argv[0]).name}: {error}", file=sys.stderr)
         return EXIT_FAILURE

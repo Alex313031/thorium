@@ -61,6 +61,48 @@ enables `checkout_pgo_profiles` in the Chromium solution's `.gclient` entry.
 Review `python3 get_repo.py --help` before using `--sync-existing` or
 `--recover-incomplete`; recovery may reset checkout state.
 
+### Download only the pinned revision
+
+`get_repo.py` also installs depot_tools and build dependencies. When those are
+already present, `version.py --download` creates the Chromium checkout on its
+own and fetches only the revision Thorium is pinned to, with no Git history:
+
+```shell
+python3 version.py --download
+```
+
+This writes `~/chromium/.gclient` from the repository's [`gclient`](../gclient)
+template, replacing `target_os` with the host operating system so hooks skip
+dependencies for platforms you are not building. It then fetches the single
+pinned Chromium commit, runs `gclient sync --no-history`, runs hooks, and
+installs the Linux sysroots, leaving the tree ready for `setup.py`. A
+single-revision checkout is a fraction of the size of one with full history,
+which is enough to build one Thorium release.
+
+`trunk.py --download` does the same without the sysroot step, and takes
+`--revision` for any tag, branch, or commit:
+
+```shell
+python3 trunk.py --download --revision main          # tip-of-tree instead
+```
+
+Both accept `--target-os` and `--full-history`:
+
+```shell
+python3 version.py --download --target-os linux,win  # cross-build dependencies
+python3 version.py --download --full-history         # complete Git history
+```
+
+Pass `--target-os` for every platform you intend to build; the host operating
+system is always included. The [Windows cross-build guide](BUILDING_WIN_CROSS.md)
+needs `--target-os linux,win`.
+
+`--download` only ever writes into an empty directory. It aborts without
+printing or touching anything if `--chromium-src` is a non-empty directory, if
+a `.gclient` already exists beside it, or if the path does not end in `src`, so
+it cannot overwrite a checkout. A download that fails partway is not
+resumable; remove both paths it names before retrying.
+
 ## Select the Thorium revision
 
 From the Thorium checkout:
@@ -143,16 +185,27 @@ The packages and build products are written under `out/thorium`.
 
 ## Maintenance and cleanup
 
-`trunk.py` resets Chromium to upstream tip-of-tree, deletes untracked files,
-synchronizes dependencies, and runs hooks. It is a destructive maintenance
-tool, not a required step before every release build:
+Without `--download`, `trunk.py` resets an existing Chromium checkout to
+upstream tip-of-tree, deletes untracked files, synchronizes dependencies, and
+runs hooks. It is a destructive maintenance tool, not a required step before
+every release build:
 
 ```shell
 python3 trunk.py
+python3 trunk.py --revision 156.0.8078.80   # or any tag, branch, or commit
 ```
 
 `version.py` should be run afterward to return to Thorium's pinned Chromium
-revision. To preview or perform cleanup of `out/thorium` and downloaded PGO
+revision.
+
+Both `trunk.py` and `version.py` detect a checkout that was created without
+full Git history. In that case they fetch only the revision they need, and
+`gclient sync` runs with `--no-history` rather than the `--with_branch_heads`
+and `--with_tags` refspecs that would download the history such a checkout
+exists to avoid. `git rebase-update` is also skipped, as it has no history to
+rebase onto. Checkouts with full history keep their previous behaviour.
+
+To preview or perform cleanup of `out/thorium` and downloaded PGO
 profiles:
 
 ```shell

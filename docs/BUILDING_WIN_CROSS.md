@@ -29,6 +29,8 @@ solutions = [
 target_os = [ "linux", "win" ]
 ```
 
+`version.py --download --target-os linux,win` writes this for a new checkout.
+
 Changing `target_os` requires a full `gclient sync`; `gclient runhooks` alone
 cannot add all Windows dependencies. `get_repo.py` manages
 `checkout_pgo_profiles`, while `version.py` subsequently performs the forced

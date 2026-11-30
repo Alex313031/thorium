@@ -26,9 +26,14 @@ runs hooks:
 python3 version.py
 ```
 
-Use `trunk.py` only when intentionally auditing tip-of-tree. It is similarly
-destructive and should normally be followed by `version.py` before refreshing
-release patches.
+This works on a checkout created without full Git history: the pinned tag is
+fetched on demand, so rebasing patches does not require the full Chromium
+history. `version.py --download` creates such a checkout from nothing; see
+[the build guide](BUILDING.md#download-only-the-pinned-revision).
+
+Use `trunk.py` without `--download` only when intentionally auditing
+tip-of-tree. It is similarly destructive and should normally be followed by
+`version.py` before refreshing release patches.
 
 ## Check or apply the series
 
