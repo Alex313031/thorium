@@ -30,7 +30,7 @@ from chromium_sync import (
 
 
 EXIT_FAILURE = 111
-THORIUM_VERSION = "158.0.8127.41"
+THORIUM_VERSION = "158.0.8127.106"
 
 
 class VersionError(RuntimeError):

@@ -3844,7 +3844,7 @@ index 5a0ccc54a2db1..6aa8f4dbb9c1b 100755
 -update-alternatives --remove @@package_orig /usr/bin/@@usr_bin_symlink_name
 +# End
 diff --git a/chrome/installer/linux/rpm/build.py b/chrome/installer/linux/rpm/build.py
-index 43237aaad4772..53f0459d9e510 100755
+index 327584f8c4173..cf05566609c68 100755
 --- a/chrome/installer/linux/rpm/build.py
 +++ b/chrome/installer/linux/rpm/build.py
 @@ -1,5 +1,5 @@
@@ -3854,13 +3854,16 @@ index 43237aaad4772..53f0459d9e510 100755
  # Use of this source code is governed by a BSD-style license that can be
  # found in the LICENSE file.
  
-@@ -12,51 +12,125 @@ import shutil
+@@ -11,7 +11,6 @@ import shutil
  import subprocess
  import sys
  
 -
  sys.path.append(os.path.join(os.path.dirname(__file__), "../common"))
  import installer
+ 
+@@ -19,30 +18,104 @@ RPM_LEAD_MAGIC = b"\xed\xab\xee\xdb"
+ RPM_V4_LEAD_MAJOR = 3
  
  
 -def parse_args() -> argparse.Namespace:
@@ -3972,40 +3975,29 @@ index 43237aaad4772..53f0459d9e510 100755
 -def verify_package(
 -    config: installer.InstallerConfig, rpm_file: pathlib.Path
 -) -> None:
--    depends = config.rpm_depends
--    version_output = subprocess.check_output(["rpm", "--version"])
--    version_match = re.match(r'.*version ([.\d]*)', str(version_output))
 +def verify_package(context, rpm_file):
+     with rpm_file.open("rb") as f:
+         lead = f.read(6)
+     if (
+@@ -58,15 +131,14 @@ def verify_package(
+         )
+         sys.exit(1)
+ 
+-    depends = config.rpm_depends
 +    depends = context["DEPENDS"]
-+    version_output = subprocess.check_output(["rpm", "--version"], text=True)
-+    version_match = re.search(r"(?<!\d)(\d+)(?:\.\d+)+", version_output)
      additional_deps = [
          "/bin/sh",
+         "rpmlib(CompressedFileNames) <= 3.0.4-1",
+         "rpmlib(FileDigests) <= 4.6.0-1",
+         "rpmlib(PayloadFilesHavePrefix) <= 4.0-1",
 -        "/usr/sbin/update-alternatives",
      ]
--    if version_match and version_match[1] >= '6.0':
--        additional_deps += ['rpmlib(LargeFiles) <= 4.12.0-1']
-+    if version_match and int(version_match.group(1)) >= 6:
-+        additional_deps.append("rpmlib(LargeFiles) <= 4.12.0-1")
-     else:
--        additional_deps += [
--            "rpmlib(CompressedFileNames) <= 3.0.4-1",
--            "rpmlib(FileDigests) <= 4.6.0-1",
--            "rpmlib(PayloadFilesHavePrefix) <= 4.0-1",
--        ]
 -    if config.is_official_build:
-+        additional_deps.extend(
-+            [
-+                "rpmlib(CompressedFileNames) <= 3.0.4-1",
-+                "rpmlib(FileDigests) <= 4.6.0-1",
-+                "rpmlib(PayloadFilesHavePrefix) <= 4.0-1",
-+            ]
-+        )
 +    if context["IS_OFFICIAL_BUILD"] == "1":
          additional_deps.append("rpmlib(PayloadIsXz) <= 5.2-1")
  
      all_deps = depends.split(",") + additional_deps
-@@ -68,9 +142,10 @@ def verify_package(
+@@ -78,9 +150,10 @@ def verify_package(
      installer.verify_package_deps(expected_depends, actual_depends)
  
  
@@ -4017,7 +4009,7 @@ index 43237aaad4772..53f0459d9e510 100755
  
      log_level = logging.INFO if os.environ.get("VERBOSE") else logging.ERROR
      logging.basicConfig(level=log_level, format="%(message)s")
-@@ -79,98 +154,139 @@ def main() -> None:
+@@ -89,102 +162,143 @@ def main() -> None:
      output_dir = pathlib.Path(args.output_dir).absolute()
      channel = args.channel
  
@@ -4062,7 +4054,9 @@ index 43237aaad4772..53f0459d9e510 100755
 +        use_qt6=args.use_qt6 == "true",
 +        use_static_angle=args.use_static_angle == "true",
 +    )
-+
+ 
+-    with installer.StagingContext(staging_dir, tmp_file_dir, rpm_build_dir):
+-        spec_file = tmp_file_dir / "chrome.spec"
 +    inst.set_context(
 +        {
 +            "OUTPUTDIR": output_dir,
@@ -4078,11 +4072,6 @@ index 43237aaad4772..53f0459d9e510 100755
 +            "SPEC": spec_file,
 +        }
 +    )
- 
--    with installer.StagingContext(staging_dir, tmp_file_dir, rpm_build_dir):
--        spec_file = tmp_file_dir / "chrome.spec"
-+    inst.initialize()
-+    os.environ["ARCHITECTURE"] = args.arch
  
 -        config = installer.InstallerConfig.from_args(
 -            args, output_dir, package_format=installer.PackageFormat.RPM
@@ -4100,11 +4089,11 @@ index 43237aaad4772..53f0459d9e510 100755
 -        (staging_dir / "etc/cron.daily").chmod(
 -            installer.StandardPermissions.EXECUTABLE
 -        )
-+    inst.context["SHLIB_PERMS"] = 0o755
++    inst.initialize()
++    os.environ["ARCHITECTURE"] = args.arch
  
 -        inst.stage_install_common()
-+    inst.prep_staging_common()
-+    inst.stage_install_common()
++    inst.context["SHLIB_PERMS"] = 0o755
  
 -        logging.info(f"Staging RPM install files in '{staging_dir}'...")
 -        cron_file = staging_dir / "etc/cron.daily" / config.info_vars["PACKAGE"]
@@ -4141,6 +4130,9 @@ index 43237aaad4772..53f0459d9e510 100755
 -        else:
 -            compression_opt = "_binary_payload w0.gzdio"
 -
+-        # Pin RPM v4 format so rpm >= 6.0 continues emitting v4 headers and
+-        # standard SVR4 cpio payloads instead of v6 stripped cpio (07070X),
+-        # which libarchive and rpm-ostree cannot extract (crbug.com/583945825).
 -        cmd = [
 -            "fakeroot",
 -            "rpmbuild",
@@ -4148,6 +4140,7 @@ index 43237aaad4772..53f0459d9e510 100755
 -            f"--target={args.arch}",
 -            "--rmspec",
 -            f"--define=_topdir {rpm_build_dir}",
+-            "--define=_rpmformat 4",
 -            f"--define={compression_opt}",
 -            "--define=__os_install_post %{nil}",
 -            "--define=_build_id_links none",
@@ -4163,6 +4156,9 @@ index 43237aaad4772..53f0459d9e510 100755
 -        pkg_name = (
 -            f"{config.rpm_package_filename}-{config.version}-"
 -            f"{config.package_release}"
++    inst.prep_staging_common()
++    inst.stage_install_common()
++
 +    logging.info(f"Staging RPM install files in '{staging_dir}'...")
 +    # do_package logic
 +    logging.info(f"Packaging {args.arch}...")
@@ -4197,6 +4193,9 @@ index 43237aaad4772..53f0459d9e510 100755
 +    else:
 +        compression_opt = "_binary_payload w0.gzdio"
 +
++    # Pin RPM v4 format so rpm >= 6.0 continues emitting v4 headers and
++    # standard SVR4 cpio payloads instead of v6 stripped cpio (07070X),
++    # which libarchive and rpm-ostree cannot extract (crbug.com/583945825).
 +    cmd = [
 +        "fakeroot",
 +        "rpmbuild",
@@ -4204,6 +4203,7 @@ index 43237aaad4772..53f0459d9e510 100755
 +        f"--target={args.arch}",
 +        "--rmspec",
 +        f"--define=_topdir {rpmbuild_dir}",
++        "--define=_rpmformat 4",
 +        f"--define={compression_opt}",
 +        "--define=__os_install_post %{nil}",
 +        "--define=_build_id_links none",
