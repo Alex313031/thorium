@@ -35,7 +35,7 @@ index f0c36044ef5f5..b079e73c37f2d 100644
  
 +// The upstream GitHub CRX has its own signing key, distinct from the CWS ID.
 +constexpr char kUBlockOriginExtensionId[] = "fkgkibajhfbepljeaefdnfnegdcjomkh";
-+constexpr char kUBlockOriginVersion[] = "1.75.0";
++constexpr char kUBlockOriginVersion[] = "1.77.4";
 +
 +// Keep the source in the profile: the external installer reads it
 +// asynchronously. The signed CRX is verified by the normal external-file
@@ -44,7 +44,7 @@ index f0c36044ef5f5..b079e73c37f2d 100644
 +                                    std::string crx_data) {
 +  const base::FilePath directory =
 +      profile_path.AppendASCII("Preinstalled Extensions");
-+  const base::FilePath path = directory.AppendASCII("uBlock0_1.75.0.crx");
++  const base::FilePath path = directory.AppendASCII("uBlock0_1.77.4.crx");
 +  if (crx_data.empty() || !base::CreateDirectory(directory) ||
 +      !base::WriteFile(path, crx_data)) {
 +    return base::FilePath();
@@ -222,7 +222,7 @@ index 058f702e8bf94..b81c11b652940 100644
 +  if (!is_chromeos) {
 +    action("download_ublock_origin") {
 +      script = "ublock_origin/download.py"
-+      outputs = [ "$target_gen_dir/ublock_origin/uBlock0_1.75.0.crx" ]
++      outputs = [ "$target_gen_dir/ublock_origin/uBlock0_1.77.4.crx" ]
 +      args = [ rebase_path(outputs[0], root_build_dir) ]
 +    }
 +  }
@@ -236,7 +236,7 @@ index 058f702e8bf94..b81c11b652940 100644
      deps = [ "//chrome/browser/resources/glic/extension:build_ts" ]
 +    if (!is_chromeos) {
 +      deps += [ ":download_ublock_origin" ]
-+      inputs += [ "$target_gen_dir/ublock_origin/uBlock0_1.75.0.crx" ]
++      inputs += [ "$target_gen_dir/ublock_origin/uBlock0_1.77.4.crx" ]
 +    }
  
      if (is_chromeos) {
@@ -250,14 +250,14 @@ index 37f5f7edf273e..5f45018d8e239 100644
          <include name="IDR_ARC_SUPPORT_UI_JS" file="chromeos/arc_support/ui.js" type="chrome_html" />
        </if>
 +      <if expr="not is_chromeos">
-+        <include name="IDR_THORIUM_UBLOCK_ORIGIN_CRX" file="${root_gen_dir}/chrome/browser/resources/ublock_origin/uBlock0_1.75.0.crx" use_base_dir="false" resource_path="ublock_origin/uBlock0_1.75.0.crx" type="BINDATA" />
++        <include name="IDR_THORIUM_UBLOCK_ORIGIN_CRX" file="${root_gen_dir}/chrome/browser/resources/ublock_origin/uBlock0_1.77.4.crx" use_base_dir="false" resource_path="ublock_origin/uBlock0_1.77.4.crx" type="BINDATA" />
 +      </if>
      </includes>
  
      <!-- Game Controls lottie json files -->
 diff --git a/chrome/browser/resources/ublock_origin/download.py b/chrome/browser/resources/ublock_origin/download.py
 new file mode 100644
-index 0000000000000..cb2cdf9575e35
+index 0000000000000..7eceb7a1ba77f
 --- /dev/null
 +++ b/chrome/browser/resources/ublock_origin/download.py
 @@ -0,0 +1,47 @@
@@ -276,10 +276,10 @@ index 0000000000000..cb2cdf9575e35
 +import urllib.request
 +
 +URL = (
-+    "https://github.com/gorhill/uBlock/releases/download/1.75.0/"
-+    "uBlock0_1.75.0.chromium.crx"
++    "https://github.com/gorhill/uBlock/releases/download/1.77.4/"
++    "uBlock0_1.77.4.chromium.crx"
 +)
-+SHA256 = "d688ed3f0262ec4f8bdcd4c8f65987c5444c560aeb387a9e02aca1facdfa7046"
++SHA256 = "a61935b3d43bb6cae673aadb1f3ed25a26b6dcfa2b875d7b2fc97d8dafe2c807"
 +
 +
 +def fetch(output):
