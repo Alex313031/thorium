@@ -17958,6 +17958,36 @@ index 0000000..4554f11
 +}  // namespace rx
 +
 +#endif  // LIBANGLE_RENDERER_D3D_FORMAT_H_
+diff --git a/src/libANGLE/renderer/gl/glx/DisplayGLX.cpp b/src/libANGLE/renderer/gl/glx/DisplayGLX.cpp
+index a69a09e..da0c52b 100644
+--- a/src/libANGLE/renderer/gl/glx/DisplayGLX.cpp
++++ b/src/libANGLE/renderer/gl/glx/DisplayGLX.cpp
+@@ -320,19 +320,12 @@ egl::Error DisplayGLX::createRenderer(glx::Context shareContext,
+             return egl::Error(EGL_NOT_INITIALIZED, "Context lost for unknown reason.");
+         }
+     }
+-    // TODO(cwallez, http://anglebug.com/42260314) Disable the OpenGL ES backend on Linux NVIDIA and
+-    // Intel as it has problems on our automated testing. An OpenGL ES backend might not trigger
+-    // this test if there is no Desktop OpenGL support, but that's not the case in our automated
+-    // testing.
+-    VendorID vendor = GetVendorID(functionsGL.get());
+-    bool isOpenGLES =
+-        eglAttributes.get(EGL_PLATFORM_ANGLE_TYPE_ANGLE, EGL_PLATFORM_ANGLE_TYPE_DEFAULT_ANGLE) ==
+-        EGL_PLATFORM_ANGLE_TYPE_OPENGLES_ANGLE;
+-    if (isOpenGLES && (IsIntel(vendor) || IsNvidia(vendor)))
+-    {
+-        return egl::Error(EGL_NOT_INITIALIZED,
+-                          "Intel or NVIDIA OpenGL ES drivers are not supported.");
+-    }
++    // Thorium: upstream refuses an OpenGL ES platform on Intel and NVIDIA drivers here
++    // (http://anglebug.com/42260314), because it misbehaved on their test machines, which all
++    // have desktop OpenGL as well. Chromium asks for the desktop OpenGL platform first and for
++    // this one only when that failed, which is what happens on a driver that stops at OpenGL
++    // 2.1: this backend needs 3.2, but the same driver offers OpenGL ES 2.0. Refusing it then
++    // leaves no GPU acceleration at all, so it is allowed.
+ 
+     syncXCommands(false);
+ 
 diff --git a/src/libANGLE/validationEGL.cpp b/src/libANGLE/validationEGL.cpp
 index 1b77b6b..33ead5e 100644
 --- a/src/libANGLE/validationEGL.cpp
