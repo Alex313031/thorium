@@ -20,6 +20,7 @@ v8: other/v8-remove-local-sse2-override.patch
 v8: other/v8-linux-snapshot-toolchain.patch
 third_party/angle: other/angle-fallbacks-angle.patch
 [sse2] third_party/angle: other/SSE2/angle-lockfree.patch
+third_party/perfetto: other/perfetto-generated-header-build-order.patch
 
 # 10 - Media, codecs, and third_party-facing browser glue.
 other/enable-hevc-ffmpeg-decoding.patch
