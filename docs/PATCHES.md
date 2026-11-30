@@ -87,8 +87,9 @@ overlay-derived, or still need separate provenance review.
 - [`zstd-clang-cl-bmi2-detection.patch`](../other/zstd-clang-cl-bmi2-detection.patch) (apply root: `third_party/zstd/src`) - Keeps clang-cl AVX2 builds on zstd's runtime BMI2 dispatch unless `-mbmi2` is explicitly enabled.
 - [`v8-remove-local-sse2-override.patch`](../other/v8-remove-local-sse2-override.patch) (apply root: `v8`)
 - [`v8-linux-snapshot-toolchain.patch`](../other/v8-linux-snapshot-toolchain.patch) (apply root: `v8`)
-- [`angle-fallbacks-angle.patch`](../other/angle-fallbacks-angle.patch) (apply root: `third_party/angle`) — Restores ANGLE's Direct3D 9 backend (renderer, HLSL 3.0 shader output and build wiring), ported to the ANGLE revision of Chromium `158.0.8127.41`. Reports why a D3D renderer failed to initialise instead of a bare "No available renderers".
+- [`angle-fallbacks-angle.patch`](../other/angle-fallbacks-angle.patch) (apply root: `third_party/angle`) — Restores ANGLE's Direct3D 9 backend (renderer, HLSL 3.0 shader output and build wiring), ported to the ANGLE revision of Chromium `158.0.8127.41`. Reports why a D3D renderer failed to initialise instead of a bare "No available renderers". On Linux, no longer refuses the OpenGL ES platform on Intel and NVIDIA drivers under GLX, which is the only one available on drivers that stop at OpenGL 2.1.
 - [`angle-lockfree.patch`](../other/SSE2/angle-lockfree.patch) (apply root: `third_party/angle/src`; condition: `sse2`) - Fails the build if `std::atomic<uint64_t>` is not lock-free, which on 32-bit x86 needs an i586 or newer baseline for `cmpxchg8b`.
+- [`perfetto-generated-header-build-order.patch`](../other/perfetto-generated-header-build-order.patch) (apply root: `third_party/perfetto`) - Backport of Perfetto [`acafa5de`](https://github.com/google/perfetto/commit/acafa5dedfd6fb10a6bd04fd9426e42db51c1a3f) ("fix generated header build order with newer GN") to the Perfetto revision Chromium `158.0.8127.106` pins. Moves the proto libraries whose generated headers a target's own headers include from `deps` to `public_deps`, so that dependents wait for those headers to be generated; without it a build can fail at random with `'protos/perfetto/...pbzero.h' file not found`. Drop it once Chromium rolls Perfetto past that commit.
 
 ### 10 - Media, codecs, and third_party-facing browser glue.
 
@@ -114,7 +115,7 @@ overlay-derived, or still need separate provenance review.
 - [`thorium-app-metadata-branding.patch`](../other/thorium-app-metadata-branding.patch)
 - [`thorium-theme-resources.patch`](../other/thorium-theme-resources.patch) — Registers all eight Thorium WebUI images in M154’s theme resource map, retaining Android’s direct resource-ID access to the version-page mascot.
 - [`thorium-app-vector-icons.patch`](../other/thorium-app-vector-icons.patch)
-- [`preinstall-ublock-origin.patch`](../other/preinstall-ublock-origin.patch) — Bundles verified uBlock Origin 1.75.0 for offline installation in new profiles, retaining upstream's update URL.
+- [`preinstall-ublock-origin.patch`](../other/preinstall-ublock-origin.patch) — Bundles verified uBlock Origin 1.77.4 for offline installation in new profiles, retaining upstream's update URL.
 - [`bookmark-default-prefs.patch`](../other/bookmark-default-prefs.patch)
 - [`bookmark-dialog-default-folder.patch`](../other/bookmark-dialog-default-folder.patch)
 - [`increase-bookmark-open-prompt-threshold.patch`](../other/increase-bookmark-open-prompt-threshold.patch)
