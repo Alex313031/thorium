@@ -87,6 +87,7 @@ overlay-derived, or still need separate provenance review.
 - [`zstd-clang-cl-bmi2-detection.patch`](../other/zstd-clang-cl-bmi2-detection.patch) (apply root: `third_party/zstd/src`) - Keeps clang-cl AVX2 builds on zstd's runtime BMI2 dispatch unless `-mbmi2` is explicitly enabled.
 - [`v8-remove-local-sse2-override.patch`](../other/v8-remove-local-sse2-override.patch) (apply root: `v8`)
 - [`v8-linux-snapshot-toolchain.patch`](../other/v8-linux-snapshot-toolchain.patch) (apply root: `v8`)
+- [`angle-fallbacks-angle.patch`](../other/angle-fallbacks-angle.patch) (apply root: `third_party/angle`) — Restores ANGLE's Direct3D 9 backend (renderer, HLSL 3.0 shader output and build wiring), ported to the ANGLE revision of Chromium `158.0.8127.41`. Reports why a D3D renderer failed to initialise instead of a bare "No available renderers".
 - [`angle-lockfree.patch`](../other/SSE2/angle-lockfree.patch) (apply root: `third_party/angle/src`; condition: `sse2`) - Fails the build if `std::atomic<uint64_t>` is not lock-free, which on 32-bit x86 needs an i586 or newer baseline for `cmpxchg8b`.
 
 ### 10 - Media, codecs, and third_party-facing browser glue.
@@ -105,6 +106,7 @@ overlay-derived, or still need separate provenance review.
 - [`allow-webaudio-autoplay.patch`](../other/allow-webaudio-autoplay.patch)
 - [`enable-saving-pages-from-all-schemes.patch`](../other/enable-saving-pages-from-all-schemes.patch)
 - [`content-gpu-vaapi-libva-config.patch`](../other/content-gpu-vaapi-libva-config.patch)
+- [`angle-fallbacks.patch`](../other/angle-fallbacks.patch) — Chromium side of the above: `--use-angle=d3d9`, its `chrome://flags/#use-angle` choice, and D3D9 tried automatically after D3D11 on Windows. Also lets the GPU process keep an OpenGL ES 2.0 context when ES 3.0 is unavailable (OpenGL 2.1 drivers on Linux, D3D9 on Windows) instead of falling back to software rendering.
 - [`thorium-content-shell-branding.patch`](../other/thorium-content-shell-branding.patch)
 - [`thorium-common-branding-paths.patch`](../other/thorium-common-branding-paths.patch)
 - [`android-thorium-branding.patch`](../other/android-thorium-branding.patch)
