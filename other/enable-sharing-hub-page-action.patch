@@ -11,7 +11,7 @@ index 9469400d339f8..562d7504519d5 100644
        "//chrome/browser/ui/page_info",
        "//chrome/browser/ui/page_info:about_this_site_icon",
 diff --git a/chrome/browser/ui/browser_actions.cc b/chrome/browser/ui/browser_actions.cc
-index 66af63af26538..6bbce2ad6d25e 100644
+index 66af63af26538..16ffe2dbc278a 100644
 --- a/chrome/browser/ui/browser_actions.cc
 +++ b/chrome/browser/ui/browser_actions.cc
 @@ -136,6 +136,7 @@
@@ -27,7 +27,7 @@ index 66af63af26538..6bbce2ad6d25e 100644
                bwi))
            .SetActionId(kActionSharingHub)
 +          .SetText(GetCleanTitleText(
-+              l10n_util::GetStringUTF16(IDS_SHARING_HUB_TITLE)))
++              l10n_util::GetStringUTF16(IDS_SAVE_AND_SHARE_MENU_SHARE)))
 +          .SetTooltipText(GetCleanTooltipText(
 +              l10n_util::GetStringUTF16(IDS_SHARING_HUB_TOOLTIP)))
 +          .SetImage(ui::ImageModel::FromVectorIcon(GetSharingHubVectorIcon(),
@@ -115,7 +115,7 @@ index 3f3af819540f8..7d4b7a1842b00 100644
    // DEPRECATED: kSmsRemoteFetcher = 19,
    kTranslate = 20,
 diff --git a/chrome/browser/ui/page_action/page_action_properties_provider.cc b/chrome/browser/ui/page_action/page_action_properties_provider.cc
-index ac0829b58074b..b80600724e4a7 100644
+index ac0829b58074b..f56067f9c9563 100644
 --- a/chrome/browser/ui/page_action/page_action_properties_provider.cc
 +++ b/chrome/browser/ui/page_action/page_action_properties_provider.cc
 @@ -12,6 +12,7 @@
@@ -126,7 +126,7 @@ index ac0829b58074b..b80600724e4a7 100644
  #include "ui/actions/action_id.h"
  
  namespace {
-@@ -312,6 +313,18 @@ constexpr auto kPageActionProperties = base::MakeFixedFlatMap<
+@@ -312,6 +313,17 @@ constexpr auto kPageActionProperties = base::MakeFixedFlatMap<
                  kSecurityTrustAndPermissions,
          },
      },
@@ -138,8 +138,7 @@ index ac0829b58074b..b80600724e4a7 100644
 +            .type = PageActionIconType::kSharingHub,
 +            .element_identifier =
 +                sharing_hub::SharingHubBubbleController::kIconElementId,
-+            .priority =
-+                page_actions::PageActionPriorityCategory::kCoreSiteUtility,
++            .priority = page_actions::PageActionPriorityCategory::kQuietUtility,
 +        },
 +    },
      {

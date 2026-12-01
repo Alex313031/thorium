@@ -1,36 +1,32 @@
 diff --git a/chrome/browser/ui/views/tabs/common/tab_group_header_view.cc b/chrome/browser/ui/views/tabs/common/tab_group_header_view.cc
-index 8d0bac3183299..364575e465a22 100644
+index 8d0bac3183299..b3c8bbf91a8b7 100644
 --- a/chrome/browser/ui/views/tabs/common/tab_group_header_view.cc
 +++ b/chrome/browser/ui/views/tabs/common/tab_group_header_view.cc
-@@ -4,6 +4,7 @@
+@@ -4,7 +4,12 @@
  
  #include "chrome/browser/ui/views/tabs/common/tab_group_header_view.h"
  
++#include <string>
++#include <variant>
++
 +#include "base/command_line.h"
  #include "base/numerics/safe_conversions.h"
++#include "base/strings/strcat.h"
  #include "base/task/single_thread_task_runner.h"
  #include "build/build_config.h"
-@@ -642,7 +643,23 @@ void TabGroupHeaderView::OnDataChanged(
- 
+ #include "build/buildflag.h"
+@@ -643,6 +648,15 @@ void TabGroupHeaderView::OnDataChanged(
    UpdateIsCollapsed();
    UpdateAccessibleName();
--  SetHoverCardDataFrom(tab_group_data);
-+  const bool tab_hover_cards_tooltip =
-+      base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII(
-+          "tab-hover-cards") == "tooltip";
-+  if (tab_hover_cards_tooltip) {
-+    const std::u16string contents =
-+        tab_groups::GetGroupContentString(&delegate_->GetTabGroup());
-+    if (group_header_label_->GetText().empty()) {
-+      SetTooltipText(l10n_util::GetStringFUTF16(
-+          IDS_TAB_GROUPS_UNNAMED_GROUP_TOOLTIP, contents));
-+    } else {
-+      SetTooltipText(l10n_util::GetStringFUTF16(
-+          IDS_TAB_GROUPS_NAMED_GROUP_TOOLTIP,
-+          std::u16string(group_header_label_->GetText()), contents));
+   SetHoverCardDataFrom(tab_group_data);
++  if (base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII(
++          "tab-hover-cards") == "tooltip") {
++    const auto& group = std::get<GroupCardData>(data());
++    std::u16string tooltip = group.group_title_data.text;
++    if (!group.tab_title_data.empty()) {
++      base::StrAppend(&tooltip, {u"\n", group.tab_title_data.front().text});
 +    }
-+  } else {
-+    SetHoverCardDataFrom(tab_group_data);
++    SetTooltipText(tooltip);
 +  }
  }
  

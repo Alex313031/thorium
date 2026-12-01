@@ -683,7 +683,7 @@ index da88411a3aaf2..4108da4d6abd2 100644
      case ash::USE_LAUNCH_TYPE_WINDOW:
      case ash::USE_LAUNCH_TYPE_TABBED_WINDOW:
 diff --git a/chrome/browser/ui/browser_actions.cc b/chrome/browser/ui/browser_actions.cc
-index 6bbce2ad6d25e..8fa3de5b01373 100644
+index 16ffe2dbc278a..0e2b1a0b25223 100644
 --- a/chrome/browser/ui/browser_actions.cc
 +++ b/chrome/browser/ui/browser_actions.cc
 @@ -13,6 +13,7 @@
@@ -2131,7 +2131,7 @@ index 877765717be22..49cbd4089f3f1 100644
    subpage_icon_->SetProperty(
        views::kMarginsKey,
 diff --git a/chrome/browser/ui/views/download/download_shelf_view.cc b/chrome/browser/ui/views/download/download_shelf_view.cc
-index a3e10825eb48d..cac148d6548a3 100644
+index f089cefccacad..7ff32ba028f4a 100644
 --- a/chrome/browser/ui/views/download/download_shelf_view.cc
 +++ b/chrome/browser/ui/views/download/download_shelf_view.cc
 @@ -11,6 +11,7 @@

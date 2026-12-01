@@ -98,10 +98,9 @@ def digest(data):
     return hashlib.sha256(data).hexdigest() if data is not None else "-"
 
 
-def pinned_angle_input(path, expected):
-    # These pre-ANGLE outputs belong to earlier runs on the same M159 pin.
-    # New D3D9 files have no preimage. Tracked files may live in either the
-    # Chromium or ANGLE repository, so resolve HEAD from the file's directory.
+def pinned_input(path, expected):
+    # Replay known outputs of earlier patch revisions from the same M159 pin.
+    # Look up tracked files in their owning Git repository.
     if expected == "-":
         return None
     result = subprocess.run(
@@ -218,8 +217,8 @@ def publish(path, result, original):
 def apply(source_tree, thorium_root, ordinary, conditions, write):
     directory = thorium_root / "other/rework-windows"
     states = load_states(directory, "sse2" in conditions)
-    with (directory / "pre-angle-outputs.tsv").open(encoding="utf-8", newline="") as stream:
-        pre_angle = {(row["path"], row["sha256"]) for row in csv.DictReader(stream, delimiter="\t")}
+    with (directory / "previous-outputs.tsv").open(encoding="utf-8", newline="") as stream:
+        previous_outputs = {(row["path"], row["sha256"]) for row in csv.DictReader(stream, delimiter="\t")}
     # setup.py subsequently synchronizes translated GRDs and copies the SIMD
     # profile's version label. Accept those verified outputs on a second run.
     with (directory / "setup-outputs.tsv").open(encoding="utf-8", newline="") as stream:
@@ -247,8 +246,8 @@ def apply(source_tree, thorium_root, ordinary, conditions, write):
                 withdrawn.add(name)
             elif (name, actual) in repair_inputs:
                 resume_at[name] = repair_inputs[name, actual]
-            elif (name, actual) in pre_angle:
-                data = pinned_angle_input(path, start)
+            elif (name, actual) in previous_outputs:
+                data = pinned_input(path, start)
                 if start != mid:
                     first_layer.add(name)
             elif actual not in (start, mid):

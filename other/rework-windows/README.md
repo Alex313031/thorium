@@ -20,10 +20,10 @@ Rust toolchain or a target sysroot built with the patched Rust standard library.
 To return to a regular build, use a clean checkout of the pinned Chromium revision.
 
 The regular Thorium series supplies ANGLE's D3D9 backend and HLSL 3 support.
-REWORK adds its overlay, video-texture and WGL integration on top. When setup
-runs on an M159 tree prepared before the ANGLE update, it recognizes the
-previously generated GPU files by hash and rebuilds them from the pinned
-Chromium and ANGLE inputs.
+REWORK adds its overlay, video-texture and WGL integration on top. On an
+existing M159 tree, setup recognizes earlier patch outputs
+by their [recorded hashes](previous-outputs.tsv) and reapplies the current
+patches to the pinned sources.
 
 ## Verify
 

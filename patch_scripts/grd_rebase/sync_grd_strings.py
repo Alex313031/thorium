@@ -74,12 +74,6 @@ EXTERNAL_ADDITION_TRANSLATION_IDS = frozenset(
         "7032843997772175977",
     }
 )
-EXPERIMENT_TITLE_MESSAGE_IDS = frozenset(
-    {
-        "IDS_ACCNAME_CHROMELABS_BUTTON",
-        "IDS_WINDOW_TITLE_EXPERIMENTS",
-    }
-)
 ALEX313031_RECOMMENDATION_MESSAGE_IDS = frozenset(
     {"IDS_CHROME_REENGAGEMENT_NOTIFICATION_3_TITLE"}
 )
@@ -714,7 +708,7 @@ def _apply_translation_specific_replacements(
 ) -> str:
     """Apply safe locale-independent transformations to copied translations."""
     body = _apply_message_specific_body_exceptions(message_id, body)
-    if message_id in EXPERIMENT_TITLE_MESSAGE_IDS and "Thorium" not in body:
+    if message_id == "IDS_WINDOW_TITLE_EXPERIMENTS" and "Thorium" not in body:
         body = f"Thorium {body}"
     if message_id in ALEX313031_RECOMMENDATION_MESSAGE_IDS:
         body = body.replace("Google", "Alex313031", 1)

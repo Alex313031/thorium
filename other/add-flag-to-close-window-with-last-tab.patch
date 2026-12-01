@@ -29,7 +29,7 @@ index ebe9d88b3d4a9..b3679c7611e2e 100644
    // decide if just the active tab in the split is closed instead of all tabs in
    // the split.
 diff --git a/chrome/browser/ui/tabs/tab_strip_model.cc b/chrome/browser/ui/tabs/tab_strip_model.cc
-index ae804b0a582c0..b7d3956827425 100644
+index a76c3ab7f2d5a..3d60816823bba 100644
 --- a/chrome/browser/ui/tabs/tab_strip_model.cc
 +++ b/chrome/browser/ui/tabs/tab_strip_model.cc
 @@ -19,6 +19,7 @@
@@ -40,7 +40,7 @@ index ae804b0a582c0..b7d3956827425 100644
  #include "base/containers/flat_map.h"
  #include "base/containers/span.h"
  #include "base/dcheck_is_on.h"
-@@ -4397,6 +4398,13 @@ void TabStripModel::CloseTabs(base::span<content::WebContents* const> items,
+@@ -4398,6 +4399,13 @@ void TabStripModel::CloseTabs(base::span<content::WebContents* const> items,
    }
  
    const bool closing_all = static_cast<int>(filtered_items.size()) == count();

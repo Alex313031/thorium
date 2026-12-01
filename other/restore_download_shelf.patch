@@ -3004,7 +3004,7 @@ index 0000000000000..75a6a2b9e6bbd
 +#endif  // CHROME_BROWSER_UI_VIEWS_DOWNLOAD_DOWNLOAD_SHELF_STARTED_ANIMATION_VIEWS_H_
 diff --git a/chrome/browser/ui/views/download/download_shelf_view.cc b/chrome/browser/ui/views/download/download_shelf_view.cc
 new file mode 100644
-index 0000000000000..a3e10825eb48d
+index 0000000000000..f089cefccacad
 --- /dev/null
 +++ b/chrome/browser/ui/views/download/download_shelf_view.cc
 @@ -0,0 +1,364 @@
@@ -3277,7 +3277,7 @@ index 0000000000000..a3e10825eb48d
 +}
 +
 +void DownloadShelfView::ConfigureButtonForTheme(views::MdTextButton* button) {
-+  button->SetBgColorIdOverride(kColorDownloadShelfButtonBackground);
++  button->SetBgColorOverride(kColorDownloadShelfButtonBackground);
 +  button->SetEnabledTextColors(kColorDownloadShelfButtonText);
 +}
 +
