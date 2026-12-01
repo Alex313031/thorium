@@ -1,5 +1,5 @@
 diff --git a/BUILD.gn b/BUILD.gn
-index f38d9e8..96290d2 100644
+index 5e8714b9cd..1ff3d6741e 100644
 --- a/BUILD.gn
 +++ b/BUILD.gn
 @@ -1016,6 +1016,10 @@ config("angle_backend_config") {
@@ -48,7 +48,7 @@ index f38d9e8..96290d2 100644
      public_deps += [ "src/libANGLE/renderer/gl:angle_gl_backend" ]
    }
 diff --git a/extensions/EGL_ANGLE_direct3d_display.txt b/extensions/EGL_ANGLE_direct3d_display.txt
-index 7392513..267ca9c 100644
+index 7392513a69..267ca9ce9d 100644
 --- a/extensions/EGL_ANGLE_direct3d_display.txt
 +++ b/extensions/EGL_ANGLE_direct3d_display.txt
 @@ -46,6 +46,7 @@ New Procedures and Functions
@@ -80,7 +80,7 @@ index 7392513..267ca9c 100644
 -    Version 2, 2026/06/29 - Remove the EGL_D3D11_ELSE_D3D9_DISPLAY_ANGLE enum.
  
 diff --git a/extensions/EGL_ANGLE_platform_angle_d3d.txt b/extensions/EGL_ANGLE_platform_angle_d3d.txt
-index 4094a6e..2753657 100644
+index 4094a6e6e4..2753657224 100644
 --- a/extensions/EGL_ANGLE_platform_angle_d3d.txt
 +++ b/extensions/EGL_ANGLE_platform_angle_d3d.txt
 @@ -51,6 +51,7 @@ New Tokens
@@ -116,7 +116,7 @@ index 4094a6e..2753657 100644
 -    Version 5, 2026-06-29 (Rafael Cintron)
 -      - Remove the EGL_PLATFORM_ANGLE_TYPE_D3D9_ANGLE enum.
 diff --git a/gni/angle.gni b/gni/angle.gni
-index a34718d..4398672 100644
+index a34718d04a..4398672030 100644
 --- a/gni/angle.gni
 +++ b/gni/angle.gni
 @@ -226,6 +226,7 @@ declare_args() {
@@ -137,7 +137,7 @@ index a34718d..4398672 100644
    angle_enable_glsl = angle_enable_gl || use_ozone
    angle_enable_msl = angle_enable_metal
 diff --git a/include/EGL/eglext_angle.h b/include/EGL/eglext_angle.h
-index 2daad19..39bd6f1 100644
+index d238145fbd..0bfab3dbde 100644
 --- a/include/EGL/eglext_angle.h
 +++ b/include/EGL/eglext_angle.h
 @@ -38,6 +38,7 @@
@@ -157,7 +157,7 @@ index 2daad19..39bd6f1 100644
  #define EGL_PLATFORM_ANGLE_DEVICE_TYPE_D3D_WARP_ANGLE 0x320B
  #define EGL_PLATFORM_ANGLE_DEVICE_TYPE_D3D_REFERENCE_ANGLE 0x320C
 diff --git a/include/GLSLANG/ShaderLang.h b/include/GLSLANG/ShaderLang.h
-index b19834f..e9c0365 100644
+index e6e789f77a..d7e4b1a129 100644
 --- a/include/GLSLANG/ShaderLang.h
 +++ b/include/GLSLANG/ShaderLang.h
 @@ -59,7 +59,8 @@ enum ShShaderOutput
@@ -181,7 +181,7 @@ index b19834f..e9c0365 100644
      // Emits #line directives in HLSL.
      uint64_t lineDirectives : 1;
  
-@@ -799,7 +804,7 @@ const std::string &GetBuiltInResourcesString(const ShHandle handle);
+@@ -801,7 +806,7 @@ const std::string &GetBuiltInResourcesString(const ShHandle handle);
  // type: Specifies the type of shader - GL_FRAGMENT_SHADER or GL_VERTEX_SHADER.
  // spec: Specifies the language spec the compiler must conform to - SH_GLES2_SPEC or SH_WEBGL_SPEC.
  // output: Specifies the output code type - for example SH_ESSL_OUTPUT, SH_GLSL_OUTPUT,
@@ -191,7 +191,7 @@ index b19834f..e9c0365 100644
  // resources: Specifies the built-in resources.
  ShHandle ConstructCompiler(sh::GLenum type,
 diff --git a/include/platform/autogen/FeaturesD3D_autogen.h b/include/platform/autogen/FeaturesD3D_autogen.h
-index 8bd269c..2373b66 100644
+index 8bd269c378..2373b66458 100644
 --- a/include/platform/autogen/FeaturesD3D_autogen.h
 +++ b/include/platform/autogen/FeaturesD3D_autogen.h
 @@ -20,6 +20,12 @@ struct FeaturesD3D : FeatureSetBase
@@ -221,7 +221,7 @@ index 8bd269c..2373b66 100644
  
  inline FeaturesD3D::FeaturesD3D()  = default;
 diff --git a/include/platform/d3d_features.json b/include/platform/d3d_features.json
-index c718ced..eee723c 100644
+index c718cedfff..eee723cf9d 100644
 --- a/include/platform/d3d_features.json
 +++ b/include/platform/d3d_features.json
 @@ -7,6 +7,13 @@
@@ -253,7 +253,7 @@ index c718ced..eee723c 100644
      ]
  }
 diff --git a/samples/shader_translator/shader_translator.cpp b/samples/shader_translator/shader_translator.cpp
-index 057928e..9cc0f5c 100644
+index 057928ecb6..9cc0f5c6af 100644
 --- a/samples/shader_translator/shader_translator.cpp
 +++ b/samples/shader_translator/shader_translator.cpp
 @@ -189,7 +189,14 @@ int main(int argc, char *argv[])
@@ -298,7 +298,7 @@ index 057928e..9cc0f5c 100644
          "       -b=m     : output MSL code\n"
          "       -x=i     : enable GL_OES_EGL_image_external\n"
 diff --git a/scripts/egl_angle_ext.xml b/scripts/egl_angle_ext.xml
-index e1d9b36..9f1e4f1 100644
+index 8e05529670..69f5c48881 100644
 --- a/scripts/egl_angle_ext.xml
 +++ b/scripts/egl_angle_ext.xml
 @@ -292,6 +292,11 @@
@@ -321,7 +321,7 @@ index e1d9b36..9f1e4f1 100644
                  <enum name="EGL_PLATFORM_ANGLE_TYPE_D3D11_ANGLE"/>
                  <enum name="EGL_PLATFORM_ANGLE_DEVICE_TYPE_ANGLE"/>
                  <enum name="EGL_PLATFORM_ANGLE_ENABLE_AUTOMATIC_TRIM_ANGLE"/>
-@@ -529,6 +535,7 @@
+@@ -535,6 +541,7 @@
          <enum value="0x3204" name="EGL_PLATFORM_ANGLE_MAX_VERSION_MAJOR_ANGLE"/>
          <enum value="0x3205" name="EGL_PLATFORM_ANGLE_MAX_VERSION_MINOR_ANGLE"/>
          <enum value="0x3206" name="EGL_PLATFORM_ANGLE_TYPE_DEFAULT_ANGLE"/>
@@ -330,7 +330,7 @@ index e1d9b36..9f1e4f1 100644
          <enum value="0x3209" name="EGL_PLATFORM_ANGLE_DEVICE_TYPE_ANGLE"/>
          <enum value="0x320A" name="EGL_PLATFORM_ANGLE_DEVICE_TYPE_HARDWARE_ANGLE"/>
 diff --git a/scripts/registry_xml.py b/scripts/registry_xml.py
-index 41f3fd9..c0b5b63 100644
+index 0527d81b98..2b70a25221 100644
 --- a/scripts/registry_xml.py
 +++ b/scripts/registry_xml.py
 @@ -353,6 +353,7 @@ supported_egl_extensions = [
@@ -342,7 +342,7 @@ index 41f3fd9..c0b5b63 100644
      "EGL_ANGLE_display_semaphore_share_group",
      "EGL_ANGLE_display_texture_share_group",
 diff --git a/scripts/roll_aosp.sh b/scripts/roll_aosp.sh
-index 9affdd6..4366018 100755
+index 9affdd6b60..4366018747 100755
 --- a/scripts/roll_aosp.sh
 +++ b/scripts/roll_aosp.sh
 @@ -52,6 +52,7 @@ function generate_Android_bp_file() {
@@ -354,7 +354,7 @@ index 9affdd6..4366018 100755
              "angle_enable_null = false"
              "angle_enable_metal = false"
 diff --git a/src/angle_program_serialize_data_version.gni b/src/angle_program_serialize_data_version.gni
-index 5a6c85f..97f511c 100644
+index 5a6c85f62c..97f511c954 100644
 --- a/src/angle_program_serialize_data_version.gni
 +++ b/src/angle_program_serialize_data_version.gni
 @@ -54,6 +54,11 @@ d3d_backend_dir = "libANGLE/renderer/d3d/"
@@ -370,7 +370,7 @@ index 5a6c85f..97f511c 100644
    angle_code_affecting_program_serialize +=
        rebase_path(d3d11_backend_sources, angle_root, d3d_backend_dir)
 diff --git a/src/common/angleutils.h b/src/common/angleutils.h
-index 1b64f90..292ca55 100644
+index 1b64f90381..292ca558f7 100644
 --- a/src/common/angleutils.h
 +++ b/src/common/angleutils.h
 @@ -288,6 +288,27 @@ class WrappedArray final : angle::NonCopyable
@@ -402,7 +402,7 @@ index 1b64f90..292ca55 100644
  void SafeDelete(T *&resource)
  {
 diff --git a/src/common/platform.h b/src/common/platform.h
-index cae59a1..589187c 100644
+index cae59a1940..589187c7dd 100644
 --- a/src/common/platform.h
 +++ b/src/common/platform.h
 @@ -49,6 +49,11 @@
@@ -418,7 +418,7 @@ index cae59a1..589187c 100644
  #    if defined(ANGLE_ENABLE_D3D11) || defined(ANGLE_ENABLE_OPENGL)
  #        include <d3d10_1.h>
 diff --git a/src/compiler/fuzz/translator_fuzzer.cpp b/src/compiler/fuzz/translator_fuzzer.cpp
-index 81c8964..524b2c2 100644
+index 81c8964603..524b2c2cab 100644
 --- a/src/compiler/fuzz/translator_fuzzer.cpp
 +++ b/src/compiler/fuzz/translator_fuzzer.cpp
 @@ -164,6 +164,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
@@ -430,10 +430,10 @@ index 81c8964..524b2c2 100644
      bool found = false;
      for (auto valid : validOutputs)
 diff --git a/src/compiler/translator/Compiler.cpp b/src/compiler/translator/Compiler.cpp
-index 16505b8..7ea2ee5 100644
+index b469132b1a..668d40b2ba 100644
 --- a/src/compiler/translator/Compiler.cpp
 +++ b/src/compiler/translator/Compiler.cpp
-@@ -438,11 +438,13 @@ TCompiler::TCompiler(sh::GLenum type, ShShaderSpec spec, ShShaderOutput output)
+@@ -437,11 +437,13 @@ TCompiler::TCompiler(sh::GLenum type, ShShaderSpec spec, ShShaderOutput output)
  
  TCompiler::~TCompiler() {}
  
@@ -451,7 +451,7 @@ index 16505b8..7ea2ee5 100644
  }
  
  bool TCompiler::Init(const ShBuiltInResources &resources)
-@@ -1145,7 +1147,7 @@ bool TCompiler::checkAndSimplifyAST(TIntermBlock *root,
+@@ -1171,7 +1173,7 @@ bool TCompiler::checkAndSimplifyAST(TIntermBlock *root,
          // init statements can declare arrays or nameless structs and have multiple
          // declarations.
  
@@ -461,7 +461,7 @@ index 16505b8..7ea2ee5 100644
              if (!SimplifyLoopConditions(this, root, IntermNodePatternMatcher::kArrayDeclaration,
                                          &getSymbolTable()))
 diff --git a/src/compiler/translator/Compiler.h b/src/compiler/translator/Compiler.h
-index 23feb71..3078b43 100644
+index 981b5627f7..30bb44af00 100644
 --- a/src/compiler/translator/Compiler.h
 +++ b/src/compiler/translator/Compiler.h
 @@ -135,7 +135,7 @@ class TCompiler : public TShHandleBase
@@ -474,10 +474,10 @@ index 23feb71..3078b43 100644
      // Get the resources set by InitBuiltInSymbolTable
      const ShBuiltInResources &getResources() const;
 diff --git a/src/compiler/translator/ParseContext.cpp b/src/compiler/translator/ParseContext.cpp
-index c6ca050..60e4c5c 100644
+index 84e548685d..6fb18adf8d 100644
 --- a/src/compiler/translator/ParseContext.cpp
 +++ b/src/compiler/translator/ParseContext.cpp
-@@ -58,11 +58,14 @@ constexpr size_t kWebGLMaxTotalPrivateVariableSizeInBytes = static_cast<size_t>(
+@@ -63,11 +63,14 @@ constexpr size_t kMaxTotalShaderVariableFields = 32768;
  // The 1024 character identifier limit, `-2` for the `_u`
  constexpr size_t kMaxAvailableIdentifierLength = 1022;
  
@@ -496,7 +496,7 @@ index c6ca050..60e4c5c 100644
  }
  
  struct IsSamplerFunc
-@@ -804,7 +807,7 @@ TParseContext::TParseContext(TSymbolTable &symt,
+@@ -892,7 +895,7 @@ TParseContext::TParseContext(TSymbolTable &symt,
        mMainFunction(nullptr),
        mIsReturnVisitedInMain(false),
        mValidateESSL100Limitations(
@@ -505,7 +505,7 @@ index c6ca050..60e4c5c 100644
        mFragmentOutputIndex1Used(false),
        mFragmentOutputFragDepthUsed(false),
        mMaxFragDataArrayIndexUsed(0),
-@@ -855,8 +858,8 @@ void TParseContext::onShaderVersionDeclared(const TSourceLoc &loc, int version)
+@@ -943,8 +946,8 @@ void TParseContext::onShaderVersionDeclared(const TSourceLoc &loc, int version)
      mShaderVersion = version;
      checkShaderVersion(loc);
      // Update cached decisions that depend on the shader version
@@ -517,7 +517,7 @@ index c6ca050..60e4c5c 100644
  
  void TParseContext::fatal(const TSourceLoc &loc, const char *reason)
 diff --git a/src/compiler/translator/hlsl/OutputHLSL.cpp b/src/compiler/translator/hlsl/OutputHLSL.cpp
-index 3746039..34d9eac 100644
+index 35787720ed..db3080d800 100644
 --- a/src/compiler/translator/hlsl/OutputHLSL.cpp
 +++ b/src/compiler/translator/hlsl/OutputHLSL.cpp
 @@ -333,13 +333,31 @@ OutputHLSL::OutputHLSL(sh::GLenum shaderType,
@@ -662,7 +662,7 @@ index 3746039..34d9eac 100644
          {
              out << kImage2DFunctionString << "\n";
          }
-@@ -2509,6 +2571,17 @@ bool OutputHLSL::visitLoop(Visit visit, TIntermLoop *node)
+@@ -2510,6 +2572,17 @@ bool OutputHLSL::visitLoop(Visit visit, TIntermLoop *node)
  
      TInfoSinkBase &out = getInfoSink();
  
@@ -680,7 +680,7 @@ index 3746039..34d9eac 100644
      const char *unroll = mCurrentFunctionMetadata->hasGradientInCallGraph(node) ? "LOOP" : "";
      if (node->getType() == ELoopDoWhile)
      {
-@@ -2584,7 +2657,16 @@ bool OutputHLSL::visitBranch(Visit visit, TIntermBranch *node)
+@@ -2585,7 +2658,16 @@ bool OutputHLSL::visitBranch(Visit visit, TIntermBranch *node)
                      mUsesNestedBreak = true;
                  }
  
@@ -698,7 +698,7 @@ index 3746039..34d9eac 100644
                  break;
              case EOpContinue:
                  out << "continue";
-@@ -2615,6 +2697,225 @@ bool OutputHLSL::visitBranch(Visit visit, TIntermBranch *node)
+@@ -2616,6 +2698,225 @@ bool OutputHLSL::visitBranch(Visit visit, TIntermBranch *node)
      return true;
  }
  
@@ -924,7 +924,7 @@ index 3746039..34d9eac 100644
  void OutputHLSL::outputTriplet(TInfoSinkBase &out,
                                 Visit visit,
                                 const char *preString,
-@@ -2661,10 +2962,13 @@ void OutputHLSL::writeParameter(const TVariable *param, TInfoSinkBase &out)
+@@ -2663,10 +2964,13 @@ void OutputHLSL::writeParameter(const TVariable *param, TInfoSinkBase &out)
  
      if (IsSampler(type.getBasicType()))
      {
@@ -943,7 +943,7 @@ index 3746039..34d9eac 100644
  
      out << QualifierString(qualifier) << " " << TypeString(type) << " " << nameStr
 diff --git a/src/compiler/translator/hlsl/OutputHLSL.h b/src/compiler/translator/hlsl/OutputHLSL.h
-index 0d268c9..06ee73e 100644
+index 0d268c91d8..06ee73ebdc 100644
 --- a/src/compiler/translator/hlsl/OutputHLSL.h
 +++ b/src/compiler/translator/hlsl/OutputHLSL.h
 @@ -116,6 +116,8 @@ class OutputHLSL : public TIntermTraverser
@@ -965,7 +965,7 @@ index 0d268c9..06ee73e 100644
  
      struct HelperFunction
 diff --git a/src/compiler/translator/hlsl/ResourcesHLSL.cpp b/src/compiler/translator/hlsl/ResourcesHLSL.cpp
-index 0586bee..82217f7 100644
+index 6691f71794..b7a80deb86 100644
 --- a/src/compiler/translator/hlsl/ResourcesHLSL.cpp
 +++ b/src/compiler/translator/hlsl/ResourcesHLSL.cpp
 @@ -173,6 +173,7 @@ static bool IsAnyRasterOrdered(const TVector<const TVariable *> &imageVars)
@@ -1018,7 +1018,7 @@ index 0586bee..82217f7 100644
                  continue;
              }
 diff --git a/src/compiler/translator/hlsl/ResourcesHLSL.h b/src/compiler/translator/hlsl/ResourcesHLSL.h
-index 14f6221..886abda 100644
+index 14f622168f..886abda3da 100644
 --- a/src/compiler/translator/hlsl/ResourcesHLSL.h
 +++ b/src/compiler/translator/hlsl/ResourcesHLSL.h
 @@ -22,10 +22,12 @@ class ResourcesHLSL : angle::NonCopyable
@@ -1043,7 +1043,7 @@ index 14f6221..886abda 100644
      const std::vector<ShaderVariable> &mUniforms;
      const ExtractedSamplerNameMap &mExtractedSamplerNames;
 diff --git a/src/compiler/translator/hlsl/TextureFunctionHLSL.cpp b/src/compiler/translator/hlsl/TextureFunctionHLSL.cpp
-index ef80689..ebd7597 100644
+index ef80689848..ebd75971ce 100644
 --- a/src/compiler/translator/hlsl/TextureFunctionHLSL.cpp
 +++ b/src/compiler/translator/hlsl/TextureFunctionHLSL.cpp
 @@ -240,30 +240,87 @@ const char *GetSamplerCoordinateTypeString(
@@ -1259,7 +1259,7 @@ index ef80689..ebd7597 100644
          if (hlslCoords >= 3)
          {
 diff --git a/src/compiler/translator/hlsl/TranslatorHLSL.cpp b/src/compiler/translator/hlsl/TranslatorHLSL.cpp
-index 581dda2..2145799 100644
+index 581dda2100..2145799f6b 100644
 --- a/src/compiler/translator/hlsl/TranslatorHLSL.cpp
 +++ b/src/compiler/translator/hlsl/TranslatorHLSL.cpp
 @@ -208,7 +208,7 @@ bool TranslatorHLSL::translate(TIntermBlock *root,
@@ -1289,7 +1289,7 @@ index 581dda2..2145799 100644
      // TODO(cwallez) The date is 2016-08-25, Microsoft said the bug would be fixed
      // in the next release of d3dcompiler.dll, it would be nice to detect the DLL
 diff --git a/src/compiler/translator/hlsl/blocklayoutHLSL.cpp b/src/compiler/translator/hlsl/blocklayoutHLSL.cpp
-index c04abb6..41905e8 100644
+index c04abb6b28..41905e8977 100644
 --- a/src/compiler/translator/hlsl/blocklayoutHLSL.cpp
 +++ b/src/compiler/translator/hlsl/blocklayoutHLSL.cpp
 @@ -15,7 +15,8 @@
@@ -1375,7 +1375,7 @@ index c04abb6..41905e8 100644
  
      const size_t registerBytes = (encoder.kBytesPerComponent * encoder.kComponentsPerRegister);
 diff --git a/src/compiler/translator/hlsl/blocklayoutHLSL.h b/src/compiler/translator/hlsl/blocklayoutHLSL.h
-index d5a2288..c9ddf83 100644
+index d5a2288988..c9ddf832e2 100644
 --- a/src/compiler/translator/hlsl/blocklayoutHLSL.h
 +++ b/src/compiler/translator/hlsl/blocklayoutHLSL.h
 @@ -19,19 +19,30 @@
@@ -1429,7 +1429,7 @@ index d5a2288..c9ddf83 100644
  
  #endif  // COMMON_BLOCKLAYOUTHLSL_H_
 diff --git a/src/compiler/translator/ir/src/compile.rs b/src/compiler/translator/ir/src/compile.rs
-index 94016f5..fcc1196 100644
+index 0d1948dbe5..460283f292 100644
 --- a/src/compiler/translator/ir/src/compile.rs
 +++ b/src/compiler/translator/ir/src/compile.rs
 @@ -35,6 +35,7 @@ mod ffi {
@@ -1440,17 +1440,17 @@ index 94016f5..fcc1196 100644
          Hlsl41,
          Spirv,
          Msl,
-@@ -446,7 +447,7 @@ unsafe fn generate_ast(
+@@ -447,7 +448,7 @@ unsafe fn generate_ast(
              #[cfg(not(angle_enable_glsl))]
              panic!("Internal error: GLSL generator is not built");
          }
 -        OutputLanguage::Hlsl41 => {
 +        OutputLanguage::Hlsl3 | OutputLanguage::Hlsl41 => {
              #[cfg(angle_enable_hlsl)]
-             output::hlsl::generate(&mut ir, options);
-             #[cfg(not(angle_enable_hlsl))]
+             {
+                 generate_hlsl(ir, compiler, options)
 diff --git a/src/compiler/translator/ir/src/util.rs b/src/compiler/translator/ir/src/util.rs
-index b91beba..45035b0 100644
+index b91bebae3e..45035b08c1 100644
 --- a/src/compiler/translator/ir/src/util.rs
 +++ b/src/compiler/translator/ir/src/util.rs
 @@ -556,6 +556,7 @@ pub fn trace_back_to_variable(ir_meta: &IRMeta, id: Id) -> Option<VariableId> {
@@ -1462,7 +1462,7 @@ index b91beba..45035b0 100644
  // This function checks whether the block ends in loop in the above form.  If so, the information
  // needed to reconstruct the for loop is returned.
 diff --git a/src/compiler/translator/util.cpp b/src/compiler/translator/util.cpp
-index 7d0fc46..8287dc2 100644
+index 7d0fc462e2..8287dc27ff 100644
 --- a/src/compiler/translator/util.cpp
 +++ b/src/compiler/translator/util.cpp
 @@ -857,6 +857,7 @@ bool IsOutputHLSL(ShShaderOutput output)
@@ -1474,10 +1474,10 @@ index 7d0fc46..8287dc2 100644
              return true;
          default:
 diff --git a/src/libANGLE/Caps.cpp b/src/libANGLE/Caps.cpp
-index 3fa2184..7d315b1 100644
+index 5420174822..0cb3d8d5e3 100644
 --- a/src/libANGLE/Caps.cpp
 +++ b/src/libANGLE/Caps.cpp
-@@ -1271,6 +1271,7 @@ std::vector<std::string> DeviceExtensions::getStrings() const
+@@ -1272,6 +1272,7 @@ std::vector<std::string> DeviceExtensions::getStrings() const
      // clang-format off
      //                   | Extension name                                 | Supported flag                | Output vector   |
      InsertExtensionString("EGL_ANGLE_device_d3d",                          deviceD3D,                      &extensionStrings);
@@ -1486,7 +1486,7 @@ index 3fa2184..7d315b1 100644
      InsertExtensionString("EGL_ANGLE_device_cgl",                          deviceCGL,                      &extensionStrings);
      InsertExtensionString("EGL_ANGLE_device_metal",                        deviceMetal,                    &extensionStrings);
 diff --git a/src/libANGLE/Caps.h b/src/libANGLE/Caps.h
-index ab70456..a6358df 100644
+index b1ded71a02..3d1b00e978 100644
 --- a/src/libANGLE/Caps.h
 +++ b/src/libANGLE/Caps.h
 @@ -118,6 +118,9 @@ struct Limitations
@@ -1499,7 +1499,7 @@ index ab70456..a6358df 100644
      // D3D does not support having multiple transform feedback outputs go to the same buffer.
      bool noDoubleBoundTransformFeedbackBuffers = false;
  
-@@ -744,6 +747,9 @@ struct DeviceExtensions
+@@ -747,6 +750,9 @@ struct DeviceExtensions
      // EGL_ANGLE_device_d3d
      bool deviceD3D = false;
  
@@ -1510,7 +1510,7 @@ index ab70456..a6358df 100644
      bool deviceD3D11 = false;
  
 diff --git a/src/libANGLE/Device.cpp b/src/libANGLE/Device.cpp
-index 5ad3577..2985f35 100644
+index 5ad3577c4d..2985f35822 100644
 --- a/src/libANGLE/Device.cpp
 +++ b/src/libANGLE/Device.cpp
 @@ -58,6 +58,8 @@ egl::Error Device::CreateDevice(EGLint deviceType, void *nativeDevice, Device **
@@ -1523,7 +1523,7 @@ index 5ad3577..2985f35 100644
      {
          return egl::Error(EGL_BAD_ATTRIBUTE);
 diff --git a/src/libANGLE/Display.cpp b/src/libANGLE/Display.cpp
-index 3e63b2e..66f451c 100644
+index aa186ca1ff..d6fdb7e67e 100644
 --- a/src/libANGLE/Display.cpp
 +++ b/src/libANGLE/Display.cpp
 @@ -64,7 +64,7 @@
@@ -1535,7 +1535,7 @@ index 3e63b2e..66f451c 100644
  #    include "libANGLE/renderer/d3d/DisplayD3D.h"
  #endif
  
-@@ -443,6 +443,19 @@ rx::DisplayImpl *CreateDisplayFromDevice(Device *eglDevice, const DisplayState &
+@@ -446,6 +446,19 @@ rx::DisplayImpl *CreateDisplayFromDevice(Device *eglDevice, const DisplayState &
      }
  #endif
  
@@ -1555,7 +1555,7 @@ index 3e63b2e..66f451c 100644
      ASSERT(impl != nullptr);
      return impl;
  }
-@@ -500,6 +513,8 @@ EGLAttrib GetDisplayTypeFromEnvironment()
+@@ -503,6 +516,8 @@ EGLAttrib GetDisplayTypeFromEnvironment()
  #endif
  #if defined(ANGLE_ENABLE_D3D11)
      return EGL_PLATFORM_ANGLE_TYPE_D3D11_ANGLE;
@@ -1564,7 +1564,7 @@ index 3e63b2e..66f451c 100644
  #elif defined(ANGLE_ENABLE_VULKAN) && defined(ANGLE_PLATFORM_ANDROID)
      return EGL_PLATFORM_ANGLE_TYPE_VULKAN_ANGLE;
  #elif defined(ANGLE_ENABLE_OPENGL)
-@@ -596,8 +611,9 @@ rx::DisplayImpl *CreateDisplayFromAttribs(EGLAttrib displayType,
+@@ -599,8 +614,9 @@ rx::DisplayImpl *CreateDisplayFromAttribs(EGLAttrib displayType,
              UNREACHABLE();
              break;
  
@@ -1575,7 +1575,7 @@ index 3e63b2e..66f451c 100644
              impl = new rx::DisplayD3D(state);
              break;
  #else
-@@ -2512,7 +2528,7 @@ static ClientExtensions GenerateClientExtensions()
+@@ -2533,7 +2549,7 @@ static ClientExtensions GenerateClientExtensions()
      extensions.platformBase     = true;
      extensions.platformANGLE    = true;
  
@@ -1584,7 +1584,7 @@ index 3e63b2e..66f451c 100644
      extensions.platformANGLED3D = true;
      extensions.platformDevice   = true;
  #endif
-@@ -2721,7 +2737,8 @@ bool Display::isValidNativeDisplay(EGLNativeDisplayType display)
+@@ -2745,7 +2761,8 @@ bool Display::isValidNativeDisplay(EGLNativeDisplayType display)
      }
  
  #if defined(ANGLE_PLATFORM_WINDOWS) && !defined(ANGLE_ENABLE_WINDOWS_UWP)
@@ -1595,10 +1595,10 @@ index 3e63b2e..66f451c 100644
          return true;
      }
 diff --git a/src/libANGLE/ProgramExecutable.cpp b/src/libANGLE/ProgramExecutable.cpp
-index c99c213..21cdbcd 100644
+index 3fc4c81549..a9871c0717 100644
 --- a/src/libANGLE/ProgramExecutable.cpp
 +++ b/src/libANGLE/ProgramExecutable.cpp
-@@ -1300,7 +1300,12 @@ bool ProgramExecutable::linkMergedVaryings(const Caps &caps,
+@@ -1304,7 +1304,12 @@ bool ProgramExecutable::linkMergedVaryings(const Caps &caps,
      // Map the varyings to the register file
      // In WebGL, we use a slightly different handling for packing variables.
      gl::PackMode packMode = PackMode::ANGLE_RELAXED;
@@ -1613,25 +1613,25 @@ index c99c213..21cdbcd 100644
          packMode = PackMode::WEBGL_STRICT;
      }
 diff --git a/src/libANGLE/VaryingPacking.cpp b/src/libANGLE/VaryingPacking.cpp
-index e3b1971..9aee426 100644
+index 6688884835..0ef431440a 100644
 --- a/src/libANGLE/VaryingPacking.cpp
 +++ b/src/libANGLE/VaryingPacking.cpp
-@@ -151,10 +151,11 @@ GLint GetMaxShaderOutputVectors(const Caps &caps, ShaderType shaderStage)
+@@ -151,10 +151,12 @@ GLint GetMaxShaderOutputVectors(const Caps &caps, ShaderType shaderStage)
  
  bool ShouldSkipPackedVarying(const sh::ShaderVariable &varying, PackMode packMode)
  {
 -    // Don't pack gl_Position.
 +    // Don't pack gl_Position. Also don't count gl_PointSize for D3D9.
-     // Additionally, gl_TessLevelInner and gl_TessLevelOuter should not be packed.
+     // Additionally, gl_TessLevelInner, gl_TessLevelOuter, gl_ClipDistance, and gl_CullDistance
+     // should not be packed.
 -    return varying.name == "gl_Position" || varying.name == "gl_TessLevelInner" ||
--           varying.name == "gl_TessLevelOuter";
 +    return varying.name == "gl_Position" ||
 +           (varying.name == "gl_PointSize" && packMode == PackMode::ANGLE_NON_CONFORMANT_D3D9) ||
-+           varying.name == "gl_TessLevelInner" || varying.name == "gl_TessLevelOuter";
++           varying.name == "gl_TessLevelInner" ||
+            varying.name == "gl_TessLevelOuter" || varying.name == "gl_ClipDistance" ||
+            varying.name == "gl_CullDistance";
  }
- 
- std::vector<unsigned int> StripVaryingArrayDimension(const sh::ShaderVariable *frontVarying,
-@@ -365,9 +366,16 @@ bool VaryingPacking::packVaryingIntoRegisterMap(PackMode packMode,
+@@ -367,6 +369,13 @@ bool VaryingPacking::packVaryingIntoRegisterMap(PackMode packMode,
      unsigned int varyingRows    = gl::VariableRowCount(transposedType);
      unsigned int varyingColumns = gl::VariableColumnCount(transposedType);
  
@@ -1644,12 +1644,17 @@ index e3b1971..9aee426 100644
 +
      // "Variables of type mat2 occupies 2 complete rows."
      // For non-WebGL contexts, we allow mat2 to occupy only two columns per row.
--    if (packMode == PackMode::WEBGL_STRICT && varying.type == GL_FLOAT_MAT2)
-+    else if (packMode == PackMode::WEBGL_STRICT && varying.type == GL_FLOAT_MAT2)
+     // While GLSL ES 3.00 section 11 ("Counting of Inputs and Outputs") assumes structures are
+@@ -375,7 +384,7 @@ bool VaryingPacking::packVaryingIntoRegisterMap(PackMode packMode,
+     // per GLSL ES 3.20 sections 4.4.1 and 4.4.2. Reserve a full 4-component row for each struct
+     // or I/O block field so fields cannot wrap into other columns or share a row with other
+     // varyings.
+-    if ((packMode == PackMode::WEBGL_STRICT && varying.type == GL_FLOAT_MAT2) ||
++    else if ((packMode == PackMode::WEBGL_STRICT && varying.type == GL_FLOAT_MAT2) ||
+         packedVarying.isStructField())
      {
          varyingColumns = 4;
-     }
-@@ -977,6 +985,13 @@ bool VaryingPacking::packUserVaryings(gl::InfoLog &infoLog,
+@@ -1005,6 +1014,13 @@ bool VaryingPacking::packUserVaryings(gl::InfoLog &infoLog,
                                           : packedVarying.backVarying.stage;
              infoLog << "Could not pack varying " << packedVarying.fullName(eitherStage);
  
@@ -1664,7 +1669,7 @@ index e3b1971..9aee426 100644
          }
      }
 diff --git a/src/libANGLE/VaryingPacking.h b/src/libANGLE/VaryingPacking.h
-index 29b4bff..59f9652 100644
+index 745e4a4e2e..4d7bbaf9c3 100644
 --- a/src/libANGLE/VaryingPacking.h
 +++ b/src/libANGLE/VaryingPacking.h
 @@ -201,6 +201,9 @@ enum class PackMode
@@ -1678,7 +1683,7 @@ index 29b4bff..59f9652 100644
  
  enum class PerVertexMember
 diff --git a/src/libANGLE/features.h b/src/libANGLE/features.h
-index 07cee7e..a6fe076 100644
+index 07cee7e219..a6fe076c72 100644
 --- a/src/libANGLE/features.h
 +++ b/src/libANGLE/features.h
 @@ -11,6 +11,14 @@
@@ -1697,7 +1702,7 @@ index 07cee7e..a6fe076 100644
  // ENABLED allows Vsync to be configured at runtime
  // DISABLED disallows Vsync
 diff --git a/src/libANGLE/renderer/d3d/BUILD.gn b/src/libANGLE/renderer/d3d/BUILD.gn
-index 8351cbf..55227c3 100644
+index 8351cbf299..55227c34b3 100644
 --- a/src/libANGLE/renderer/d3d/BUILD.gn
 +++ b/src/libANGLE/renderer/d3d/BUILD.gn
 @@ -7,7 +7,7 @@
@@ -1734,7 +1739,7 @@ index 8351cbf..55227c3 100644
    config("angle_d3d11_backend_config") {
      defines = [ "ANGLE_ENABLE_D3D11" ]
 diff --git a/src/libANGLE/renderer/d3d/DisplayD3D.cpp b/src/libANGLE/renderer/d3d/DisplayD3D.cpp
-index 7a3b780..80019cf 100644
+index 7a3b78058f..80019cf4a9 100644
 --- a/src/libANGLE/renderer/d3d/DisplayD3D.cpp
 +++ b/src/libANGLE/renderer/d3d/DisplayD3D.cpp
 @@ -46,21 +46,66 @@ egl::Error CreateRendererD3D(egl::Display *display, RendererD3D **outRenderer)
@@ -1859,7 +1864,7 @@ index 7a3b780..80019cf 100644
  }
  
 diff --git a/src/libANGLE/renderer/d3d/DisplayD3D.h b/src/libANGLE/renderer/d3d/DisplayD3D.h
-index 215de49..f511625 100644
+index 215de49ff7..f511625d36 100644
 --- a/src/libANGLE/renderer/d3d/DisplayD3D.h
 +++ b/src/libANGLE/renderer/d3d/DisplayD3D.h
 @@ -166,6 +166,26 @@ enum D3D11InitError
@@ -1890,7 +1895,7 @@ index 215de49..f511625 100644
  
  #endif  // LIBANGLE_RENDERER_D3D_DISPLAYD3D_H_
 diff --git a/src/libANGLE/renderer/d3d/DynamicHLSL.cpp b/src/libANGLE/renderer/d3d/DynamicHLSL.cpp
-index fb6a50b..8c44935 100644
+index fb6a50b756..8c44935e26 100644
 --- a/src/libANGLE/renderer/d3d/DynamicHLSL.cpp
 +++ b/src/libANGLE/renderer/d3d/DynamicHLSL.cpp
 @@ -263,6 +263,7 @@ std::string DynamicHLSL::GenerateVertexShaderForInputLayout(
@@ -2367,7 +2372,7 @@ index fb6a50b..8c44935 100644
          builtins->glPointSize.enableSystem("PSIZE");
      }
 diff --git a/src/libANGLE/renderer/d3d/DynamicHLSL.h b/src/libANGLE/renderer/d3d/DynamicHLSL.h
-index a5581a3..b4be763 100644
+index a5581a358a..b4be763b9a 100644
 --- a/src/libANGLE/renderer/d3d/DynamicHLSL.h
 +++ b/src/libANGLE/renderer/d3d/DynamicHLSL.h
 @@ -114,6 +114,13 @@ struct BuiltinInfo
@@ -2431,7 +2436,7 @@ index a5581a3..b4be763 100644
  
      static void GenerateAttributeConversionHLSL(angle::FormatID vertexFormatID,
 diff --git a/src/libANGLE/renderer/d3d/ProgramD3D.cpp b/src/libANGLE/renderer/d3d/ProgramD3D.cpp
-index 3673e81..92d1ce6 100644
+index 3673e814e4..92d1ce63f5 100644
 --- a/src/libANGLE/renderer/d3d/ProgramD3D.cpp
 +++ b/src/libANGLE/renderer/d3d/ProgramD3D.cpp
 @@ -88,7 +88,10 @@ bool FindFlatInterpolationVarying(const gl::ShaderMap<gl::SharedCompiledShaderSt
@@ -2511,7 +2516,7 @@ index 3673e81..92d1ce6 100644
                                                     builtins[gl::ShaderType::Vertex]);
  
 diff --git a/src/libANGLE/renderer/d3d/ProgramD3D.h b/src/libANGLE/renderer/d3d/ProgramD3D.h
-index bdbed75..48cf677 100644
+index bdbed75708..48cf677c43 100644
 --- a/src/libANGLE/renderer/d3d/ProgramD3D.h
 +++ b/src/libANGLE/renderer/d3d/ProgramD3D.h
 @@ -34,6 +34,7 @@ class ProgramD3DMetadata final : angle::NonCopyable
@@ -2531,7 +2536,7 @@ index bdbed75..48cf677 100644
      const bool mCanSelectViewInVertexShader;
      gl::SharedCompiledShaderState mFragmentShader;
 diff --git a/src/libANGLE/renderer/d3d/ProgramExecutableD3D.cpp b/src/libANGLE/renderer/d3d/ProgramExecutableD3D.cpp
-index b9f55a2..b725d0c 100644
+index b9f55a2a6b..b725d0c066 100644
 --- a/src/libANGLE/renderer/d3d/ProgramExecutableD3D.cpp
 +++ b/src/libANGLE/renderer/d3d/ProgramExecutableD3D.cpp
 @@ -361,15 +361,11 @@ void D3DVertexExecutable::getSignature(RendererD3D *renderer,
@@ -2685,7 +2690,7 @@ index b9f55a2..b725d0c 100644
      // Gather the linked varyings that are used for transform feedback, they should all exist.
      mStreamOutVaryings.clear();
 diff --git a/src/libANGLE/renderer/d3d/ProgramExecutableD3D.h b/src/libANGLE/renderer/d3d/ProgramExecutableD3D.h
-index cbbe243..ad9cf34 100644
+index cbbe24332a..ad9cf340fd 100644
 --- a/src/libANGLE/renderer/d3d/ProgramExecutableD3D.h
 +++ b/src/libANGLE/renderer/d3d/ProgramExecutableD3D.h
 @@ -331,11 +331,11 @@ class ProgramExecutableD3D : public ProgramExecutableImpl
@@ -2711,7 +2716,7 @@ index cbbe243..ad9cf34 100644
          const std::vector<std::string> &transformFeedbackVaryingNames,
          const BuiltinInfo &builtins);
 diff --git a/src/libANGLE/renderer/d3d/RendererD3D.cpp b/src/libANGLE/renderer/d3d/RendererD3D.cpp
-index 5e49c3e..49cbbba 100644
+index 5e49c3e234..49cbbba06d 100644
 --- a/src/libANGLE/renderer/d3d/RendererD3D.cpp
 +++ b/src/libANGLE/renderer/d3d/RendererD3D.cpp
 @@ -209,6 +209,9 @@ GLenum DefaultGLErrorCode(HRESULT hr)
@@ -2725,7 +2730,7 @@ index 5e49c3e..49cbbba 100644
              return GL_OUT_OF_MEMORY;
          default:
 diff --git a/src/libANGLE/renderer/d3d/RendererD3D.h b/src/libANGLE/renderer/d3d/RendererD3D.h
-index 3c51ae8..92d89aa 100644
+index 3c51ae84f8..92d89aa70f 100644
 --- a/src/libANGLE/renderer/d3d/RendererD3D.h
 +++ b/src/libANGLE/renderer/d3d/RendererD3D.h
 @@ -71,7 +71,8 @@ struct DeviceIdentifier
@@ -2750,7 +2755,7 @@ index 3c51ae8..92d89aa 100644
  }  // namespace rx
  
 diff --git a/src/libANGLE/renderer/d3d/ShaderD3D.cpp b/src/libANGLE/renderer/d3d/ShaderD3D.cpp
-index 0a43d3f..ed88596 100644
+index 0a43d3f9e2..ed885966cc 100644
 --- a/src/libANGLE/renderer/d3d/ShaderD3D.cpp
 +++ b/src/libANGLE/renderer/d3d/ShaderD3D.cpp
 @@ -333,6 +333,14 @@ std::shared_ptr<ShaderTranslateTask> ShaderD3D::compile(const gl::Context *conte
@@ -2769,7 +2774,7 @@ index 0a43d3f..ed88596 100644
      options->validateAST = false;
  
 diff --git a/src/libANGLE/renderer/d3d/TextureD3D.h b/src/libANGLE/renderer/d3d/TextureD3D.h
-index 3117f08..3f0842f 100644
+index 3117f08c5c..3f0842f2bc 100644
 --- a/src/libANGLE/renderer/d3d/TextureD3D.h
 +++ b/src/libANGLE/renderer/d3d/TextureD3D.h
 @@ -43,6 +43,7 @@ class TextureD3D : public TextureImpl, public angle::ObserverInterface
@@ -2781,7 +2786,7 @@ index 3117f08..3f0842f 100644
  
      virtual ImageD3D *getImage(const gl::ImageIndex &index) const = 0;
 diff --git a/src/libANGLE/renderer/d3d/d3d11/StateManager11.cpp b/src/libANGLE/renderer/d3d/d3d11/StateManager11.cpp
-index 297ebe2..b46b38b 100644
+index 297ebe2b0f..b46b38b315 100644
 --- a/src/libANGLE/renderer/d3d/d3d11/StateManager11.cpp
 +++ b/src/libANGLE/renderer/d3d/d3d11/StateManager11.cpp
 @@ -164,6 +164,11 @@ void UpdateUniformBuffer(ID3D11DeviceContext *deviceContext,
@@ -2859,7 +2864,7 @@ index 297ebe2..b46b38b 100644
  {
      if (!texture)
 diff --git a/src/libANGLE/renderer/d3d/d3d11/StateManager11.h b/src/libANGLE/renderer/d3d/d3d11/StateManager11.h
-index faf5009..97ba79b 100644
+index faf500932f..97ba79bfc0 100644
 --- a/src/libANGLE/renderer/d3d/d3d11/StateManager11.h
 +++ b/src/libANGLE/renderer/d3d/d3d11/StateManager11.h
 @@ -64,6 +64,8 @@ class ShaderConstants11 : angle::NonCopyable
@@ -2901,7 +2906,7 @@ index faf5009..97ba79b 100644
      InputLayoutCache *getInputLayoutCache() { return &mInputLayoutCache; }
  
 diff --git a/src/libANGLE/renderer/d3d/d3d11/renderer11_utils.cpp b/src/libANGLE/renderer/d3d/d3d11/renderer11_utils.cpp
-index c69cd9c..c1647ba 100644
+index c69cd9c45c..c1647ba324 100644
 --- a/src/libANGLE/renderer/d3d/d3d11/renderer11_utils.cpp
 +++ b/src/libANGLE/renderer/d3d/d3d11/renderer11_utils.cpp
 @@ -2221,6 +2221,8 @@ void InitializeFeatures(const Renderer11DeviceCaps &deviceCaps,
@@ -2915,7 +2920,7 @@ index c69cd9c..c1647ba 100644
  void InitializeFrontendFeatures(const DXGI_ADAPTER_DESC &adapterDesc,
 diff --git a/src/libANGLE/renderer/d3d/d3d9/Blit9.cpp b/src/libANGLE/renderer/d3d/d3d9/Blit9.cpp
 new file mode 100644
-index 0000000..50a9b44
+index 0000000000..50a9b44c85
 --- /dev/null
 +++ b/src/libANGLE/renderer/d3d/d3d9/Blit9.cpp
 @@ -0,0 +1,764 @@
@@ -3685,7 +3690,7 @@ index 0000000..50a9b44
 +}  // namespace rx
 diff --git a/src/libANGLE/renderer/d3d/d3d9/Blit9.h b/src/libANGLE/renderer/d3d/d3d9/Blit9.h
 new file mode 100644
-index 0000000..251f422
+index 0000000000..251f422882
 --- /dev/null
 +++ b/src/libANGLE/renderer/d3d/d3d9/Blit9.h
 @@ -0,0 +1,165 @@
@@ -3856,7 +3861,7 @@ index 0000000..251f422
 +#endif  // LIBANGLE_RENDERER_D3D_D3D9_BLIT9_H_
 diff --git a/src/libANGLE/renderer/d3d/d3d9/Buffer9.cpp b/src/libANGLE/renderer/d3d/d3d9/Buffer9.cpp
 new file mode 100644
-index 0000000..2bf1f20
+index 0000000000..2bf1f209f3
 --- /dev/null
 +++ b/src/libANGLE/renderer/d3d/d3d9/Buffer9.cpp
 @@ -0,0 +1,164 @@
@@ -4026,7 +4031,7 @@ index 0000000..2bf1f20
 +}  // namespace rx
 diff --git a/src/libANGLE/renderer/d3d/d3d9/Buffer9.h b/src/libANGLE/renderer/d3d/d3d9/Buffer9.h
 new file mode 100644
-index 0000000..2d37e3f
+index 0000000000..2d37e3f6ad
 --- /dev/null
 +++ b/src/libANGLE/renderer/d3d/d3d9/Buffer9.h
 @@ -0,0 +1,74 @@
@@ -4106,7 +4111,7 @@ index 0000000..2d37e3f
 +#endif  // LIBANGLE_RENDERER_D3D_D3D9_BUFFER9_H_
 diff --git a/src/libANGLE/renderer/d3d/d3d9/Context9.cpp b/src/libANGLE/renderer/d3d/d3d9/Context9.cpp
 new file mode 100644
-index 0000000..0eac5ad
+index 0000000000..0eac5adf9f
 --- /dev/null
 +++ b/src/libANGLE/renderer/d3d/d3d9/Context9.cpp
 @@ -0,0 +1,535 @@
@@ -4647,7 +4652,7 @@ index 0000000..0eac5ad
 +}  // namespace rx
 diff --git a/src/libANGLE/renderer/d3d/d3d9/Context9.h b/src/libANGLE/renderer/d3d/d3d9/Context9.h
 new file mode 100644
-index 0000000..bb81bbe
+index 0000000000..bb81bbe35e
 --- /dev/null
 +++ b/src/libANGLE/renderer/d3d/d3d9/Context9.h
 @@ -0,0 +1,270 @@
@@ -4923,7 +4928,7 @@ index 0000000..bb81bbe
 +#endif  // LIBANGLE_RENDERER_D3D_D3D9_CONTEXT9_H_
 diff --git a/src/libANGLE/renderer/d3d/d3d9/DebugAnnotator9.cpp b/src/libANGLE/renderer/d3d/d3d9/DebugAnnotator9.cpp
 new file mode 100644
-index 0000000..7e597e5
+index 0000000000..7e597e564b
 --- /dev/null
 +++ b/src/libANGLE/renderer/d3d/d3d9/DebugAnnotator9.cpp
 @@ -0,0 +1,48 @@
@@ -4977,7 +4982,7 @@ index 0000000..7e597e5
 +}  // namespace rx
 diff --git a/src/libANGLE/renderer/d3d/d3d9/DebugAnnotator9.h b/src/libANGLE/renderer/d3d/d3d9/DebugAnnotator9.h
 new file mode 100644
-index 0000000..40f8189
+index 0000000000..40f8189bea
 --- /dev/null
 +++ b/src/libANGLE/renderer/d3d/d3d9/DebugAnnotator9.h
 @@ -0,0 +1,38 @@
@@ -5021,7 +5026,7 @@ index 0000000..40f8189
 +#endif  // LIBANGLE_RENDERER_D3D_D3D9_DEBUGANNOTATOR9_H_
 diff --git a/src/libANGLE/renderer/d3d/d3d9/Device9.cpp b/src/libANGLE/renderer/d3d/d3d9/Device9.cpp
 new file mode 100644
-index 0000000..15a10f4
+index 0000000000..15a10f446d
 --- /dev/null
 +++ b/src/libANGLE/renderer/d3d/d3d9/Device9.cpp
 @@ -0,0 +1,41 @@
@@ -5068,7 +5073,7 @@ index 0000000..15a10f4
 +}  // namespace rx
 diff --git a/src/libANGLE/renderer/d3d/d3d9/Device9.h b/src/libANGLE/renderer/d3d/d3d9/Device9.h
 new file mode 100644
-index 0000000..8d4db45
+index 0000000000..8d4db450ec
 --- /dev/null
 +++ b/src/libANGLE/renderer/d3d/d3d9/Device9.h
 @@ -0,0 +1,36 @@
@@ -5110,7 +5115,7 @@ index 0000000..8d4db45
 +#endif  // LIBANGLE_RENDERER_D3D_D3D9_DEVICE9_H_
 diff --git a/src/libANGLE/renderer/d3d/d3d9/Fence9.cpp b/src/libANGLE/renderer/d3d/d3d9/Fence9.cpp
 new file mode 100644
-index 0000000..e844a9a
+index 0000000000..e844a9ae70
 --- /dev/null
 +++ b/src/libANGLE/renderer/d3d/d3d9/Fence9.cpp
 @@ -0,0 +1,73 @@
@@ -5189,7 +5194,7 @@ index 0000000..e844a9a
 +}  // namespace rx
 diff --git a/src/libANGLE/renderer/d3d/d3d9/Fence9.h b/src/libANGLE/renderer/d3d/d3d9/Fence9.h
 new file mode 100644
-index 0000000..c46671c
+index 0000000000..c46671c102
 --- /dev/null
 +++ b/src/libANGLE/renderer/d3d/d3d9/Fence9.h
 @@ -0,0 +1,39 @@
@@ -5234,7 +5239,7 @@ index 0000000..c46671c
 +#endif  // LIBANGLE_RENDERER_D3D_D3D9_FENCE9_H_
 diff --git a/src/libANGLE/renderer/d3d/d3d9/Framebuffer9.cpp b/src/libANGLE/renderer/d3d/d3d9/Framebuffer9.cpp
 new file mode 100644
-index 0000000..2ec71ef
+index 0000000000..2ec71ef4dd
 --- /dev/null
 +++ b/src/libANGLE/renderer/d3d/d3d9/Framebuffer9.cpp
 @@ -0,0 +1,420 @@
@@ -5660,7 +5665,7 @@ index 0000000..2ec71ef
 +}  // namespace rx
 diff --git a/src/libANGLE/renderer/d3d/d3d9/Framebuffer9.h b/src/libANGLE/renderer/d3d/d3d9/Framebuffer9.h
 new file mode 100644
-index 0000000..a44118f
+index 0000000000..a44118ff34
 --- /dev/null
 +++ b/src/libANGLE/renderer/d3d/d3d9/Framebuffer9.h
 @@ -0,0 +1,89 @@
@@ -5755,10 +5760,10 @@ index 0000000..a44118f
 +#endif  // LIBANGLE_RENDERER_D3D_D3D9_FRAMBUFFER9_H_
 diff --git a/src/libANGLE/renderer/d3d/d3d9/Image9.cpp b/src/libANGLE/renderer/d3d/d3d9/Image9.cpp
 new file mode 100644
-index 0000000..6c16161
+index 0000000000..2d52b9ed02
 --- /dev/null
 +++ b/src/libANGLE/renderer/d3d/d3d9/Image9.cpp
-@@ -0,0 +1,1011 @@
+@@ -0,0 +1,1044 @@
 +//
 +// Copyright 2002 The ANGLE Project Authors. All rights reserved.
 +// Use of this source code is governed by a BSD-style license that can be
@@ -5773,6 +5778,8 @@ index 0000000..6c16161
 +#endif
 +
 +#include "libANGLE/renderer/d3d/d3d9/Image9.h"
++
++#include <algorithm>
 +
 +#include "common/utilities.h"
 +#include "image_util/loadimage.h"
@@ -6279,42 +6286,53 @@ index 0000000..6c16161
 +
 +angle::Result Image9::initializeContents(const gl::Context *context)
 +{
-+    // 3D textures are not supported by the D3D9 backend.
-+    ASSERT(mDepth == 1);
-+
 +    Context9 *context9 = GetImplAs<Context9>(context);
++    ANGLE_TRY(createSurface(context9));
 +
-+    RECT lockRect = {0, 0, mWidth, mHeight};
-+    D3DLOCKED_RECT locked;
-+    ANGLE_TRY(lock(context9, &locked, lockRect));
-+
-+    const d3d9::TextureFormat &d3dFormatInfo = d3d9::GetTextureFormatInfo(mInternalFormat);
-+    if (d3dFormatInfo.dataInitializerFunction != nullptr)
++    if (!mSurface)
 +    {
-+        d3dFormatInfo.dataInitializerFunction(mWidth, mHeight, mDepth,
-+                                              static_cast<uint8_t *>(locked.pBits), locked.Pitch,
-+                                              0);
++        mDirty = true;
++        return angle::Result::Continue;
++    }
++
++    D3DSURFACE_DESC desc;
++    HRESULT result = mSurface->GetDesc(&desc);
++    ANGLE_TRY_HR(context9, result, "Failed to query image surface description");
++
++    D3DLOCKED_RECT lockedRect = {};
++    result                    = mSurface->LockRect(&lockedRect, nullptr, 0);
++    ANGLE_TRY_HR(context9, result, "Failed to lock image surface for initialization");
++
++    const d3d9::TextureFormat &textureFormatInfo =
++        d3d9::GetTextureFormatInfo(mInternalFormat);
++    if (textureFormatInfo.dataInitializerFunction != nullptr)
++    {
++        textureFormatInfo.dataInitializerFunction(
++            mWidth, mHeight, mDepth, static_cast<uint8_t *>(lockedRect.pBits), lockedRect.Pitch, 0);
 +    }
 +    else
 +    {
-+        // Only a handful of internal formats have an initializer (the ones whose
-+        // storage has to spell out an opaque alpha); everything else just wants
-+        // zeroes. Zeroing a whole pitch per row avoids per-format size maths, and
-+        // the pitch is this surface's own row stride, so all of it is ours to
-+        // write. Compressed formats store a block row at a time, hence the
-+        // division.
-+        const gl::InternalFormat &glFormatInfo = gl::GetSizedInternalFormatInfo(mInternalFormat);
-+        const GLuint blockHeight =
-+            glFormatInfo.compressed ? glFormatInfo.compressedBlockHeight : 1u;
-+        const GLuint rows = (mHeight + blockHeight - 1) / blockHeight;
++        const d3d9::D3DFormat &formatInfo = d3d9::GetD3DFormatInfo(desc.Format);
++        const size_t numBlocksWide =
++            (desc.Width + formatInfo.blockWidth - 1) / formatInfo.blockWidth;
++        const size_t numBlockRows =
++            (desc.Height + formatInfo.blockHeight - 1) / formatInfo.blockHeight;
++        const size_t rowBytes = numBlocksWide * formatInfo.pixelBytes;
++        const size_t bytesToClear =
++            std::min(rowBytes, static_cast<size_t>(lockedRect.Pitch));
 +
-+        // The locked rows are contiguous at Pitch stride, so one memset covers
-+        // them without any pointer arithmetic of our own.
-+        memset(locked.pBits, 0, static_cast<size_t>(rows) * locked.Pitch);
++        for (size_t y = 0; y < numBlockRows; ++y)
++        {
++            uint8_t *rowData = static_cast<uint8_t *>(lockedRect.pBits) +
++                               y * lockedRect.Pitch;
++            std::fill_n(rowData, bytesToClear, static_cast<uint8_t>(0));
++        }
 +    }
 +
-+    unlock();
++    result = mSurface->UnlockRect();
++    ANGLE_TRY_HR(context9, result, "Failed to unlock image surface after initialization");
 +
++    mDirty = true;
 +    return angle::Result::Continue;
 +}
 +
@@ -6748,6 +6766,26 @@ index 0000000..6c16161
 +                                         const gl::ImageIndex &imageIndex,
 +                                         TextureStorage *source)
 +{
++    if (source->isManaged())
++    {
++        // Managed textures have lockable surfaces, but no render targets.
++        Context9 *context9       = GetImplAs<Context9>(context);
++        TextureStorage9 *storage9 = GetAs<TextureStorage9>(source);
++        angle::ComPtr<IDirect3DSurface9> sourceSurface;
++        ANGLE_TRY(storage9->getSurfaceLevel(context, imageIndex.getTarget(),
++                                           imageIndex.getLevelIndex(), false, &sourceSurface));
++
++        IDirect3DSurface9 *destSurface = nullptr;
++        ANGLE_TRY(getSurface(context9, &destSurface));
++        // The image may already hold a reference to this storage's surface.
++        if (destSurface != sourceSurface.Get())
++        {
++            ANGLE_TRY(CopyLockableSurfaces(context9, destSurface, sourceSurface.Get()));
++        }
++        mDirty = true;
++        return angle::Result::Continue;
++    }
++
 +    RenderTargetD3D *renderTarget = nullptr;
 +    ANGLE_TRY(source->getRenderTarget(context, imageIndex, &renderTarget));
 +
@@ -6772,7 +6810,7 @@ index 0000000..6c16161
 +}  // namespace rx
 diff --git a/src/libANGLE/renderer/d3d/d3d9/Image9.h b/src/libANGLE/renderer/d3d/d3d9/Image9.h
 new file mode 100644
-index 0000000..5fd4e0c
+index 0000000000..5fd4e0c5ab
 --- /dev/null
 +++ b/src/libANGLE/renderer/d3d/d3d9/Image9.h
 @@ -0,0 +1,114 @@
@@ -6892,7 +6930,7 @@ index 0000000..5fd4e0c
 +#endif  // LIBANGLE_RENDERER_D3D_D3D9_IMAGE9_H_
 diff --git a/src/libANGLE/renderer/d3d/d3d9/IndexBuffer9.cpp b/src/libANGLE/renderer/d3d/d3d9/IndexBuffer9.cpp
 new file mode 100644
-index 0000000..26bae3b
+index 0000000000..26bae3bdb8
 --- /dev/null
 +++ b/src/libANGLE/renderer/d3d/d3d9/IndexBuffer9.cpp
 @@ -0,0 +1,161 @@
@@ -7059,7 +7097,7 @@ index 0000000..26bae3b
 +}  // namespace rx
 diff --git a/src/libANGLE/renderer/d3d/d3d9/IndexBuffer9.h b/src/libANGLE/renderer/d3d/d3d9/IndexBuffer9.h
 new file mode 100644
-index 0000000..9493a1e
+index 0000000000..9493a1ebbe
 --- /dev/null
 +++ b/src/libANGLE/renderer/d3d/d3d9/IndexBuffer9.h
 @@ -0,0 +1,57 @@
@@ -7122,7 +7160,7 @@ index 0000000..9493a1e
 +#endif  // LIBANGLE_RENDERER_D3D_D3D9_INDEXBUFFER9_H_
 diff --git a/src/libANGLE/renderer/d3d/d3d9/NativeWindow9.cpp b/src/libANGLE/renderer/d3d/d3d9/NativeWindow9.cpp
 new file mode 100644
-index 0000000..e4834b4
+index 0000000000..e4834b44eb
 --- /dev/null
 +++ b/src/libANGLE/renderer/d3d/d3d9/NativeWindow9.cpp
 @@ -0,0 +1,37 @@
@@ -7165,7 +7203,7 @@ index 0000000..e4834b4
 +}  // namespace rx
 diff --git a/src/libANGLE/renderer/d3d/d3d9/NativeWindow9.h b/src/libANGLE/renderer/d3d/d3d9/NativeWindow9.h
 new file mode 100644
-index 0000000..aae9e13
+index 0000000000..aae9e13cc0
 --- /dev/null
 +++ b/src/libANGLE/renderer/d3d/d3d9/NativeWindow9.h
 @@ -0,0 +1,35 @@
@@ -7206,7 +7244,7 @@ index 0000000..aae9e13
 +#endif  // LIBANGLE_RENDERER_D3D_D3D9_NATIVEWINDOW9_H_
 diff --git a/src/libANGLE/renderer/d3d/d3d9/Query9.cpp b/src/libANGLE/renderer/d3d/d3d9/Query9.cpp
 new file mode 100644
-index 0000000..e657208
+index 0000000000..e657208590
 --- /dev/null
 +++ b/src/libANGLE/renderer/d3d/d3d9/Query9.cpp
 @@ -0,0 +1,164 @@
@@ -7376,7 +7414,7 @@ index 0000000..e657208
 +}  // namespace rx
 diff --git a/src/libANGLE/renderer/d3d/d3d9/Query9.h b/src/libANGLE/renderer/d3d/d3d9/Query9.h
 new file mode 100644
-index 0000000..df10ded
+index 0000000000..df10ded225
 --- /dev/null
 +++ b/src/libANGLE/renderer/d3d/d3d9/Query9.h
 @@ -0,0 +1,50 @@
@@ -7432,7 +7470,7 @@ index 0000000..df10ded
 +#endif  // LIBANGLE_RENDERER_D3D_D3D9_QUERY9_H_
 diff --git a/src/libANGLE/renderer/d3d/d3d9/RenderTarget9.cpp b/src/libANGLE/renderer/d3d/d3d9/RenderTarget9.cpp
 new file mode 100644
-index 0000000..54c3291
+index 0000000000..54c3291799
 --- /dev/null
 +++ b/src/libANGLE/renderer/d3d/d3d9/RenderTarget9.cpp
 @@ -0,0 +1,160 @@
@@ -7598,7 +7636,7 @@ index 0000000..54c3291
 +}  // namespace rx
 diff --git a/src/libANGLE/renderer/d3d/d3d9/RenderTarget9.h b/src/libANGLE/renderer/d3d/d3d9/RenderTarget9.h
 new file mode 100644
-index 0000000..010955e
+index 0000000000..010955eb41
 --- /dev/null
 +++ b/src/libANGLE/renderer/d3d/d3d9/RenderTarget9.h
 @@ -0,0 +1,98 @@
@@ -7702,7 +7740,7 @@ index 0000000..010955e
 +#endif  // LIBANGLE_RENDERER_D3D_D3D9_RENDERTARGET9_H_
 diff --git a/src/libANGLE/renderer/d3d/d3d9/Renderer9.cpp b/src/libANGLE/renderer/d3d/d3d9/Renderer9.cpp
 new file mode 100644
-index 0000000..1ca9cdb
+index 0000000000..1ca9cdb5a0
 --- /dev/null
 +++ b/src/libANGLE/renderer/d3d/d3d9/Renderer9.cpp
 @@ -0,0 +1,3426 @@
@@ -11134,7 +11172,7 @@ index 0000000..1ca9cdb
 +}  // namespace rx
 diff --git a/src/libANGLE/renderer/d3d/d3d9/Renderer9.h b/src/libANGLE/renderer/d3d/d3d9/Renderer9.h
 new file mode 100644
-index 0000000..8804599
+index 0000000000..880459959d
 --- /dev/null
 +++ b/src/libANGLE/renderer/d3d/d3d9/Renderer9.h
 @@ -0,0 +1,585 @@
@@ -11725,7 +11763,7 @@ index 0000000..8804599
 +#endif  // LIBANGLE_RENDERER_D3D_D3D9_RENDERER9_H_
 diff --git a/src/libANGLE/renderer/d3d/d3d9/ShaderCache.h b/src/libANGLE/renderer/d3d/d3d9/ShaderCache.h
 new file mode 100644
-index 0000000..689a59e
+index 0000000000..689a59e459
 --- /dev/null
 +++ b/src/libANGLE/renderer/d3d/d3d9/ShaderCache.h
 @@ -0,0 +1,111 @@
@@ -11842,7 +11880,7 @@ index 0000000..689a59e
 +#endif  // LIBANGLE_RENDERER_D3D_D3D9_SHADERCACHE_H_
 diff --git a/src/libANGLE/renderer/d3d/d3d9/ShaderExecutable9.cpp b/src/libANGLE/renderer/d3d/d3d9/ShaderExecutable9.cpp
 new file mode 100644
-index 0000000..b5c237f
+index 0000000000..b5c237f9a7
 --- /dev/null
 +++ b/src/libANGLE/renderer/d3d/d3d9/ShaderExecutable9.cpp
 @@ -0,0 +1,51 @@
@@ -11899,7 +11937,7 @@ index 0000000..b5c237f
 +}  // namespace rx
 diff --git a/src/libANGLE/renderer/d3d/d3d9/ShaderExecutable9.h b/src/libANGLE/renderer/d3d/d3d9/ShaderExecutable9.h
 new file mode 100644
-index 0000000..0c8c595
+index 0000000000..0c8c595ef0
 --- /dev/null
 +++ b/src/libANGLE/renderer/d3d/d3d9/ShaderExecutable9.h
 @@ -0,0 +1,35 @@
@@ -11940,7 +11978,7 @@ index 0000000..0c8c595
 +#endif  // LIBANGLE_RENDERER_D3D_D3D9_SHADEREXECUTABLE9_H_
 diff --git a/src/libANGLE/renderer/d3d/d3d9/StateManager9.cpp b/src/libANGLE/renderer/d3d/d3d9/StateManager9.cpp
 new file mode 100644
-index 0000000..3f823ee
+index 0000000000..3f823eeac4
 --- /dev/null
 +++ b/src/libANGLE/renderer/d3d/d3d9/StateManager9.cpp
 @@ -0,0 +1,889 @@
@@ -12835,7 +12873,7 @@ index 0000000..3f823ee
 +}  // namespace rx
 diff --git a/src/libANGLE/renderer/d3d/d3d9/StateManager9.h b/src/libANGLE/renderer/d3d/d3d9/StateManager9.h
 new file mode 100644
-index 0000000..b1ae5e9
+index 0000000000..b1ae5e9363
 --- /dev/null
 +++ b/src/libANGLE/renderer/d3d/d3d9/StateManager9.h
 @@ -0,0 +1,213 @@
@@ -13054,7 +13092,7 @@ index 0000000..b1ae5e9
 +#endif  // LIBANGLE_RENDERER_D3D9_STATEMANAGER9_H_
 diff --git a/src/libANGLE/renderer/d3d/d3d9/SwapChain9.cpp b/src/libANGLE/renderer/d3d/d3d9/SwapChain9.cpp
 new file mode 100644
-index 0000000..fc34aef
+index 0000000000..fc34aef1d8
 --- /dev/null
 +++ b/src/libANGLE/renderer/d3d/d3d9/SwapChain9.cpp
 @@ -0,0 +1,472 @@
@@ -13532,7 +13570,7 @@ index 0000000..fc34aef
 +}  // namespace rx
 diff --git a/src/libANGLE/renderer/d3d/d3d9/SwapChain9.h b/src/libANGLE/renderer/d3d/d3d9/SwapChain9.h
 new file mode 100644
-index 0000000..2b31769
+index 0000000000..2b3176967d
 --- /dev/null
 +++ b/src/libANGLE/renderer/d3d/d3d9/SwapChain9.h
 @@ -0,0 +1,80 @@
@@ -13618,7 +13656,7 @@ index 0000000..2b31769
 +#endif  // LIBANGLE_RENDERER_D3D_D3D9_SWAPCHAIN9_H_
 diff --git a/src/libANGLE/renderer/d3d/d3d9/TextureStorage9.cpp b/src/libANGLE/renderer/d3d/d3d9/TextureStorage9.cpp
 new file mode 100644
-index 0000000..73dbc75
+index 0000000000..73dbc75eb8
 --- /dev/null
 +++ b/src/libANGLE/renderer/d3d/d3d9/TextureStorage9.cpp
 @@ -0,0 +1,588 @@
@@ -14212,7 +14250,7 @@ index 0000000..73dbc75
 +}  // namespace rx
 diff --git a/src/libANGLE/renderer/d3d/d3d9/TextureStorage9.h b/src/libANGLE/renderer/d3d/d3d9/TextureStorage9.h
 new file mode 100644
-index 0000000..fba8487
+index 0000000000..fba8487aac
 --- /dev/null
 +++ b/src/libANGLE/renderer/d3d/d3d9/TextureStorage9.h
 @@ -0,0 +1,184 @@
@@ -14402,7 +14440,7 @@ index 0000000..fba8487
 +#endif  // LIBANGLE_RENDERER_D3D_D3D9_TEXTURESTORAGE9_H_
 diff --git a/src/libANGLE/renderer/d3d/d3d9/VertexArray9.h b/src/libANGLE/renderer/d3d/d3d9/VertexArray9.h
 new file mode 100644
-index 0000000..dfd5efb
+index 0000000000..dfd5efbb10
 --- /dev/null
 +++ b/src/libANGLE/renderer/d3d/d3d9/VertexArray9.h
 @@ -0,0 +1,60 @@
@@ -14468,7 +14506,7 @@ index 0000000..dfd5efb
 +#endif  // LIBANGLE_RENDERER_D3D_D3D9_VERTEXARRAY9_H_
 diff --git a/src/libANGLE/renderer/d3d/d3d9/VertexBuffer9.cpp b/src/libANGLE/renderer/d3d/d3d9/VertexBuffer9.cpp
 new file mode 100644
-index 0000000..2b38b92
+index 0000000000..2b38b92b49
 --- /dev/null
 +++ b/src/libANGLE/renderer/d3d/d3d9/VertexBuffer9.cpp
 @@ -0,0 +1,154 @@
@@ -14628,7 +14666,7 @@ index 0000000..2b38b92
 +}  // namespace rx
 diff --git a/src/libANGLE/renderer/d3d/d3d9/VertexBuffer9.h b/src/libANGLE/renderer/d3d/d3d9/VertexBuffer9.h
 new file mode 100644
-index 0000000..525c0a8
+index 0000000000..525c0a8bc9
 --- /dev/null
 +++ b/src/libANGLE/renderer/d3d/d3d9/VertexBuffer9.h
 @@ -0,0 +1,56 @@
@@ -14690,7 +14728,7 @@ index 0000000..525c0a8
 +#endif  // LIBANGLE_RENDERER_D3D_D3D9_VERTEXBUFFER9_H_
 diff --git a/src/libANGLE/renderer/d3d/d3d9/VertexDeclarationCache.cpp b/src/libANGLE/renderer/d3d/d3d9/VertexDeclarationCache.cpp
 new file mode 100644
-index 0000000..7d0d511
+index 0000000000..7d0d511dfc
 --- /dev/null
 +++ b/src/libANGLE/renderer/d3d/d3d9/VertexDeclarationCache.cpp
 @@ -0,0 +1,266 @@
@@ -14962,7 +15000,7 @@ index 0000000..7d0d511
 +}  // namespace rx
 diff --git a/src/libANGLE/renderer/d3d/d3d9/VertexDeclarationCache.h b/src/libANGLE/renderer/d3d/d3d9/VertexDeclarationCache.h
 new file mode 100644
-index 0000000..2885689
+index 0000000000..288568958f
 --- /dev/null
 +++ b/src/libANGLE/renderer/d3d/d3d9/VertexDeclarationCache.h
 @@ -0,0 +1,68 @@
@@ -15036,7 +15074,7 @@ index 0000000..2885689
 +#endif  // LIBANGLE_RENDERER_D3D_D3D9_VERTEXDECLARATIONCACHE_H_
 diff --git a/src/libANGLE/renderer/d3d/d3d9/formatutils9.cpp b/src/libANGLE/renderer/d3d/d3d9/formatutils9.cpp
 new file mode 100644
-index 0000000..bf6b23d
+index 0000000000..bf6b23da57
 --- /dev/null
 +++ b/src/libANGLE/renderer/d3d/d3d9/formatutils9.cpp
 @@ -0,0 +1,702 @@
@@ -15744,7 +15782,7 @@ index 0000000..bf6b23d
 +}  // namespace rx
 diff --git a/src/libANGLE/renderer/d3d/d3d9/formatutils9.h b/src/libANGLE/renderer/d3d/d3d9/formatutils9.h
 new file mode 100644
-index 0000000..c3997ec
+index 0000000000..c3997ec0e9
 --- /dev/null
 +++ b/src/libANGLE/renderer/d3d/d3d9/formatutils9.h
 @@ -0,0 +1,59 @@
@@ -15809,7 +15847,7 @@ index 0000000..c3997ec
 +#endif  // LIBANGLE_RENDERER_D3D_D3D9_FORMATUTILS9_H_
 diff --git a/src/libANGLE/renderer/d3d/d3d9/renderer9_utils.cpp b/src/libANGLE/renderer/d3d/d3d9/renderer9_utils.cpp
 new file mode 100644
-index 0000000..3e82049
+index 0000000000..3e8204987c
 --- /dev/null
 +++ b/src/libANGLE/renderer/d3d/d3d9/renderer9_utils.cpp
 @@ -0,0 +1,856 @@
@@ -16671,7 +16709,7 @@ index 0000000..3e82049
 +}  // namespace rx
 diff --git a/src/libANGLE/renderer/d3d/d3d9/renderer9_utils.h b/src/libANGLE/renderer/d3d/d3d9/renderer9_utils.h
 new file mode 100644
-index 0000000..e6cd143
+index 0000000000..e6cd1436bd
 --- /dev/null
 +++ b/src/libANGLE/renderer/d3d/d3d9/renderer9_utils.h
 @@ -0,0 +1,107 @@
@@ -16784,7 +16822,7 @@ index 0000000..e6cd143
 +#endif  // LIBANGLE_RENDERER_D3D_D3D9_RENDERER9UTILS_H_
 diff --git a/src/libANGLE/renderer/d3d/d3d9/shaders/Blit.ps b/src/libANGLE/renderer/d3d/d3d9/shaders/Blit.ps
 new file mode 100644
-index 0000000..ee07c1e
+index 0000000000..ee07c1ecf1
 --- /dev/null
 +++ b/src/libANGLE/renderer/d3d/d3d9/shaders/Blit.ps
 @@ -0,0 +1,67 @@
@@ -16857,7 +16895,7 @@ index 0000000..ee07c1e
 +};
 diff --git a/src/libANGLE/renderer/d3d/d3d9/shaders/Blit.vs b/src/libANGLE/renderer/d3d/d3d9/shaders/Blit.vs
 new file mode 100644
-index 0000000..bfb2ce0
+index 0000000000..bfb2ce0c2b
 --- /dev/null
 +++ b/src/libANGLE/renderer/d3d/d3d9/shaders/Blit.vs
 @@ -0,0 +1,29 @@
@@ -16892,7 +16930,7 @@ index 0000000..bfb2ce0
 +};
 diff --git a/src/libANGLE/renderer/d3d/d3d9/shaders/compiled/componentmaskpremultps.h b/src/libANGLE/renderer/d3d/d3d9/shaders/compiled/componentmaskpremultps.h
 new file mode 100644
-index 0000000..04868ae
+index 0000000000..04868aeb9c
 --- /dev/null
 +++ b/src/libANGLE/renderer/d3d/d3d9/shaders/compiled/componentmaskpremultps.h
 @@ -0,0 +1,50 @@
@@ -16948,7 +16986,7 @@ index 0000000..04868ae
 +    0,   0,   228, 128, 255, 255, 0,   0};
 diff --git a/src/libANGLE/renderer/d3d/d3d9/shaders/compiled/componentmaskps.h b/src/libANGLE/renderer/d3d/d3d9/shaders/compiled/componentmaskps.h
 new file mode 100644
-index 0000000..06673ae
+index 0000000000..06673ae5f7
 --- /dev/null
 +++ b/src/libANGLE/renderer/d3d/d3d9/shaders/compiled/componentmaskps.h
 @@ -0,0 +1,48 @@
@@ -17002,7 +17040,7 @@ index 0000000..06673ae
 +    8,   15,  128, 0,   0,   228, 128, 255, 255, 0,   0};
 diff --git a/src/libANGLE/renderer/d3d/d3d9/shaders/compiled/componentmaskunmultps.h b/src/libANGLE/renderer/d3d/d3d9/shaders/compiled/componentmaskunmultps.h
 new file mode 100644
-index 0000000..ad15364
+index 0000000000..ad15364bb8
 --- /dev/null
 +++ b/src/libANGLE/renderer/d3d/d3d9/shaders/compiled/componentmaskunmultps.h
 @@ -0,0 +1,54 @@
@@ -17062,7 +17100,7 @@ index 0000000..ad15364
 +    0,   0};
 diff --git a/src/libANGLE/renderer/d3d/d3d9/shaders/compiled/luminancepremultps.h b/src/libANGLE/renderer/d3d/d3d9/shaders/compiled/luminancepremultps.h
 new file mode 100644
-index 0000000..274a782
+index 0000000000..274a7824f9
 --- /dev/null
 +++ b/src/libANGLE/renderer/d3d/d3d9/shaders/compiled/luminancepremultps.h
 @@ -0,0 +1,50 @@
@@ -17118,7 +17156,7 @@ index 0000000..274a782
 +    0,   0,   228, 128, 255, 255, 0,   0};
 diff --git a/src/libANGLE/renderer/d3d/d3d9/shaders/compiled/luminanceps.h b/src/libANGLE/renderer/d3d/d3d9/shaders/compiled/luminanceps.h
 new file mode 100644
-index 0000000..0be665c
+index 0000000000..0be665c525
 --- /dev/null
 +++ b/src/libANGLE/renderer/d3d/d3d9/shaders/compiled/luminanceps.h
 @@ -0,0 +1,53 @@
@@ -17177,7 +17215,7 @@ index 0000000..0be665c
 +    128, 1,   0,   0,   2,   0,   8,   15,  128, 1,   0,   228, 128, 255, 255, 0,   0};
 diff --git a/src/libANGLE/renderer/d3d/d3d9/shaders/compiled/luminanceunmultps.h b/src/libANGLE/renderer/d3d/d3d9/shaders/compiled/luminanceunmultps.h
 new file mode 100644
-index 0000000..1100d0b
+index 0000000000..1100d0b088
 --- /dev/null
 +++ b/src/libANGLE/renderer/d3d/d3d9/shaders/compiled/luminanceunmultps.h
 @@ -0,0 +1,54 @@
@@ -17237,7 +17275,7 @@ index 0000000..1100d0b
 +    0,   0};
 diff --git a/src/libANGLE/renderer/d3d/d3d9/shaders/compiled/passthroughps.h b/src/libANGLE/renderer/d3d/d3d9/shaders/compiled/passthroughps.h
 new file mode 100644
-index 0000000..0c17739
+index 0000000000..0c17739e17
 --- /dev/null
 +++ b/src/libANGLE/renderer/d3d/d3d9/shaders/compiled/passthroughps.h
 @@ -0,0 +1,37 @@
@@ -17280,7 +17318,7 @@ index 0000000..0c17739
 +    1,   0,   0,   2,   0,   8,   15,  128, 0,   0,   228, 128, 255, 255, 0,  0};
 diff --git a/src/libANGLE/renderer/d3d/d3d9/shaders/compiled/standardvs.h b/src/libANGLE/renderer/d3d/d3d9/shaders/compiled/standardvs.h
 new file mode 100644
-index 0000000..e4d7e0e
+index 0000000000..e4d7e0e1a8
 --- /dev/null
 +++ b/src/libANGLE/renderer/d3d/d3d9/shaders/compiled/standardvs.h
 @@ -0,0 +1,46 @@
@@ -17332,7 +17370,7 @@ index 0000000..e4d7e0e
 +    0,   228, 160, 255, 255, 0,   0};
 diff --git a/src/libANGLE/renderer/d3d/d3d9/shaders/generate_shaders.bat b/src/libANGLE/renderer/d3d/d3d9/shaders/generate_shaders.bat
 new file mode 100644
-index 0000000..5c701ff
+index 0000000000..5c701ff192
 --- /dev/null
 +++ b/src/libANGLE/renderer/d3d/d3d9/shaders/generate_shaders.bat
 @@ -0,0 +1,66 @@
@@ -17404,7 +17442,7 @@ index 0000000..5c701ff
 +exit /b
 diff --git a/src/libANGLE/renderer/d3d/d3d9/vertexconversion.h b/src/libANGLE/renderer/d3d/d3d9/vertexconversion.h
 new file mode 100644
-index 0000000..c9bedd6
+index 0000000000..c9bedd6e82
 --- /dev/null
 +++ b/src/libANGLE/renderer/d3d/d3d9/vertexconversion.h
 @@ -0,0 +1,200 @@
@@ -17609,7 +17647,7 @@ index 0000000..c9bedd6
 +
 +#endif  // LIBANGLE_RENDERER_D3D_D3D9_VERTEXCONVERSION_H_
 diff --git a/src/libANGLE/renderer/d3d/d3d_backend.gni b/src/libANGLE/renderer/d3d/d3d_backend.gni
-index d9abc0a..8c47ca6 100644
+index d9abc0a39a..8c47ca6dea 100644
 --- a/src/libANGLE/renderer/d3d/d3d_backend.gni
 +++ b/src/libANGLE/renderer/d3d/d3d_backend.gni
 @@ -61,6 +61,64 @@ d3d_shared_sources = [
@@ -17679,7 +17717,7 @@ index d9abc0a..8c47ca6 100644
      "d3d11/Blit11.cpp",
 diff --git a/src/libANGLE/renderer/d3d_format.cpp b/src/libANGLE/renderer/d3d_format.cpp
 new file mode 100644
-index 0000000..671f58d
+index 0000000000..671f58d1f5
 --- /dev/null
 +++ b/src/libANGLE/renderer/d3d_format.cpp
 @@ -0,0 +1,211 @@
@@ -17896,7 +17934,7 @@ index 0000000..671f58d
 +}  // namespace rx
 diff --git a/src/libANGLE/renderer/d3d_format.h b/src/libANGLE/renderer/d3d_format.h
 new file mode 100644
-index 0000000..4554f11
+index 0000000000..4554f11460
 --- /dev/null
 +++ b/src/libANGLE/renderer/d3d_format.h
 @@ -0,0 +1,58 @@
@@ -17959,7 +17997,7 @@ index 0000000..4554f11
 +
 +#endif  // LIBANGLE_RENDERER_D3D_FORMAT_H_
 diff --git a/src/libANGLE/renderer/gl/glx/DisplayGLX.cpp b/src/libANGLE/renderer/gl/glx/DisplayGLX.cpp
-index a69a09e..da0c52b 100644
+index 5fc6163bc0..ab8c0a38cb 100644
 --- a/src/libANGLE/renderer/gl/glx/DisplayGLX.cpp
 +++ b/src/libANGLE/renderer/gl/glx/DisplayGLX.cpp
 @@ -320,19 +320,12 @@ egl::Error DisplayGLX::createRenderer(glx::Context shareContext,
@@ -17989,7 +18027,7 @@ index a69a09e..da0c52b 100644
      syncXCommands(false);
  
 diff --git a/src/libANGLE/validationEGL.cpp b/src/libANGLE/validationEGL.cpp
-index 1b77b6b..33ead5e 100644
+index c62e8854c5..d4b5bb6562 100644
 --- a/src/libANGLE/validationEGL.cpp
 +++ b/src/libANGLE/validationEGL.cpp
 @@ -576,6 +576,7 @@ bool ValidatePlatformType(const ValidationContext *val,
@@ -18016,7 +18054,7 @@ index 1b77b6b..33ead5e 100644
                          return false;
                      }
                      break;
-@@ -6931,6 +6934,13 @@ bool ValidateQueryDeviceAttribEXT(const ValidationContext *val,
+@@ -6923,6 +6926,13 @@ bool ValidateQueryDeviceAttribEXT(const ValidationContext *val,
                  return false;
              }
              break;
@@ -18031,7 +18069,7 @@ index 1b77b6b..33ead5e 100644
              if (!device->getExtensions().deviceMetal)
              {
 diff --git a/src/tests/perf_tests/CompilerPerf.cpp b/src/tests/perf_tests/CompilerPerf.cpp
-index f73c831..f535726 100644
+index f73c83194b..f5357269ff 100644
 --- a/src/tests/perf_tests/CompilerPerf.cpp
 +++ b/src/tests/perf_tests/CompilerPerf.cpp
 @@ -194,6 +194,7 @@ bool IsPlatformAvailable(const CompilerParameters &param)
@@ -18043,7 +18081,7 @@ index f73c831..f535726 100644
              angle::PoolAllocator allocator;
              InitializePoolIndex();
 diff --git a/util/autogen/angle_features_autogen.cpp b/util/autogen/angle_features_autogen.cpp
-index 42782c3..ff54b50 100644
+index 31f99ad91e..39233de204 100644
 --- a/util/autogen/angle_features_autogen.cpp
 +++ b/util/autogen/angle_features_autogen.cpp
 @@ -66,6 +66,7 @@ constexpr PackedEnumMap<Feature, const char *> kFeatureNames = {{
@@ -18054,7 +18092,7 @@ index 42782c3..ff54b50 100644
      {Feature::BottomLeftOriginPresentRegionRectangles, "bottomLeftOriginPresentRegionRectangles"},
      {Feature::BresenhamLineRasterization, "bresenhamLineRasterization"},
      {Feature::CacheCompiledShader, "cacheCompiledShader"},
-@@ -443,6 +444,7 @@ constexpr PackedEnumMap<Feature, const char *> kFeatureNames = {{
+@@ -451,6 +452,7 @@ constexpr PackedEnumMap<Feature, const char *> kFeatureNames = {{
      {Feature::SupportsMultisampledRenderToSingleSampled, "supportsMultisampledRenderToSingleSampled"},
      {Feature::SupportsMultiview, "supportsMultiview"},
      {Feature::SupportsMultiviewMultisampleRenderToTexture, "supportsMultiviewMultisampleRenderToTexture"},
@@ -18063,7 +18101,7 @@ index 42782c3..ff54b50 100644
      {Feature::SupportsPipelineBinary, "supportsPipelineBinary"},
      {Feature::SupportsPipelineCreationFeedback, "supportsPipelineCreationFeedback"},
 diff --git a/util/autogen/angle_features_autogen.h b/util/autogen/angle_features_autogen.h
-index 88139af..34543a4 100644
+index 9585fc8543..072397458b 100644
 --- a/util/autogen/angle_features_autogen.h
 +++ b/util/autogen/angle_features_autogen.h
 @@ -66,6 +66,7 @@ enum class Feature
@@ -18074,7 +18112,7 @@ index 88139af..34543a4 100644
      BottomLeftOriginPresentRegionRectangles,
      BresenhamLineRasterization,
      CacheCompiledShader,
-@@ -443,6 +444,7 @@ enum class Feature
+@@ -451,6 +452,7 @@ enum class Feature
      SupportsMultisampledRenderToSingleSampled,
      SupportsMultiview,
      SupportsMultiviewMultisampleRenderToTexture,
@@ -18083,7 +18121,7 @@ index 88139af..34543a4 100644
      SupportsPipelineBinary,
      SupportsPipelineCreationFeedback,
 diff --git a/util/test_utils.cpp b/util/test_utils.cpp
-index 85b31a3..a35cd41 100644
+index 85b31a32cb..a35cd41ac3 100644
 --- a/util/test_utils.cpp
 +++ b/util/test_utils.cpp
 @@ -72,6 +72,7 @@ const char *GetSingleArg(const char *flag,

@@ -50,6 +50,10 @@ If no matching Thorium archive is available, generate one on a properly
 configured Windows system using the depot_tools scripts corresponding to the
 Chromium revision.
 
+For x86 and x64 REWORK releases, WSL can generate one archive from the M159 base
+ZIP and Microsoft's older static runtimes for both architectures. See the
+[WSL packaging instructions](../other/rework-windows/README.md#wsl-toolchain-for-x86-and-x64-release-builds).
+
 Point depot_tools at the archive location using the variables expected by
 Chromium's `build/vs_toolchain.py`, commonly including:
 

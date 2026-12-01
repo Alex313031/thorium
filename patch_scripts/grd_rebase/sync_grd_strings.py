@@ -5,12 +5,29 @@
 import argparse
 import csv
 from dataclasses import dataclass
-import hashlib
-import html
 from pathlib import Path
 import re
 import sys
 from typing import Iterable
+import xml.etree.ElementTree as ET
+
+if __package__:
+    from .resource_validation import (
+        WINDOWS_MESSAGE_IDS, missing_windows_translations, windows_resource_requirements, xtb_spans,
+    )
+    from .grit_messages import (
+        MARKUP_TAG_RE, MEANING_RE, MESSAGE_NAME_RE, MESSAGE_RE, message_block_to_id,
+    )
+    from .merge_thorium_xtb import load_workflow_inventory
+else:
+    from resource_validation import (
+        WINDOWS_MESSAGE_IDS, missing_windows_translations, windows_resource_requirements, xtb_spans,
+    )
+    from grit_messages import (
+        MARKUP_TAG_RE, MEANING_RE, MESSAGE_NAME_RE, MESSAGE_RE, message_block_to_id,
+    )
+    from merge_thorium_xtb import load_workflow_inventory
+
 
 CHROMIUM_PROJECT_LINK_MESSAGE_IDS = frozenset(
     {
@@ -57,12 +74,6 @@ EXTERNAL_ADDITION_TRANSLATION_IDS = frozenset(
         "7032843997772175977",
     }
 )
-EXPERIMENT_TITLE_MESSAGE_IDS = frozenset(
-    {
-        "IDS_ACCNAME_CHROMELABS_BUTTON",
-        "IDS_WINDOW_TITLE_EXPERIMENTS",
-    }
-)
 ALEX313031_RECOMMENDATION_MESSAGE_IDS = frozenset(
     {"IDS_CHROME_REENGAGEMENT_NOTIFICATION_3_TITLE"}
 )
@@ -107,6 +118,8 @@ PRODUCT_TEXT_REPLACEMENTS_BEFORE_CHROME = (
 )
 PRODUCT_TEXT_REPLACEMENTS_AFTER_CHROME = (
     ("Google Thorium", "Thorium"),
+    ("Google\u00a0Thorium", "Thorium"),
+    ("Google\u202fThorium", "Thorium"),
     ("Google recommends Thorium", "Alex313031 recommends Thorium"),
     ("ThoriumOS Flex", "ThoriumOS"),
     ("made possible by Thorium", "made possible by Chromium"),
@@ -178,9 +191,11 @@ TRANSLATION_FILE_RE = re.compile(
 GRDP_PARENT_GRD_PATHS = {
     "chrome/app/app_management_strings.grdp": "chrome/app/generated_resources.grd",
     "chrome/app/extensions_strings.grdp": "chrome/app/generated_resources.grd",
+    "chrome/app/glic_strings.grdp": "chrome/app/generated_resources.grd",
     "chrome/app/settings_chromium_strings.grdp": "chrome/app/chromium_strings.grd",
     "chrome/app/settings_strings.grdp": "chrome/app/generated_resources.grd",
     "chrome/app/shared_settings_strings.grdp": "chrome/app/generated_resources.grd",
+    "chrome/app/skills_strings.grdp": "chrome/app/generated_resources.grd",
     "components/autofill_payments_strings.grdp": "components/components_strings.grd",
     "components/autofill_strings.grdp": "components/components_strings.grd",
     "components/error_page_strings.grdp": "components/components_strings.grd",
@@ -266,71 +281,11 @@ def build_grd_xtb_mapping(
     return mappings
 
 
-# GRD descriptions can contain a literal ">" (for example, "Settings > AI").
-# Match quoted attribute values as units so that such characters do not end the
-# opening tag and become part of the translatable message body.
-MESSAGE_RE = re.compile(
-    r"<message\b((?:[^>\"']+|\"[^\"]*\"|'[^']*')*)>"
-    r"(.*?)</message>",
-    re.DOTALL,
-)
-MESSAGE_NAME_RE = re.compile(r"\bname\s*=\s*\"([^\"]+)\"")
-MEANING_RE = re.compile(r"\bmeaning=\"([^\"]*)\"")
-GRIT_USE_NAME_FOR_ID_RE = re.compile(r'\buse_name_for_id="true"')
-GRIT_PH_BLOCK_RE = re.compile(
-    r"<ph\b(?=[^>]*\bname=\"([^\"]+)\")[^>]*>.*?</ph>",
-    re.DOTALL,
-)
-GRIT_PH_SELF_CLOSING_RE = re.compile(
-    r"<ph\b(?=[^>]*\bname=\"([^\"]+)\")[^>]*/>"
-)
-GRIT_EX_BLOCK_RE = re.compile(r"<ex\b[^>]*>.*?</ex>", re.DOTALL)
-MARKUP_TAG_RE = re.compile(r"<[^>]+>")
 CHROMIUM_LINK_BLOCK_RE = re.compile(
     r'<ph name="BEGIN_LINK_CHROMIUM"\s*/>.*?'
     r'<ph name="END_LINK_CHROMIUM"\s*/>',
     re.DOTALL,
 )
-
-
-def _grit_fingerprint(text: str) -> int:
-    digest = hashlib.md5(
-        text.encode("utf-8"),
-        usedforsecurity=False,
-    )
-    value = int(digest.hexdigest()[:16], 16)
-    if value & 0x8000000000000000:
-        value = -((~value & 0xFFFFFFFFFFFFFFFF) + 1)
-    return value
-
-
-def message_block_to_id(message_block: str) -> str:
-    """Calculate Chromium GRIT's translation ID for one message block."""
-    match = MESSAGE_RE.fullmatch(message_block.strip())
-    if not match:
-        raise ValueError("not a complete GRD/GRDP <message> block")
-    attrs, body = match.groups()
-    name_match = MESSAGE_NAME_RE.search(attrs)
-    if not name_match:
-        raise ValueError("GRD/GRDP <message> block has no name attribute")
-    message_name = name_match.group(1)
-    if GRIT_USE_NAME_FOR_ID_RE.search(attrs):
-        return message_name
-    body = GRIT_PH_BLOCK_RE.sub(lambda item: item.group(1).upper(), body)
-    body = GRIT_PH_SELF_CLOSING_RE.sub(
-        lambda item: item.group(1).upper(),
-        body,
-    )
-    body = GRIT_EX_BLOCK_RE.sub("", body)
-    body = html.unescape(MARKUP_TAG_RE.sub("", body)).strip()
-    if body.startswith("'''") and body.endswith("'''"):
-        body = body[3:-3].strip()
-    value = _grit_fingerprint(body)
-    meaning_match = MEANING_RE.search(attrs)
-    if meaning_match:
-        meaning_value = _grit_fingerprint(html.unescape(meaning_match.group(1)))
-        value = meaning_value + (value << 1) + (1 if value < 0 else 0)
-    return str(value & 0x7FFFFFFFFFFFFFFF)
 
 
 DESC_RE = re.compile(r"\bdesc=\"([^\"]*)\"")
@@ -380,7 +335,7 @@ class XtbTranslationMatch:
 
 @dataclass(frozen=True)
 class XtbTranslationMissing:
-    """One mapped XTB file where a message's old ID was not found."""
+    """An uncovered translation in one mapped locale."""
 
     source_chromium_path: str
     message_id: str
@@ -444,7 +399,7 @@ def _sample_values(values: Iterable[str], limit: int = 8) -> str:
 def xtb_locale_from_path(chromium_path: str) -> str:
     """Best-effort locale extraction from Chromium XTB resource paths."""
     filename = Path(chromium_path).name
-    match = re.search(r"_([A-Za-z-]+)\.xtb$", filename)
+    match = re.search(r"_([A-Za-z]+(?:-[A-Za-z0-9]+)*)\.xtb$", filename)
     return match.group(1) if match else ""
 
 
@@ -526,7 +481,7 @@ def select_thorium_added_file_rows(
 
 
 def build_message_keys(
-    rows: list[dict[str, str]],
+    rows: Iterable[dict[str, str]],
 ) -> set[tuple[str, str]]:
     """Return normalized `(chromium_path, message_id)` ownership keys."""
     return {
@@ -753,7 +708,7 @@ def _apply_translation_specific_replacements(
 ) -> str:
     """Apply safe locale-independent transformations to copied translations."""
     body = _apply_message_specific_body_exceptions(message_id, body)
-    if message_id in EXPERIMENT_TITLE_MESSAGE_IDS and "Thorium" not in body:
+    if message_id == "IDS_WINDOW_TITLE_EXPERIMENTS" and "Thorium" not in body:
         body = f"Thorium {body}"
     if message_id in ALEX313031_RECOMMENDATION_MESSAGE_IDS:
         body = body.replace("Google", "Alex313031", 1)
@@ -831,15 +786,14 @@ def _build_xtb_cache(
     """Index translation IDs and exact block spans for one XTB file."""
     by_id: dict[str, tuple[str, str, str]] = {}
     block_spans: dict[str, list[tuple[int, int]]] = {}
-    for match in XTB_TRANSLATION_RE.finditer(xtb_text):
-        translation_id = match.group(1)
-        if translation_id in by_id:
-            raise ValueError(
-                f"duplicate translation ID {translation_id} in {chromium_path}"
-            )
-        block = match.group(0)
+    spans, _ = xtb_spans(xtb_text, chromium_path)
+    for translation_id, (start, end) in spans.items():
+        block = xtb_text[start:end]
+        match = XTB_TRANSLATION_RE.fullmatch(block)
+        if not match:
+            raise ValueError(f"{chromium_path}: invalid XTB entry {translation_id}")
         by_id[translation_id] = (block, match.group(2), match.group(3))
-        block_spans[block] = [(match.start(), match.end())]
+        block_spans[block] = [(start, end)]
     return XtbFileCache(
         text=xtb_text,
         by_id=by_id,
@@ -851,6 +805,7 @@ def find_old_translations(
     source_root: Path,
     changes: list[MessageChange],
     mappings: dict[str, GrdXtbMapping],
+    reviewed_targets: frozenset[tuple[str, str]] = frozenset(),
 ) -> tuple[list[MessageTranslationLookup], dict[str, XtbFileCache]]:
     """Find each modified message's old ID in every mapped XTB file."""
     xtb_cache: dict[str, XtbFileCache] = {}
@@ -867,6 +822,9 @@ def find_old_translations(
         matches: list[XtbTranslationMatch] = []
         missing: list[XtbTranslationMissing] = []
         for xtb_file in mapping.xtb_files:
+            if (xtb_file.chromium_path, change.new_translation_id) in reviewed_targets:
+                # The merge owns this exact locale and ID, including on reruns.
+                continue
             if xtb_file.chromium_path not in xtb_cache:
                 xtb_path = source_root / xtb_file.chromium_path
                 if not xtb_path.is_file():
@@ -883,6 +841,8 @@ def find_old_translations(
                 change.old_translation_id
             )
             if old_translation is None:
+                if change.new_translation_id in xtb_cache[xtb_file.chromium_path].by_id:
+                    continue
                 missing.append(
                     XtbTranslationMissing(
                         source_chromium_path=change.chromium_path,
@@ -1186,11 +1146,72 @@ def write_xtb_conflict_summary_report(
             )
 
 
+def find_uncovered_targets(
+    source_root: Path,
+    changes: list[MessageChange],
+    feature_rows: list[dict[str, str]],
+    reviewed_targets: frozenset[tuple[str, str]],
+    insertions: list[XtbTranslationInsertion],
+    xtb_cache: dict[str, XtbFileCache],
+    windows_grds: dict[str, str] | None = None,
+) -> list[XtbTranslationMissing]:
+    """Check actual target IDs, including unchanged IDs and patch-owned messages."""
+    required: dict[str, set[tuple[str, str, str]]] = {}
+    for change in changes:
+        if change.xtb_sync_needed:
+            required.setdefault(change.chromium_path, set()).add(
+                (change.message_id, change.old_translation_id, change.new_translation_id)
+            )
+
+    localized_features = (
+        row for row in feature_rows
+        if row.get("translation_strategy") in {"reuse_existing_upstream_id", "xtb_additions_complete"}
+    )
+    owned = _build_message_allowlist_from_keys(build_message_keys(localized_features))
+    for path, names in owned.items():
+        for match in MESSAGE_RE.finditer((source_root / path).read_text(encoding="utf-8")):
+            name = MESSAGE_NAME_RE.search(match[1]).group(1)
+            if name in names and not TRANSLATEABLE_FALSE_RE.search(match[1]):
+                translation_id = message_block_to_id(match[0])
+                required.setdefault(path, set()).add((name, translation_id, translation_id))
+
+    planned = reviewed_targets.union(
+        (item.chromium_path, item.new_translation_id) for item in insertions
+    )
+    extra_ids: dict[str, set[str]] = {}
+    missing: list[XtbTranslationMissing] = []
+    if windows_grds is not None:
+        roots = {path: ET.fromstring(windows_grds[path])
+                 for path in WINDOWS_MESSAGE_IDS if path in windows_grds}
+        requirements = windows_resource_requirements(source_root, roots)
+        for path, name, ident, lang, target in missing_windows_translations(source_root, requirements, planned):
+            missing.append(XtbTranslationMissing(path, name, ident, ident, lang, target))
+        for path, ids in WINDOWS_MESSAGE_IDS.items():
+            if path in required:
+                required[path] = {row for row in required[path] if row[0] not in ids}
+    mappings = build_grd_xtb_mapping(source_root, sorted(required))
+    for path, targets in required.items():
+        for xtb in mappings[path].xtb_files:
+            target = xtb.chromium_path
+            if target in xtb_cache:
+                present = xtb_cache[target].by_id.keys()
+            else:
+                if target not in extra_ids:
+                    text = (source_root / target).read_text(encoding="utf-8")
+                    spans, _ = xtb_spans(text, target)
+                    extra_ids[target] = set(spans)
+                present = extra_ids[target]
+            for name, old_id, new_id in targets:
+                if new_id not in present and (target, new_id) not in planned:
+                    missing.append(XtbTranslationMissing(path, name, old_id, new_id, xtb.lang, target))
+    return missing
+
+
 def write_xtb_missing_summary_report(
     missing: list[XtbTranslationMissing],
     output_path: Path,
 ) -> None:
-    """Write a compact summary of missing old-ID translation lookups."""
+    """Summarize target IDs still uncovered after sync and reviewed additions."""
     grouped: dict[tuple[str, str, str, str], list[XtbTranslationMissing]] = {}
     for item in missing:
         key = (
@@ -1234,7 +1255,7 @@ def write_xtb_missing_summary_report(
                     str(len(set(locales))),
                     _sample_values(locales),
                     _sample_values(item.xtb_chromium_path for item in items),
-                    "missing_old_id_no_translation_inserted",
+                    "missing_target_translation",
                     risk,
                 ]
             )
@@ -1322,7 +1343,18 @@ def build_arg_parser() -> argparse.ArgumentParser:
         "--xtb-missing-report",
         type=Path,
         default=None,
-        help="Optional TSV path for summarized missing old-ID lookups.",
+        help="Optional TSV report of target IDs missing after both workflow steps.",
+    )
+    parser.add_argument(
+        "--windows-legacy",
+        action="store_true",
+        help="Include and check the Windows REWORK translations.",
+    )
+    parser.add_argument(
+        "--inventory",
+        type=readable_file,
+        default=Path(__file__).resolve().parent / "config/xtb_additions.tsv",
+        help="Reviewed translations that the subsequent XTB merge will supply.",
     )
     parser.add_argument(
         "--feature-message-ownership",
@@ -1382,7 +1414,8 @@ def main() -> int:
         message_allowlist_rows,
         feature_message_rows,
     )
-    if not text_sync_file_rows:
+    explicit_file_rows = [row for row in file_allowlist_rows if row["role"] == "explicit_text_sync"]
+    if not (text_sync_file_rows or explicit_file_rows):
         raise ValueError("file allowlist contains no text-sync roles")
     source_contents = load_allowed_source_files(
         args.source_root,
@@ -1394,6 +1427,7 @@ def main() -> int:
         source_contents,
         feature_message_keys,
     )
+    source_contents.update(load_allowed_source_files(args.source_root, explicit_file_rows))
     message_allowlist = _build_message_allowlist_from_keys(
         auto_branding_message_keys | explicit_message_keys
     )
@@ -1410,12 +1444,19 @@ def main() -> int:
         args.source_root,
         sorted({change.chromium_path for change in xtb_sync_changes}),
     )
+    inventory = load_workflow_inventory(args.inventory, args.windows_legacy)
+    reviewed_targets = frozenset(
+        (path, addition.translation_id)
+        for path, additions in inventory.items()
+        for addition in additions
+    )
     translation_lookups, xtb_cache = find_old_translations(
         args.source_root,
         xtb_sync_changes,
         xtb_mappings,
+        reviewed_targets,
     )
-    missing_old_translations = [
+    missing_translations = [
         missing
         for lookup in translation_lookups
         for missing in lookup.missing
@@ -1428,9 +1469,15 @@ def main() -> int:
     )
     if args.xtb_conflict_report is not None:
         write_xtb_conflict_summary_report(xtb_conflicts, args.xtb_conflict_report)
+    if args.windows_legacy or args.xtb_missing_report is not None:
+        missing_translations = find_uncovered_targets(
+            args.source_root, changes, feature_message_rows, reviewed_targets,
+            translation_insertions, xtb_cache,
+            updated_contents if args.windows_legacy else None,
+        )
     if args.xtb_missing_report is not None:
         write_xtb_missing_summary_report(
-            missing_old_translations,
+            missing_translations,
             args.xtb_missing_report,
         )
     if xtb_conflicts:
@@ -1446,14 +1493,25 @@ def main() -> int:
             "additions workflow",
             file=sys.stderr,
         )
-    if missing_old_translations:
+    if missing_translations:
         missing_messages = {
             (item.source_chromium_path, item.message_id)
-            for item in missing_old_translations
+            for item in missing_translations
         }
+        if args.windows_legacy:
+            missing_legacy = sorted(
+                name for path, name in missing_messages
+                if name in WINDOWS_MESSAGE_IDS.get(path, {})
+            )
+            if missing_legacy:
+                print(
+                    f"error: incomplete Windows legacy translations: {', '.join(missing_legacy)}",
+                    file=sys.stderr,
+                )
+                return 1
         print(
-            "info: old translation IDs were missing from "
-            f"{len(missing_old_translations)} mapped XTB lookups across "
+            "info: translations were unavailable for "
+            f"{len(missing_translations)} mapped XTB lookups across "
             f"{len(missing_messages)} messages; continuing without them",
             file=sys.stderr,
         )
@@ -1468,4 +1526,8 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    try:
+        raise SystemExit(main())
+    except (OSError, ValueError, SyntaxError, ET.ParseError) as error:
+        print(f"error: {error}", file=sys.stderr)
+        raise SystemExit(1)

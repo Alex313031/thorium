@@ -9,8 +9,8 @@ The runtime surface is intentionally small:
 - `sync_grd_strings.py` updates reviewed Chromium GRD/GRDP messages, computes
   old and new GRIT translation IDs, and copies compatible upstream XTB
   translations to the new Thorium IDs.
-- `merge_thorium_xtb.py` merges reviewed Thorium-owned translation additions
-  from `config/xtb_additions.tsv` into Chromium XTB bundles.
+- `merge_thorium_xtb.py` merges the selected translation inventories into
+  Chromium XTB bundles and verifies the merged files with `--check`.
 - `update_config_from_patches.py` refreshes low-risk config rows that can be
   derived from the current patch series.
 
@@ -28,17 +28,18 @@ The files in `config/` are reviewed inputs, not generated setup output:
   messages are covered by automatic branding discovery or
   `message_allowlist.csv`.
 - `message_allowlist.csv`: reviewed message-level exceptions and special
-  replacements. Plain branding replacements are auto-discovered from
-  `file_allowlist.csv` text-sync files; this CSV only keeps special rows.
-  The three current overrides cover desktop Dino instructions, the
-  accessibility label, and the slower-speed toggle.
+  replacements. Automatic branding discovery covers the standard text-sync
+  roles. Files with the `explicit_text_sync` role process only the named
+  messages. The list covers three Dino messages and eight browser references
+  in the Gemini provider change and Skills gallery notices.
 - `feature_patch_message_ownership.csv`: feature-patch and overlay-added
   message ownership; used to prevent feature-patch strings from being handled
   by the overlay replacement workflow. Pass a non-default ownership file to
   `sync_grd_strings.py` with `--feature-message-ownership`.
-- `xtb_additions.tsv`: canonical reviewed translation additions; currently
-  4374 translation rows across 405 XTB files. They form 54 owner/bundle/message
-  groups, each covering all 81 supported translation targets. Chromium bundles
+- `xtb_additions.tsv` contains 4631 reviewed translations across 407 XTB files.
+  55 owner/bundle/ID groups provide all 81 translations. Another 62 groups
+  supply individual locales where an upstream translation is missing or its
+  wording needs correction. Other locales use normal ID migration. Chromium bundles
   may use different locale aliases for the same language, such as `he` or
   `iw` for Hebrew. Rows are grouped by the explicit `owner` column, then by
   bundle, translation ID, and locale. An owner may be a feature patch path or
@@ -52,8 +53,14 @@ The files in `config/` are reviewed inputs, not generated setup output:
   identifies translations recovered from Chromium-owned XTB data without
   binding them to a particular Chromium milestone. The following path and
   message or translation ID retain the concrete audit source. No runtime tool
-  parses this prefix or uses it to select translations. Pass an alternate
-  reviewed inventory to `merge_thorium_xtb.py` with `--inventory`.
+  parses this prefix or uses it to select translations. When using an alternate
+  inventory, pass the same `--inventory` to both sync and merge. The merge owns
+  the exact target XTB path and ID for each inventory row.
+- `windows_legacy_xtb_additions.tsv` adds four REWORK messages to the 81
+  `chromium_strings` locale bundles when `--windows-legacy` is enabled.
+  The shortcut label uses Chromium 159 translations. The uninstall prompt
+  uses Chromium 109 translations. The pre-XP warning and the unsupported
+  Windows installer message have Thorium translations.
 
 `update_config_from_patches.py` may rewrite
 `config/feature_patch_message_ownership.csv` and
@@ -68,6 +75,20 @@ Run the scripts after Chromium and non-string feature patches are in place:
 
 1. Run `sync_grd_strings.py`.
 2. Run `merge_thorium_xtb.py`.
+3. Run `merge_thorium_xtb.py --check` on the same tree and inventory.
+
+For a Windows legacy checkout, pass `--windows-legacy` to the sync and merge
+commands, including dry runs. The read-only check detects the prepared profile
+from the Windows locale header, GRD messages or installer string list. Passing the flag also requires
+the legacy messages to be present. `setup.py` runs all three steps for the
+selected profile.
+
+The check verifies XTB languages against their GRD registrations. For both
+profiles it checks the Windows installer's resource references, Chromium-brand
+exports and translations in every registered installer locale. For Windows
+legacy it also checks the final GRIT IDs and placeholders of nine messages,
+the corresponding Windows language pack filenames, and XP font defaults and
+overrides.
 
 This order keeps overlay-derived old/new ID syncing separate from reviewed
 Thorium-owned additions.
@@ -124,7 +145,7 @@ The summary always reports the validated inventory size and then classifies
 each row according to the supplied Chromium worktree, for example:
 
 ```text
-validated 4374 Thorium translations across 405 XTB files: <inserted> inserted, <refreshed> refreshed, <already-present> already present, <changed-files> files changed
+validated 4631 Thorium translations across 407 XTB files: <inserted> inserted, <refreshed> refreshed, <already-present> already present, <changed-files> files changed
 ```
 
 Only the first two counts are inventory invariants. The inserted, refreshed,
@@ -178,9 +199,9 @@ All apply operations are designed to be idempotent.
 
 ## GRIT ID Notes
 
-`sync_grd_strings.py` contains a lightweight GRIT message ID replica for
-auto-discovered branding messages and reviewed special messages. It matches
-Chromium's `GenerateMessageId()` fingerprint and meaning-combination behavior:
+Sync and release validation use `grit_messages.py` to calculate translation IDs
+for the reviewed messages. It implements Chromium's `GenerateMessageId()`
+fingerprint and meaning handling.
 
 - MD5 first 64 bits interpreted as signed.
 - Optional `meaning` fingerprint combined with the message fingerprint.
@@ -203,24 +224,45 @@ GRIT parser output before enabling them.
   preferences select the appropriate old translation where required. For
   remaining conflicts, the script deterministically keeps the first candidate
   and reports grouped review buckets instead of every locale row.
-- `--xtb-missing-report`: summarized mapped XTB lookups where the old Chromium
-  translation ID was not found. Missing translations are reported but do not
-  block the run.
+- `--xtb-missing-report` checks the final ID in each mapped locale for the
+  planned source changes (including unchanged IDs) and patch-owned declarations
+  marked for upstream reuse or complete additions. It includes the translations
+  that sync will copy and the exact target rows in the reviewed merge inventory.
+  Generate this report on the patched baseline before applying string sync.
+  In Windows legacy mode, sync checks all nine messages on every run.
+  If a translation is missing from a mapped locale after accounting for the
+  planned merge, sync reports the message and exits before writing resources.
 
 Current dry-runs may report converged XTB conflicts. Review the grouped conflict
 report before accepting the deterministically selected candidates. A reviewed
 locale-specific preference affects only that locale; other locales in the same
 converged-ID group retain their normal selection and remain visible in the
 report when they still conflict. The missing report is expected to contain only
-its header. Any data row means that a new ID did not receive an upstream
-translation and must be resolved in `xtb_additions.tsv` before release.
+its header. Each data row identifies a resource and locales that still need a
+translation before release.
 
 ## Validation
+
+After setup, verify the reviewed translations on disk with the same profile
+used to prepare the checkout. For example, for Windows legacy:
+
+```shell
+python3 patch_scripts/grd_rebase/merge_thorium_xtb.py /path/to/chromium/src --windows-legacy --check
+```
+
+`--check` is read-only and exits nonzero when an inventory entry is missing
+or differs from the merged text. It identifies each affected XTB file. For a
+legacy checkout it also verifies all nine messages in the Windows locales of
+`chromium_strings`, `generated_resources`, `ui_strings` and `ax_strings`.
+Windows installer builds through `build.py` run this check
+before starting Ninja, including with `--dry-run`.
+The earlier `--xtb-missing-report` also accounts for planned insertions.
 
 Basic syntax checks:
 
 ```shell
 python3 -m py_compile \
+  patch_scripts/grd_rebase/grit_messages.py \
   patch_scripts/grd_rebase/update_config_from_patches.py \
   patch_scripts/grd_rebase/sync_grd_strings.py \
   patch_scripts/grd_rebase/merge_thorium_xtb.py

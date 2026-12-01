@@ -1,5 +1,5 @@
 diff --git a/gn/proto_library.gni b/gn/proto_library.gni
-index 640b3ff2..736b5acd 100644
+index 640b3ff2f3..736b5acd1b 100644
 --- a/gn/proto_library.gni
 +++ b/gn/proto_library.gni
 @@ -79,11 +79,11 @@ template("protozero_library") {
@@ -53,7 +53,7 @@ index 640b3ff2..736b5acd 100644
          propagate_imports_configs = propagate_imports_configs_
          import_dirs = import_dirs_
 diff --git a/gn/standalone/proto_library.gni b/gn/standalone/proto_library.gni
-index 728c38f6..8d7b9cf3 100644
+index 728c38f601..8d7b9cf38c 100644
 --- a/gn/standalone/proto_library.gni
 +++ b/gn/standalone/proto_library.gni
 @@ -293,7 +293,7 @@ template("proto_library") {
@@ -75,7 +75,7 @@ index 728c38f6..8d7b9cf3 100644
          deps += invoker.deps
        }
 diff --git a/src/protovm/BUILD.gn b/src/protovm/BUILD.gn
-index 91a55e2e..911c465a 100644
+index 5639c12a0a..1e881d9f0a 100644
 --- a/src/protovm/BUILD.gn
 +++ b/src/protovm/BUILD.gn
 @@ -42,9 +42,9 @@ perfetto_component("protovm") {
@@ -90,7 +90,7 @@ index 91a55e2e..911c465a 100644
      "../protozero",
    ]
 diff --git a/src/protovm/compiler/BUILD.gn b/src/protovm/compiler/BUILD.gn
-index c54e4d9d..c23806ad 100644
+index c54e4d9dbf..c23806ad11 100644
 --- a/src/protovm/compiler/BUILD.gn
 +++ b/src/protovm/compiler/BUILD.gn
 @@ -23,13 +23,15 @@ source_set("compiler") {
@@ -112,7 +112,7 @@ index c54e4d9d..c23806ad 100644
      "../../protozero",
      "../../protozero/text_to_proto",
 diff --git a/src/trace_processor/BUILD.gn b/src/trace_processor/BUILD.gn
-index 39dca8a0..a52f6ffe 100644
+index 2fe3edeab3..eb7ce812f7 100644
 --- a/src/trace_processor/BUILD.gn
 +++ b/src/trace_processor/BUILD.gn
 @@ -66,14 +66,16 @@ source_set("export_json") {
@@ -135,7 +135,7 @@ index 39dca8a0..a52f6ffe 100644
  
  source_set("metatrace") {
 diff --git a/src/trace_processor/importers/android_bugreport/BUILD.gn b/src/trace_processor/importers/android_bugreport/BUILD.gn
-index 5848a593..9240eefb 100644
+index 5848a5935f..9240eefb37 100644
 --- a/src/trace_processor/importers/android_bugreport/BUILD.gn
 +++ b/src/trace_processor/importers/android_bugreport/BUILD.gn
 @@ -55,6 +55,7 @@ source_set("android_bugreport") {
@@ -155,10 +155,10 @@ index 5848a593..9240eefb 100644
      "../../tables:tables_python",
      "../../types",
 diff --git a/src/trace_processor/importers/common/BUILD.gn b/src/trace_processor/importers/common/BUILD.gn
-index 2c02e34a..f84f6fb4 100644
+index 8453c46066..61a211639a 100644
 --- a/src/trace_processor/importers/common/BUILD.gn
 +++ b/src/trace_processor/importers/common/BUILD.gn
-@@ -98,18 +98,20 @@ source_set("common") {
+@@ -98,21 +98,23 @@ source_set("common") {
      "virtual_memory_mapping.h",
    ]
    public_deps = [
@@ -166,10 +166,13 @@ index 2c02e34a..f84f6fb4 100644
      ":stats_tracker",
      ":synthetic_tid_hdr",
 +    "../../../../protos/perfetto/common:zero",
+     "../../../base",
+     "../../containers",
 +    "../../sorter",
 +    "../../storage",
      "../../util:clock",
-     "../../util:proto_to_args_parser",
+     "../../util:descriptors",
+     "../../util:interned_message_view",
      "../../util:protozero_to_text",
    ]
    deps = [
@@ -181,7 +184,7 @@ index 2c02e34a..f84f6fb4 100644
      "../../../../protos/perfetto/config:zero",
      "../../../../protos/perfetto/config/ftrace:zero",
      "../../../../protos/perfetto/config/profiling:zero",
-@@ -119,8 +121,6 @@ source_set("common") {
+@@ -122,8 +124,6 @@ source_set("common") {
      "../../../protozero",
      "../../containers",
      "../../core/dataframe",
@@ -190,7 +193,7 @@ index 2c02e34a..f84f6fb4 100644
      "../../tables",
      "../../types",
      "../../util:build_id",
-@@ -134,11 +134,11 @@ source_set("common") {
+@@ -137,11 +137,11 @@ source_set("common") {
  
  source_set("parser_types") {
    sources = [ "parser_types.h" ]
@@ -203,7 +206,7 @@ index 2c02e34a..f84f6fb4 100644
    ]
  }
  
-@@ -148,10 +148,10 @@ source_set("stats_tracker") {
+@@ -151,10 +151,10 @@ source_set("stats_tracker") {
      "global_stats_tracker.h",
      "stats_tracker.h",
    ]
@@ -216,7 +219,7 @@ index 2c02e34a..f84f6fb4 100644
      "../../types",
    ]
 diff --git a/src/trace_processor/importers/etm/BUILD.gn b/src/trace_processor/importers/etm/BUILD.gn
-index 393baf49..50bc57a3 100644
+index 393baf49c3..50bc57a35b 100644
 --- a/src/trace_processor/importers/etm/BUILD.gn
 +++ b/src/trace_processor/importers/etm/BUILD.gn
 @@ -66,6 +66,7 @@ source_set("etm") {
@@ -236,7 +239,7 @@ index 393baf49..50bc57a3 100644
      "../../types",
      "../../util:build_id",
 diff --git a/src/trace_processor/importers/etw/BUILD.gn b/src/trace_processor/importers/etw/BUILD.gn
-index 2b0299c2..ce6337c0 100644
+index 2b0299c204..ce6337c0c0 100644
 --- a/src/trace_processor/importers/etw/BUILD.gn
 +++ b/src/trace_processor/importers/etw/BUILD.gn
 @@ -23,6 +23,7 @@ source_set("minimal") {
@@ -256,7 +259,7 @@ index 2b0299c2..ce6337c0 100644
  }
  
 diff --git a/src/trace_processor/importers/ftrace/BUILD.gn b/src/trace_processor/importers/ftrace/BUILD.gn
-index 474eb01f..b231de45 100644
+index cd04ba6e45..e228f41cf7 100644
 --- a/src/trace_processor/importers/ftrace/BUILD.gn
 +++ b/src/trace_processor/importers/ftrace/BUILD.gn
 @@ -65,6 +65,7 @@ source_set("full") {
@@ -276,7 +279,7 @@ index 474eb01f..b231de45 100644
      "../../types",
      "../common",
 diff --git a/src/trace_processor/importers/json/BUILD.gn b/src/trace_processor/importers/json/BUILD.gn
-index 51f71ccd..abbc6aa9 100644
+index 51f71ccdfd..abbc6aa935 100644
 --- a/src/trace_processor/importers/json/BUILD.gn
 +++ b/src/trace_processor/importers/json/BUILD.gn
 @@ -21,6 +21,7 @@ source_set("json") {
@@ -296,7 +299,7 @@ index 51f71ccd..abbc6aa9 100644
      "../common:v8_profile_parser",
      "../systrace:full",
 diff --git a/src/trace_processor/importers/perf/BUILD.gn b/src/trace_processor/importers/perf/BUILD.gn
-index eddd12a7..c59c8c1e 100644
+index eddd12a7eb..c59c8c1e85 100644
 --- a/src/trace_processor/importers/perf/BUILD.gn
 +++ b/src/trace_processor/importers/perf/BUILD.gn
 @@ -26,17 +26,19 @@ source_set("record") {
@@ -351,22 +354,18 @@ index eddd12a7..c59c8c1e 100644
    ]
  }
 diff --git a/src/trace_processor/importers/proto/BUILD.gn b/src/trace_processor/importers/proto/BUILD.gn
-index f281757e..d5770e7b 100644
+index 5fadd27f9a..1f7dfdf38e 100644
 --- a/src/trace_processor/importers/proto/BUILD.gn
 +++ b/src/trace_processor/importers/proto/BUILD.gn
-@@ -84,7 +84,10 @@ source_set("minimal") {
-     "user_tracker.cc",
-     "user_tracker.h",
-   ]
--  public_deps = [ ":proto_importer_module" ]
-+  public_deps = [
-+    ":proto_importer_module",
+@@ -85,6 +85,7 @@ source_set("minimal") {
+   public_deps = [
+     ":proto_importer_module",
+     ":proto_to_args_parser",
 +    "../../../../protos/third_party/android/connectivity:connectivity_network_trace_zero",
-+  ]
+   ]
    deps = [
      ":gen_cc_chrome_track_event_descriptor",
-     ":gen_cc_gpu_track_event_descriptor",
-@@ -108,7 +111,6 @@ source_set("minimal") {
+@@ -109,7 +110,6 @@ source_set("minimal") {
      "../../../../protos/perfetto/trace/system_info:zero",
      "../../../../protos/perfetto/trace/track_event:zero",
      "../../../../protos/perfetto/trace/translation:zero",
@@ -374,7 +373,7 @@ index f281757e..d5770e7b 100644
      "../../../../protos/third_party/android/frameworks/base/proto/tracing:frameworks_base_interned_data_zero",
      "../../../../protos/third_party/android/frameworks/base/proto/tracing:frameworks_base_trace_packet_zero",
      "../../../../protos/third_party/android/frameworks/base/proto/tracing:frameworks_base_track_event_zero",
-@@ -213,6 +215,10 @@ source_set("full") {
+@@ -214,6 +214,10 @@ source_set("full") {
      "vulkan_memory_tracker.cc",
      "vulkan_memory_tracker.h",
    ]
@@ -385,7 +384,7 @@ index f281757e..d5770e7b 100644
    deps = [
      ":gen_cc_android_extension_descriptor",
      ":gen_cc_gpu_interned_data_descriptor",
-@@ -232,13 +238,11 @@ source_set("full") {
+@@ -234,13 +238,11 @@ source_set("full") {
      "../../../../protos/perfetto/trace/interned_data:zero",
      "../../../../protos/perfetto/trace/linux:zero",
      "../../../../protos/perfetto/trace/power:zero",
@@ -399,7 +398,23 @@ index f281757e..d5770e7b 100644
      "../../../../protos/third_party/android/frameworks/native/tracing:frameworks_native_trace_packet_zero",
      "../../../../protos/third_party/android/packages/modules/bluetooth/tracing:bluetooth_tracing_zero",
      "../../../base",
-@@ -275,7 +279,11 @@ source_set("proto_importer_module") {
+@@ -280,7 +282,6 @@ source_set("proto_to_args_parser") {
+     "../../../../gn:default_deps",
+     "../../../../include/perfetto/ext/base",
+     "../../../../protos/perfetto/common:zero",
+-    "../../../../protos/perfetto/trace/interned_data:zero",
+     "../../../../protos/perfetto/trace/profiling:zero",
+     "../../../../protos/perfetto/trace/track_event:zero",
+     "../../../../protos/perfetto/trace_processor:zero",
+@@ -289,6 +290,7 @@ source_set("proto_to_args_parser") {
+     "../../util:json_parser",
+   ]
+   public_deps = [
++    "../../../../protos/perfetto/trace/interned_data:zero",
+     "../../../base",
+     "../../containers",
+     "../../types",
+@@ -305,7 +307,11 @@ source_set("proto_importer_module") {
      "selective_trace_packet_decoder.h",
      "typed_proto_field.h",
    ]
@@ -412,7 +427,7 @@ index f281757e..d5770e7b 100644
    deps = [
      ":packet_sequence_state_generation_hdr",
      "../../../../gn:default_deps",
-@@ -283,9 +291,7 @@ source_set("proto_importer_module") {
+@@ -313,9 +319,7 @@ source_set("proto_importer_module") {
      "../../../../include/perfetto/trace_processor",
      "../../../../protos/perfetto/trace:zero",
      "../../../base",
@@ -422,7 +437,7 @@ index f281757e..d5770e7b 100644
    ]
  }
  
-@@ -296,11 +302,13 @@ source_set("packet_sequence_state_generation_hdr") {
+@@ -326,11 +330,13 @@ source_set("packet_sequence_state_generation_hdr") {
      "track_event_sequence_state.h",
      "track_event_thread_descriptor.h",
    ]
@@ -439,7 +454,7 @@ index f281757e..d5770e7b 100644
      "../../types",
      "../../util:interned_message_view",
 diff --git a/src/trace_processor/importers/syscalls/BUILD.gn b/src/trace_processor/importers/syscalls/BUILD.gn
-index 2576f8e0..3f0aab31 100644
+index 2576f8e038..3f0aab3114 100644
 --- a/src/trace_processor/importers/syscalls/BUILD.gn
 +++ b/src/trace_processor/importers/syscalls/BUILD.gn
 @@ -19,13 +19,13 @@ source_set("full") {
@@ -458,7 +473,7 @@ index 2576f8e0..3f0aab31 100644
  }
  
 diff --git a/src/trace_processor/importers/systrace/BUILD.gn b/src/trace_processor/importers/systrace/BUILD.gn
-index aacb1593..85c420bc 100644
+index aacb1593b6..85c420bc8f 100644
 --- a/src/trace_processor/importers/systrace/BUILD.gn
 +++ b/src/trace_processor/importers/systrace/BUILD.gn
 @@ -27,12 +27,12 @@ source_set("systrace_parser") {
@@ -476,7 +491,7 @@ index aacb1593..85c420bc 100644
    ]
  }
 diff --git a/src/trace_processor/metrics/BUILD.gn b/src/trace_processor/metrics/BUILD.gn
-index 63d317b9..93bd9e6d 100644
+index 63d317b9ec..93bd9e6d38 100644
 --- a/src/trace_processor/metrics/BUILD.gn
 +++ b/src/trace_processor/metrics/BUILD.gn
 @@ -44,7 +44,6 @@ source_set("metrics") {
@@ -496,7 +511,7 @@ index 63d317b9..93bd9e6d 100644
      "sql:gen_amalgamated_sql_metrics",
    ]
 diff --git a/src/trace_processor/perfetto_sql/generator/BUILD.gn b/src/trace_processor/perfetto_sql/generator/BUILD.gn
-index 112a08a4..30d95dd6 100644
+index 112a08a405..30d95dd6c0 100644
 --- a/src/trace_processor/perfetto_sql/generator/BUILD.gn
 +++ b/src/trace_processor/perfetto_sql/generator/BUILD.gn
 @@ -20,9 +20,9 @@ source_set("generator") {
@@ -511,7 +526,7 @@ index 112a08a4..30d95dd6 100644
      "../../../protozero",
      "../../sqlite",
 diff --git a/src/trace_processor/plugins/ancestor/BUILD.gn b/src/trace_processor/plugins/ancestor/BUILD.gn
-index 28bd24ea..62c11bc0 100644
+index 28bd24ea9b..62c11bc018 100644
 --- a/src/trace_processor/plugins/ancestor/BUILD.gn
 +++ b/src/trace_processor/plugins/ancestor/BUILD.gn
 @@ -29,8 +29,8 @@ source_set("ancestor") {
@@ -525,7 +540,7 @@ index 28bd24ea..62c11bc0 100644
      "../../../../include/perfetto/trace_processor:basic_types",
      "../../../base",
 diff --git a/src/trace_processor/plugins/connected_flow/BUILD.gn b/src/trace_processor/plugins/connected_flow/BUILD.gn
-index 795da08b..f5feb089 100644
+index 795da08b03..f5feb08927 100644
 --- a/src/trace_processor/plugins/connected_flow/BUILD.gn
 +++ b/src/trace_processor/plugins/connected_flow/BUILD.gn
 @@ -29,8 +29,8 @@ source_set("connected_flow") {
@@ -539,7 +554,7 @@ index 795da08b..f5feb089 100644
      "../../../../include/perfetto/trace_processor:basic_types",
      "../../../base",
 diff --git a/src/trace_processor/plugins/strace/BUILD.gn b/src/trace_processor/plugins/strace/BUILD.gn
-index 0e65b46b..cca75ec5 100644
+index 0e65b46b14..cca75ec59a 100644
 --- a/src/trace_processor/plugins/strace/BUILD.gn
 +++ b/src/trace_processor/plugins/strace/BUILD.gn
 @@ -27,6 +27,7 @@ source_set("strace") {
@@ -559,7 +574,7 @@ index 0e65b46b..cca75ec5 100644
      "../../types",
      "../../util:clock",
 diff --git a/src/trace_processor/plugins/video_frame_importer/BUILD.gn b/src/trace_processor/plugins/video_frame_importer/BUILD.gn
-index 0ee9603b..09834575 100644
+index 84d4ff1918..46036c4c15 100644
 --- a/src/trace_processor/plugins/video_frame_importer/BUILD.gn
 +++ b/src/trace_processor/plugins/video_frame_importer/BUILD.gn
 @@ -29,6 +29,7 @@ source_set("video_frame_importer") {
@@ -570,7 +585,7 @@ index 0ee9603b..09834575 100644
    deps = [
      ":tables",
      "../../../../gn:default_deps",
-@@ -42,7 +43,6 @@ source_set("video_frame_importer") {
+@@ -43,7 +44,6 @@ source_set("video_frame_importer") {
      "../../core/plugin",
      "../../importers/common",
      "../../importers/common:parser_types",
@@ -579,10 +594,10 @@ index 0ee9603b..09834575 100644
      "../../sorter",
      "../../sqlite",
 diff --git a/src/trace_processor/plugins/winscope_importer/BUILD.gn b/src/trace_processor/plugins/winscope_importer/BUILD.gn
-index d4df2975..8f2e1db9 100644
+index 3cf10dcdc4..0cc01b8a17 100644
 --- a/src/trace_processor/plugins/winscope_importer/BUILD.gn
 +++ b/src/trace_processor/plugins/winscope_importer/BUILD.gn
-@@ -70,6 +70,10 @@ source_set("winscope_importer") {
+@@ -72,6 +72,10 @@ source_set("winscope_importer") {
      "winscope_transform_tracker.cc",
      "winscope_transform_tracker.h",
    ]
@@ -593,7 +608,7 @@ index d4df2975..8f2e1db9 100644
    deps = [
      "../../../../gn:default_deps",
      "../../../../include/perfetto/ext/base",
-@@ -92,9 +96,7 @@ source_set("winscope_importer") {
+@@ -94,9 +98,7 @@ source_set("winscope_importer") {
      "../../importers/proto:minimal",
      "../../importers/proto:packet_sequence_state_generation_hdr",
      "../../importers/proto:proto_importer_module",
@@ -604,7 +619,7 @@ index d4df2975..8f2e1db9 100644
    ]
  }
 diff --git a/src/trace_processor/rpc/BUILD.gn b/src/trace_processor/rpc/BUILD.gn
-index a9e4c3da..4189acf9 100644
+index a9e4c3dab4..4189acf9fb 100644
 --- a/src/trace_processor/rpc/BUILD.gn
 +++ b/src/trace_processor/rpc/BUILD.gn
 @@ -34,7 +34,6 @@ source_set("rpc") {
@@ -624,7 +639,7 @@ index a9e4c3da..4189acf9 100644
  }
  
 diff --git a/src/trace_processor/sorter/BUILD.gn b/src/trace_processor/sorter/BUILD.gn
-index f1de4864..486efcc9 100644
+index f1de486432..486efcc9b1 100644
 --- a/src/trace_processor/sorter/BUILD.gn
 +++ b/src/trace_processor/sorter/BUILD.gn
 @@ -25,16 +25,18 @@ source_set("sorter") {
@@ -649,10 +664,10 @@ index f1de4864..486efcc9 100644
      "../util:bump_allocator",
      "../util:trace_type",
 diff --git a/src/trace_processor/storage/BUILD.gn b/src/trace_processor/storage/BUILD.gn
-index 2d23be4b..26e081c8 100644
+index bb511366c0..23fc3b81c5 100644
 --- a/src/trace_processor/storage/BUILD.gn
 +++ b/src/trace_processor/storage/BUILD.gn
-@@ -21,13 +21,13 @@ source_set("storage") {
+@@ -22,13 +22,13 @@ source_set("storage") {
      "trace_storage.cc",
      "trace_storage.h",
    ]
@@ -668,7 +683,7 @@ index 2d23be4b..26e081c8 100644
    ]
  }
 diff --git a/src/trace_processor/types/BUILD.gn b/src/trace_processor/types/BUILD.gn
-index de219512..f2ef9790 100644
+index de21951212..f2ef9790cc 100644
 --- a/src/trace_processor/types/BUILD.gn
 +++ b/src/trace_processor/types/BUILD.gn
 @@ -28,12 +28,12 @@ source_set("types") {
@@ -686,7 +701,7 @@ index de219512..f2ef9790 100644
    ]
  }
 diff --git a/src/trace_processor/util/BUILD.gn b/src/trace_processor/util/BUILD.gn
-index c3ba526c..0585d294 100644
+index 70679ff5c5..163a983565 100644
 --- a/src/trace_processor/util/BUILD.gn
 +++ b/src/trace_processor/util/BUILD.gn
 @@ -129,10 +129,10 @@ source_set("clock") {
@@ -701,23 +716,7 @@ index c3ba526c..0585d294 100644
    ]
  }
  
-@@ -214,7 +214,6 @@ source_set("proto_to_args_parser") {
-   deps = [
-     "../../../gn:default_deps",
-     "../../../protos/perfetto/common:zero",
--    "../../../protos/perfetto/trace/interned_data:zero",
-     "../../../protos/perfetto/trace/profiling:zero",
-     "../../../protos/perfetto/trace/track_event:zero",
-     "../../../protos/perfetto/trace_processor:zero",
-@@ -225,6 +224,7 @@ source_set("proto_to_args_parser") {
-   public_deps = [
-     ":descriptors",
-     ":interned_message_view",
-+    "../../../protos/perfetto/trace/interned_data:zero",
-     "../../base",
-     "../containers",
-   ]
-@@ -442,12 +442,12 @@ source_set("profile_builder") {
+@@ -418,12 +418,12 @@ source_set("profile_builder") {
      "profile_builder.cc",
      "profile_builder.h",
    ]
@@ -732,7 +731,7 @@ index c3ba526c..0585d294 100644
      "../containers",
      "../core/dataframe",
 diff --git a/src/trace_redaction/BUILD.gn b/src/trace_redaction/BUILD.gn
-index 32942449..fe905585 100644
+index 3294244958..fe90558527 100644
 --- a/src/trace_redaction/BUILD.gn
 +++ b/src/trace_redaction/BUILD.gn
 @@ -87,13 +87,16 @@ source_set("trace_redaction") {
@@ -762,7 +761,7 @@ index 32942449..fe905585 100644
  }
  
 diff --git a/src/traced/probes/ftrace/BUILD.gn b/src/traced/probes/ftrace/BUILD.gn
-index 6ac420cd..3eb926cf 100644
+index 6ac420cdf6..3eb926cfa4 100644
 --- a/src/traced/probes/ftrace/BUILD.gn
 +++ b/src/traced/probes/ftrace/BUILD.gn
 @@ -108,6 +108,7 @@ if (enable_perfetto_integration_tests) {
@@ -782,7 +781,7 @@ index 6ac420cd..3eb926cf 100644
      "../../../../protos/perfetto/trace/profiling:zero",
      "../../../android_internal:lazy_library_loader",
 diff --git a/src/traced/probes/sys_stats/BUILD.gn b/src/traced/probes/sys_stats/BUILD.gn
-index ceeaaf58..551daea4 100644
+index ceeaaf5873..551daea4af 100644
 --- a/src/traced/probes/sys_stats/BUILD.gn
 +++ b/src/traced/probes/sys_stats/BUILD.gn
 @@ -15,7 +15,10 @@
@@ -806,7 +805,7 @@ index ceeaaf58..551daea4 100644
      "../common",
    ]
 diff --git a/src/traced/probes/user_list/BUILD.gn b/src/traced/probes/user_list/BUILD.gn
-index da0bf0f2..53bb50d5 100644
+index da0bf0f24e..53bb50d561 100644
 --- a/src/traced/probes/user_list/BUILD.gn
 +++ b/src/traced/probes/user_list/BUILD.gn
 @@ -15,15 +15,17 @@
@@ -831,7 +830,7 @@ index da0bf0f2..53bb50d5 100644
    ]
    sources = [
 diff --git a/src/traced_relay/BUILD.gn b/src/traced_relay/BUILD.gn
-index 0eddfdda..6790fd36 100644
+index 0eddfdda73..6790fd36bc 100644
 --- a/src/traced_relay/BUILD.gn
 +++ b/src/traced_relay/BUILD.gn
 @@ -26,7 +26,10 @@ executable("traced_relay") {

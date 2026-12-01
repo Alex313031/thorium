@@ -1,8 +1,8 @@
 diff --git a/chrome/app/chromium_strings.grd b/chrome/app/chromium_strings.grd
-index dea90cda0be32..6fd24a64b589e 100644
+index 1cbf3e728d748..d0bd617818e2c 100644
 --- a/chrome/app/chromium_strings.grd
 +++ b/chrome/app/chromium_strings.grd
-@@ -739,6 +739,21 @@ Chromium is unable to recover your settings.
+@@ -751,6 +751,21 @@ Chromium is unable to recover your settings.
          <message name="IDS_INSTALL_OS_NOT_SUPPORTED" desc="Error displayed if OS is not supported">
            Chromium requires Windows 10 version 1809 or higher.
          </message>
@@ -1038,10 +1038,10 @@ index 0000000000000..a275d7f9f9c57
 +  </asmv3:application>
 +</assembly>
 diff --git a/chrome/installer/mini_installer/mini_installer_exe_main.cc b/chrome/installer/mini_installer/mini_installer_exe_main.cc
-index ba2febbbbb2b0..e0d98de9436fa 100644
+index ba2febbbbb2b0..097ac98acdbb4 100644
 --- a/chrome/installer/mini_installer/mini_installer_exe_main.cc
 +++ b/chrome/installer/mini_installer/mini_installer_exe_main.cc
-@@ -1,71 +1,128 @@
+@@ -1,71 +1,142 @@
 -// Copyright 2017 The Chromium Authors
 +// Copyright 2026 The Chromium Authors and Alex313031
  // Use of this source code is governed by a BSD-style license that can be
@@ -1110,27 +1110,41 @@ index ba2febbbbb2b0..e0d98de9436fa 100644
 +    available |= installer::kSse42;
 +  }
 +
-+  const uint64_t enabled_xstate = GetEnabledXStateFeatures();
-+  const bool avx_os_support = (ecx & (1U << 26)) && (ecx & (1U << 27)) &&
-+                              (ecx & (1U << 28)) &&
-+                              (enabled_xstate & 0x6) == 0x6;
-+  if (avx_os_support) {
-+    available |= installer::kAvx;
-+    if (ecx & (1U << 12)) {
-+      available |= installer::kFma3;
-+    }
-+    if (ecx & (1U << 29)) {
-+      available |= installer::kF16c;
-+    }
++  if constexpr ((kRequired & installer::kAvx) == 0) {
++    return (available & kRequired) == kRequired;
++  }
++
++  constexpr uint32_t kXsaveOsxsaveAvx = (1U << 26) | (1U << 27) | (1U << 28);
++  if ((ecx & kXsaveOsxsaveAvx) != kXsaveOsxsaveAvx) {
++    return false;
++  }
++  // Kernel32 exports this function starting with Windows 7 SP1.
++  const auto get_enabled_xstate_features =
++      reinterpret_cast<decltype(&::GetEnabledXStateFeatures)>(
++          ::GetProcAddress(::GetModuleHandleW(L"kernel32.dll"),
++                           "GetEnabledXStateFeatures"));
++  if (!get_enabled_xstate_features) {
++    return false;
++  }
++  const uint64_t enabled_xstate = get_enabled_xstate_features();
++  if ((enabled_xstate & 0x6) != 0x6) {
++    return false;
++  }
++  available |= installer::kAvx;
++  if (ecx & (1U << 12)) {
++    available |= installer::kFma3;
++  }
++  if (ecx & (1U << 29)) {
++    available |= installer::kF16c;
 +  }
 +
 +  if (max_leaf >= 7) {
 +    __cpuidex(cpu_info, 7, 0);
 +    const uint32_t ebx = static_cast<uint32_t>(cpu_info[1]);
-+    if (avx_os_support && (ebx & (1U << 5))) {
++    if (ebx & (1U << 5)) {
 +      available |= installer::kAvx2;
 +    }
-+    if (avx_os_support && (enabled_xstate & 0xe6) == 0xe6) {
++    if ((enabled_xstate & 0xe6) == 0xe6) {
 +      if (ebx & (1U << 16)) {
 +        available |= installer::kAvx512F;
 +      }
@@ -1593,7 +1607,7 @@ index e7e695f652355..5d86e36c76d4b 100644
        "//components/base32",
        "//components/crash/core/app",
 diff --git a/chrome/installer/setup/install.cc b/chrome/installer/setup/install.cc
-index a1e330eba1253..fa852d935efc4 100644
+index a1e330eba1253..fd6c34390e216 100644
 --- a/chrome/installer/setup/install.cc
 +++ b/chrome/installer/setup/install.cc
 @@ -28,6 +28,7 @@
@@ -1604,17 +1618,22 @@ index a1e330eba1253..fa852d935efc4 100644
  #include "chrome/installer/setup/installer_crash_reporting.h"
  #include "chrome/installer/setup/installer_state.h"
  #include "chrome/installer/setup/setup_constants.h"
-@@ -207,6 +208,16 @@ InstallStatus InstallNewVersion(const InstallParams& install_params,
+@@ -207,6 +208,21 @@ InstallStatus InstallNewVersion(const InstallParams& install_params,
    const base::Version& current_version = *install_params.current_version;
    const base::Version& new_version = *install_params.new_version;
  
-+  // System-level installs cannot rely on Google Update to finish an in-use
-+  // rename; same-version installs replace the version directory in place.
-+  // Automatically close this installation before either operation starts.
-+  // User-level cross-version updates retain Chromium's in-use update behavior.
-+  if ((installer_state.system_install() ||
-+       (current_version.IsValid() && current_version == new_version)) &&
-+      !CloseInstalledBrowser(installer_state.target_path())) {
++  // A manually launched mini installer should finish the upgrade while its
++  // dialog is open. Silent per-user updates can stage the in-use executable.
++  const auto& command_line = *base::CommandLine::ForCurrentProcess();
++  const bool interactive_mini_installer =
++      command_line.HasSwitch(switches::kMiniInstallerPath) &&
++      !command_line.HasSwitch("silent");
++  const bool close_browser =
++      installer_state.system_install() ||
++      (current_version.IsValid() &&
++       (current_version == new_version ||
++        (interactive_mini_installer && current_version < new_version)));
++  if (close_browser && !CloseInstalledBrowser(installer_state.target_path())) {
 +    return INSTALL_DIR_IN_USE;
 +  }
 +
@@ -2062,7 +2081,7 @@ index 858eb502f635d..9e66bedad5566 100644
    }
    DCHECK_NE(ret, static_cast<int>(STILL_ACTIVE));
 diff --git a/chrome/installer/setup/setup_main.cc b/chrome/installer/setup/setup_main.cc
-index 3b9e3170f0b73..d5d2f4a9fd1a0 100644
+index 9249a5b526ca9..a64425e1b2344 100644
 --- a/chrome/installer/setup/setup_main.cc
 +++ b/chrome/installer/setup/setup_main.cc
 @@ -1398,7 +1398,11 @@ InstallStatus InstallProductsHelper(InstallationState& original_state,
@@ -2079,7 +2098,7 @@ index 3b9e3170f0b73..d5d2f4a9fd1a0 100644
        } else if (install_status != INSTALL_FAILED) {
          if (installer_state.target_path().empty()) {
 diff --git a/chrome/installer/setup/setup_util.cc b/chrome/installer/setup/setup_util.cc
-index c1d710de17d40..41024406b4483 100644
+index 13b692a160560..dccce0e1fd55d 100644
 --- a/chrome/installer/setup/setup_util.cc
 +++ b/chrome/installer/setup/setup_util.cc
 @@ -1,4 +1,4 @@
@@ -2105,7 +2124,7 @@ index c1d710de17d40..41024406b4483 100644
  #include "chrome/installer/util/util_constants.h"
  #include "chrome/installer/util/work_item.h"
  #include "chrome/installer/util/work_item_list.h"
-@@ -252,7 +255,43 @@ bool ContainsUnsupportedSwitch(const base::CommandLine& cmd_line) {
+@@ -267,7 +270,43 @@ bool ContainsUnsupportedSwitch(const base::CommandLine& cmd_line) {
  
  bool IsProcessorSupported() {
  #if defined(ARCH_CPU_X86_FAMILY)

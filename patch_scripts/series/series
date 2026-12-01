@@ -37,6 +37,7 @@ other/allow-webaudio-autoplay.patch
 other/enable-saving-pages-from-all-schemes.patch
 other/content-gpu-vaapi-libva-config.patch
 other/angle-fallbacks.patch
+other/webgl-angle-d3d9-metrics.patch
 other/thorium-content-shell-branding.patch
 other/thorium-common-branding-paths.patch
 other/android-thorium-branding.patch
