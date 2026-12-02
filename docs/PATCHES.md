@@ -149,7 +149,7 @@ overlay-derived, or still need separate provenance review.
 
 - [`omnibox-search-engine-icon-branding.patch`](../other/omnibox-search-engine-icon-branding.patch)
 - [`relax-bad-flags-warning.patch`](../other/relax-bad-flags-warning.patch)
-- [`disable-startup-warning-infobars.patch`](../other/disable-startup-warning-infobars.patch)
+- [`disable-startup-warning-infobars.patch`](../other/disable-startup-warning-infobars.patch) — Removes the startup infobars for missing Google API keys, obsolete OS, "Continue where you left off" (session restore), default browser, pin to taskbar, and default PDF viewer. Security and functional infobars (bad flags, automation, unavailable encryption) stay.
 - [`disable-default-browser-prompt.patch`](../other/disable-default-browser-prompt.patch)
 - [`thorium-chrome-urls-page.patch`](../other/thorium-chrome-urls-page.patch)
 - [`thorium-flags-registration.patch`](../other/thorium-flags-registration.patch)
