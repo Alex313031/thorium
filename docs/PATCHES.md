@@ -161,7 +161,7 @@ overlay-derived, or still need separate provenance review.
 - [`thorium-views-vector-icons.patch`](../other/thorium-views-vector-icons.patch) — Registers Thorium-specific Views icons; runtime fallback is owned by `disable-thorium-icons.patch`.
 - [`thorium-app-menu-icons.patch`](../other/thorium-app-menu-icons.patch)
 - [`prevent-url-elisions-by-default.patch`](../other/prevent-url-elisions-by-default.patch)
-- [`disable-ai-entrypoints-by-default.patch`](../other/disable-ai-entrypoints-by-default.patch)
+- [`disable-ai-entrypoints-by-default.patch`](../other/disable-ai-entrypoints-by-default.patch) — Unpins Gemini, hides the AI Mode omnibox button, and turns these features off by default: `Glic`, `SkillsEnabled`, `Compose`, `OptimizationGuideModelExecution`, `NtpComposebox`, `CustomizeChromeWallpaperSearch`, `GoogleSearchAiModeWorkspace`, `LensOverlay`, and the DevTools AI features (`DevToolsConsoleInsights`, `DevToolsFreestyler`, `DevToolsAiCodeCompletion`, `DevToolsAiCodeGeneration`, `DevToolsAiGeneratedTimelineLabels`, `DevToolsGlobalAiButton`). Each can be turned back on with `--enable-features`.
 - [`enable-chrome-labs-by-default.patch`](../other/enable-chrome-labs-by-default.patch)
 - [`enable-whats-new-by-default.patch`](../other/enable-whats-new-by-default.patch)
 - [`fix-policy-templates.patch`](../other/fix-policy-templates.patch)

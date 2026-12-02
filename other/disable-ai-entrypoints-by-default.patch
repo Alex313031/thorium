@@ -1,3 +1,61 @@
+diff --git a/chrome/browser/devtools/features.cc b/chrome/browser/devtools/features.cc
+index b6d846ddff9c2..1b688d623e37b 100644
+--- a/chrome/browser/devtools/features.cc
++++ b/chrome/browser/devtools/features.cc
+@@ -12,7 +12,7 @@ namespace features {
+ 
+ // Let the DevTools front-end query an AIDA endpoint for explanations and
+ // insights regarding console (error) messages.
+-BASE_FEATURE(kDevToolsConsoleInsights, base::FEATURE_ENABLED_BY_DEFAULT);
++BASE_FEATURE(kDevToolsConsoleInsights, base::FEATURE_DISABLED_BY_DEFAULT);
+ const base::FeatureParam<std::string> kDevToolsConsoleInsightsModelId{
+     &kDevToolsConsoleInsights, "aida_model_id", /*default_value=*/""};
+ const base::FeatureParam<double> kDevToolsConsoleInsightsTemperature{
+@@ -34,7 +34,7 @@ const base::FeatureParam<DevToolsFreestylerExecutionMode>::Option
+         {DevToolsFreestylerExecutionMode::kNoScripts, "NO_SCRIPTS"}};
+ 
+ // Whether the DevTools styling assistant is enabled.
+-BASE_FEATURE(kDevToolsFreestyler, base::FEATURE_ENABLED_BY_DEFAULT);
++BASE_FEATURE(kDevToolsFreestyler, base::FEATURE_DISABLED_BY_DEFAULT);
+ const base::FeatureParam<std::string> kDevToolsFreestylerModelId{
+     &kDevToolsFreestyler, "aida_model_id", /*default_value=*/""};
+ const base::FeatureParam<double> kDevToolsFreestylerTemperature{
+@@ -117,7 +117,7 @@ BASE_FEATURE(kDevToolsAiAssistanceStorageAgent,
+              base::FEATURE_ENABLED_BY_DEFAULT);
+ 
+ // Whether the DevTools AI Code Completion is enabled.
+-BASE_FEATURE(kDevToolsAiCodeCompletion, base::FEATURE_ENABLED_BY_DEFAULT);
++BASE_FEATURE(kDevToolsAiCodeCompletion, base::FEATURE_DISABLED_BY_DEFAULT);
+ const base::FeatureParam<std::string> kDevToolsAiCodeCompletionModelId{
+     &kDevToolsAiCodeCompletion, "aida_model_id",
+     /*default_value=*/""};
+@@ -131,7 +131,7 @@ const base::FeatureParam<DevToolsFreestylerUserTier>
+         &devtools_freestyler_user_tier_options};
+ 
+ // Whether the DevTools AI Code Generation is enabled.
+-BASE_FEATURE(kDevToolsAiCodeGeneration, base::FEATURE_ENABLED_BY_DEFAULT);
++BASE_FEATURE(kDevToolsAiCodeGeneration, base::FEATURE_DISABLED_BY_DEFAULT);
+ const base::FeatureParam<std::string> kDevToolsAiCodeGenerationModelId{
+     &kDevToolsAiCodeGeneration, "aida_model_id",
+     /*default_value=*/""};
+@@ -167,7 +167,7 @@ BASE_FEATURE(kDevToolsAnimationStylesInStylesTab,
+ 
+ // Whether the DevTools AI generated annotation labels in timeline are enabled.
+ BASE_FEATURE(kDevToolsAiGeneratedTimelineLabels,
+-             base::FEATURE_ENABLED_BY_DEFAULT);
++             base::FEATURE_DISABLED_BY_DEFAULT);
+ 
+ // Whether the DevTools AI generated annotation labels in timeline are enabled.
+ BASE_FEATURE(kDevToolsNewPermissionDialog, base::FEATURE_ENABLED_BY_DEFAULT);
+@@ -176,7 +176,7 @@ BASE_FEATURE(kDevToolsNewPermissionDialog, base::FEATURE_ENABLED_BY_DEFAULT);
+ BASE_FEATURE(kDevToolsVerticalDrawer, base::FEATURE_ENABLED_BY_DEFAULT);
+ 
+ // Whether the global AI entrypoint is enabled.
+-BASE_FEATURE(kDevToolsGlobalAiButton, base::FEATURE_ENABLED_BY_DEFAULT);
++BASE_FEATURE(kDevToolsGlobalAiButton, base::FEATURE_DISABLED_BY_DEFAULT);
+ 
+ // Whether the promotion animation is enabled.
+ const base::FeatureParam<bool> kDevToolsGlobalAiButtonPromotionEnabled{
 diff --git a/chrome/browser/glic/glic_pref_names.cc b/chrome/browser/glic/glic_pref_names.cc
 index fc660c854fed3..7c8928b8b83b7 100644
 --- a/chrome/browser/glic/glic_pref_names.cc
@@ -38,6 +96,61 @@ index 6a59aed2a0845..a9276321eca18 100644
    const auto* aim_eligibility_service =
        AimEligibilityServiceFactory::GetForProfile(profile);
    const auto* ai_mode_button_service =
+diff --git a/chrome/browser/ui/webui/new_tab_page/composebox/variations/composebox_fieldtrial.cc b/chrome/browser/ui/webui/new_tab_page/composebox/variations/composebox_fieldtrial.cc
+index 1f3b05e1e563c..605477d6e5801 100644
+--- a/chrome/browser/ui/webui/new_tab_page/composebox/variations/composebox_fieldtrial.cc
++++ b/chrome/browser/ui/webui/new_tab_page/composebox/variations/composebox_fieldtrial.cc
+@@ -165,7 +165,7 @@ CreateQueryControllerConfigParams() {
+   return config_params;
+ }
+ 
+-BASE_FEATURE(kNtpComposebox, base::FEATURE_ENABLED_BY_DEFAULT);
++BASE_FEATURE(kNtpComposebox, base::FEATURE_DISABLED_BY_DEFAULT);
+ 
+ const base::FeatureParam<std::string> kConfigParam(&kNtpComposebox,
+                                                    "NtpComposeboxConfigParam",
+diff --git a/chrome/common/chrome_features.cc b/chrome/common/chrome_features.cc
+index 108c56d407856..bb45f0443c44d 100644
+--- a/chrome/common/chrome_features.cc
++++ b/chrome/common/chrome_features.cc
+@@ -538,14 +538,7 @@ BASE_FEATURE(kGlicMessageFirstFre, base::FEATURE_DISABLED_BY_DEFAULT);
+ // IMPORTANT: this feature should never be expired! It is used as the main
+ // kill-switch for Glic and can be used in the future to handle unsupported
+ // Chrome versions.
+-BASE_FEATURE(kGlic,
+-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_CHROMEOS) || \
+-    BUILDFLAG(IS_ANDROID)
+-             base::FEATURE_ENABLED_BY_DEFAULT
+-#else
+-             base::FEATURE_DISABLED_BY_DEFAULT
+-#endif
+-);
++BASE_FEATURE(kGlic, base::FEATURE_DISABLED_BY_DEFAULT);
+ 
+ BASE_FEATURE(kGlicBackgroundActuation, base::FEATURE_DISABLED_BY_DEFAULT);
+ 
+@@ -1059,7 +1052,7 @@ BASE_FEATURE(kGoogleChromeScheme, base::FEATURE_ENABLED_BY_DEFAULT);
+ 
+ // Controls whether the Google Search AI Mode Workspace link (Connected Apps) is
+ // shown in AI Settings. Acts as a killswitch.
+-BASE_FEATURE(kGoogleSearchAiModeWorkspace, base::FEATURE_ENABLED_BY_DEFAULT);
++BASE_FEATURE(kGoogleSearchAiModeWorkspace, base::FEATURE_DISABLED_BY_DEFAULT);
+ 
+ // Force Privacy Guide to be available even if it would be unavailable
+ // otherwise. This is meant for development and test purposes only.
+diff --git a/components/compose/core/browser/compose_features.cc b/components/compose/core/browser/compose_features.cc
+index bc0d7b5a05d1f..0f375664d6039 100644
+--- a/components/compose/core/browser/compose_features.cc
++++ b/components/compose/core/browser/compose_features.cc
+@@ -10,7 +10,7 @@ namespace compose::features {
+ 
+ // Note: Compose is enabled by default because it is country--restricted at
+ // runtime.
+-BASE_FEATURE(kEnableCompose, "Compose", base::FEATURE_ENABLED_BY_DEFAULT);
++BASE_FEATURE(kEnableCompose, "Compose", base::FEATURE_DISABLED_BY_DEFAULT);
+ 
+ BASE_FEATURE(kComposeInputParams, base::FEATURE_DISABLED_BY_DEFAULT);
+ 
 diff --git a/components/lens/lens_features.cc b/components/lens/lens_features.cc
 index 16f3e102ffb97..a5a3dac5a68e9 100644
 --- a/components/lens/lens_features.cc
@@ -64,3 +177,51 @@ index 4f601dc39f513..cbc2f0607bbde 100644
        user_prefs::PrefRegistrySyncable::SYNCABLE_PREF);
    registry->RegisterBooleanPref(
        kShowSearchTools, true, user_prefs::PrefRegistrySyncable::SYNCABLE_PREF);
+diff --git a/components/optimization_guide/core/optimization_guide_features.cc b/components/optimization_guide/core/optimization_guide_features.cc
+index d9cc43fb19b27..33ffd9924b250 100644
+--- a/components/optimization_guide/core/optimization_guide_features.cc
++++ b/components/optimization_guide/core/optimization_guide_features.cc
+@@ -88,7 +88,7 @@ BASE_FEATURE(kOptimizationGuidePredictionModelKillswitch,
+ 
+ // Whether to enable model execution.
+ BASE_FEATURE(kOptimizationGuideModelExecution,
+-             base::FEATURE_ENABLED_BY_DEFAULT);
++             base::FEATURE_DISABLED_BY_DEFAULT);
+ 
+ // Whether the on device service is launched after a delay on startup to log
+ // metrics.
+diff --git a/components/search/ntp_features.cc b/components/search/ntp_features.cc
+index 94f68bf99641c..2cc5064524d9c 100644
+--- a/components/search/ntp_features.cc
++++ b/components/search/ntp_features.cc
+@@ -24,11 +24,7 @@ BASE_FEATURE(kCustomizeChromeSidePanelExtensionsCard,
+ // If enabled, shows wallpaper search within the Customize Chrome Side Panel.
+ // This is a kill switch. Keep indefinitely.
+ BASE_FEATURE(kCustomizeChromeWallpaperSearch,
+-#if BUILDFLAG(IS_ANDROID)
+              base::FEATURE_DISABLED_BY_DEFAULT);
+-#else
+-             base::FEATURE_ENABLED_BY_DEFAULT);
+-#endif
+ 
+ // If enabled, shows entry point on Customize Chrome Side Panel's Appearance
+ // page for Wallpaper Search.";
+diff --git a/components/skills/features.cc b/components/skills/features.cc
+index 8d73e79d2cef2..7c359b096b5d8 100644
+--- a/components/skills/features.cc
++++ b/components/skills/features.cc
+@@ -7,13 +7,7 @@
+ 
+ namespace features {
+ 
+-BASE_FEATURE(kSkillsEnabled,
+-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_CHROMEOS)
+-             base::FEATURE_ENABLED_BY_DEFAULT
+-#else
+-             base::FEATURE_DISABLED_BY_DEFAULT
+-#endif
+-);
++BASE_FEATURE(kSkillsEnabled, base::FEATURE_DISABLED_BY_DEFAULT);
+ BASE_FEATURE(kSkillsAndExtensionsAppMenu, base::FEATURE_DISABLED_BY_DEFAULT);
+ BASE_FEATURE(kSkillsMetricsProviderEnabled, base::FEATURE_ENABLED_BY_DEFAULT);
+ BASE_FEATURE(kSkillsRefinementEnabled, base::FEATURE_ENABLED_BY_DEFAULT);
