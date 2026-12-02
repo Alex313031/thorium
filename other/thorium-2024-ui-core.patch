@@ -519,6 +519,61 @@ index 52d26ae7db69e..7c84d20cd8950 100644
    return gfx::Insets::TLBR(
        GetLayoutConstant(LayoutConstant::kTabVerticalPadding) +
            GetLayoutConstant(LayoutConstant::kTabStripPadding),
+diff --git a/chrome/browser/ui/ui_features.cc b/chrome/browser/ui/ui_features.cc
+index bf3fdc2ec5f58..7f3f43d6d0792 100644
+--- a/chrome/browser/ui/ui_features.cc
++++ b/chrome/browser/ui/ui_features.cc
+@@ -152,12 +152,12 @@ BASE_FEATURE_PARAM(std::string,
+ BASE_FEATURE(kHistoryPageRefresh, base::FEATURE_DISABLED_BY_DEFAULT);
+ 
+ bool IsTabStripDeclutterEnabled() {
+-  return base::FeatureList::IsEnabled(kDesktopGlowUp) ||
++  return IsDesktopGlowUpEnabled() ||
+          base::FeatureList::IsEnabled(kTabStripDeclutter);
+ }
+ 
+ bool IsToolbarGlowUpEnabled() {
+-  return base::FeatureList::IsEnabled(kDesktopGlowUp) ||
++  return IsDesktopGlowUpEnabled() ||
+          base::FeatureList::IsEnabled(kToolbarGlowUp);
+ }
+ 
+@@ -174,22 +174,22 @@ bool IsToolbarGlowUpBookmarkEnabled() {
+ }
+ 
+ bool IsMenuSimplificationEnabled() {
+-  return base::FeatureList::IsEnabled(kDesktopGlowUp) ||
++  return IsDesktopGlowUpEnabled() ||
+          base::FeatureList::IsEnabled(kMenuSimplification);
+ }
+ 
+ bool IsTabGroupColorRefreshEnabled() {
+-  return base::FeatureList::IsEnabled(kDesktopGlowUp) ||
++  return IsDesktopGlowUpEnabled() ||
+          base::FeatureList::IsEnabled(kTabGroupColorRefresh);
+ }
+ 
+ bool IsWebuiRefresh2026Enabled() {
+-  return base::FeatureList::IsEnabled(kDesktopGlowUp) ||
++  return IsDesktopGlowUpEnabled() ||
+          base::FeatureList::IsEnabled(kWebuiRefresh2026);
+ }
+ 
+ bool IsSettingsRefresh2026Enabled() {
+-  return (base::FeatureList::IsEnabled(kDesktopGlowUp) ||
++  return (IsDesktopGlowUpEnabled() ||
+           base::FeatureList::IsEnabled(kWebuiRefresh2026)) &&
+          base::FeatureList::IsEnabled(kSettingsRefresh2026);
+ }
+@@ -200,7 +200,7 @@ bool IsSettingsSearch2026Enabled() {
+ }
+ 
+ bool IsHistoryPageRefreshEnabled() {
+-  return (base::FeatureList::IsEnabled(kDesktopGlowUp) ||
++  return (IsDesktopGlowUpEnabled() ||
+           base::FeatureList::IsEnabled(kWebuiRefresh2026)) &&
+          base::FeatureList::IsEnabled(kHistoryPageRefresh);
+ }
 diff --git a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc b/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc
 index 515e31ba90eb3..c3cd73d4ec5b8 100644
 --- a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc
@@ -694,56 +749,78 @@ index c194b236415f3..664839c50ab52 100644
              ? vector_icons::kKeyboardArrowRightFlippableIcon
              : vector_icons::kSubmenuArrowChromeRefreshOldIcon,
          kColorExtensionMenuIcon, small_icon_size);
-diff --git a/chrome/browser/ui/views/frame/browser_frame_view_layout_linux.cc b/chrome/browser/ui/views/frame/browser_frame_view_layout_linux.cc
-index 62208395da94a..0a223f8fefd7c 100644
---- a/chrome/browser/ui/views/frame/browser_frame_view_layout_linux.cc
-+++ b/chrome/browser/ui/views/frame/browser_frame_view_layout_linux.cc
-@@ -7,6 +7,7 @@
- #include "base/i18n/rtl.h"
- #include "chrome/browser/ui/views/frame/browser_frame_view_linux.h"
- #include "chrome/browser/ui/views/frame/opaque_browser_frame_view_layout.h"
-+#include "ui/base/ui_base_features.h"
- #include "ui/gfx/geometry/insets.h"
- #include "ui/views/window/frame_view_utils_linux.h"
+diff --git a/chrome/browser/ui/views/frame/browser_frame_view_chromeos.cc b/chrome/browser/ui/views/frame/browser_frame_view_chromeos.cc
+index 10d4a422975a3..d24caaf85cf25 100644
+--- a/chrome/browser/ui/views/frame/browser_frame_view_chromeos.cc
++++ b/chrome/browser/ui/views/frame/browser_frame_view_chromeos.cc
+@@ -318,7 +318,10 @@ int BrowserFrameViewChromeOS::GetTargetHeaderHeight() const {
+   const int tabstrip_preferred_height =
+       GetClientFrameElementInfo().tabstrip_preferred_height;
+   if (tabstrip_preferred_height > 0) {
+-    return tabstrip_preferred_height;
++    // With Thorium 2024 the tab strip of a restored window is not at the top
++    // of the window but below a gap, which is header as well.
++    return tabstrip_preferred_height +
++           GetBrowserView()->GetThoriumTabStripTopGap();
+   }
  
-@@ -72,5 +73,7 @@ gfx::Insets BrowserFrameViewLayoutLinux::RestoredFrameEdgeInsets() const {
- }
+   // For non-tabbed windows (e.g. popups, devtools, web apps), start with the
+@@ -1125,7 +1128,8 @@ void BrowserFrameViewChromeOS::LayoutProfileIndicator() {
+               GetBrowserView()->toolbar()
+           ? GetBrowserView()->toolbar()->height()
+           : GetTopInset(false) +
+-                GetClientFrameElementInfo().tabstrip_preferred_height;
++                GetClientFrameElementInfo().tabstrip_preferred_height +
++                GetBrowserView()->GetThoriumTabStripTopGap();
  
- int BrowserFrameViewLayoutLinux::NonClientExtraTopThickness() const {
--  return delegate_->IsTabStripVisible() ? 0 : kExtraTopBorder;
-+  return (!features::IsThorium2024() && delegate_->IsTabStripVisible())
-+             ? 0
-+             : kExtraTopBorder;
- }
+   if (frame_height == 0) {
+     // When transitioning into immersive-fullscreen, frame height is zero for
 diff --git a/chrome/browser/ui/views/frame/browser_frame_view_win.cc b/chrome/browser/ui/views/frame/browser_frame_view_win.cc
-index 8bcc77c6b9a6e..e83d9905a8d4c 100644
+index 8bcc77c6b9a6e..fe1651d13f8c6 100644
 --- a/chrome/browser/ui/views/frame/browser_frame_view_win.cc
 +++ b/chrome/browser/ui/views/frame/browser_frame_view_win.cc
-@@ -293,7 +293,9 @@ int BrowserFrameViewWin::NonClientHitTest(const gfx::Point& point) {
+@@ -292,10 +292,20 @@ int BrowserFrameViewWin::NonClientHitTest(const gfx::Point& point) {
+   // pixels at the end of the top and bottom edges trigger diagonal resizing.
    constexpr int kResizeCornerWidth = 16;
  
++  // Of the space Thorium 2024 leaves above the tabs (see
++  // FrameTopBorderThickness()), the first DIP resizes the window and the rest
++  // is left to drag it.
++  constexpr int kThoriumTopResizeThickness = 1;
++  const bool thorium_top_gap =
++      features::IsThorium2024() &&
++      ShouldBrowserCustomDrawTitlebar(GetBrowserView()) &&
++      GetBrowserView()->GetTabStripVisible();
    const int top_border_thickness =
--      (GetBrowserView()->GetIsWebAppType() || IsFrameCondensed())
-+      (GetBrowserView()->GetIsWebAppType() || IsFrameCondensed() ||
-+       (features::IsThorium2024() &&
-+        ShouldBrowserCustomDrawTitlebar(GetBrowserView())))
+       (GetBrowserView()->GetIsWebAppType() || IsFrameCondensed())
            ? FrameTopBorderThickness(false)
-           : GetLayoutConstant(LayoutConstant::kTabStripPadding);
+-          : GetLayoutConstant(LayoutConstant::kTabStripPadding);
++          : (thorium_top_gap
++                 ? kThoriumTopResizeThickness
++                 : GetLayoutConstant(LayoutConstant::kTabStripPadding));
  
-@@ -497,7 +499,11 @@ int BrowserFrameViewWin::FrameTopBorderThickness(bool restored) const {
+   const int window_component = GetHTComponentForFrame(
+       point, gfx::Insets::TLBR(top_border_thickness, 0, 0, 0),
+@@ -497,7 +507,17 @@ int BrowserFrameViewWin::FrameTopBorderThickness(bool restored) const {
      // default. When maximized, the OS sizes the window such that the border
      // extends beyond the screen edges. In that case, we must return the
      // default value.
 -    return 0;
-+    constexpr int kThoriumTopResizeFrameArea = 8;
++    //
++    // Thorium 2024 has no padding above the tabs inside the tab strip, so a
++    // restored window gets it here: this much between the top edge of the
++    // window and the tabs. NonClientHitTest() gives the first DIP of it to
++    // resizing and the rest drags the window. The same on Linux
++    // (OpaqueBrowserFrameViewLayout) and ChromeOS (BrowserFrameViewChromeOS).
++    constexpr int kThoriumTabStripTopGap = 6;
 +    return features::IsThorium2024() &&
 +                   ShouldBrowserCustomDrawTitlebar(GetBrowserView())
-+               ? kThoriumTopResizeFrameArea
++               ? kThoriumTabStripTopGap
 +               : 0;
    }
  
    // Mouse and touch locations are floored but GetSystemMetricsInDIP is rounded,
-@@ -734,10 +740,15 @@ void BrowserFrameViewWin::LayoutCaptionButtons() {
+@@ -734,10 +754,15 @@ void BrowserFrameViewWin::LayoutCaptionButtons() {
    const gfx::Size preferred_size =
        caption_button_container_->GetPreferredSize();
  
@@ -760,6 +837,50 @@ index 8bcc77c6b9a6e..e83d9905a8d4c 100644
  
    caption_button_container_->SetBounds(width() - preferred_size.width(),
                                         WindowTopY(), preferred_size.width(),
+diff --git a/chrome/browser/ui/views/frame/browser_view.cc b/chrome/browser/ui/views/frame/browser_view.cc
+index 0dabb77645946..d10859c29927a 100644
+--- a/chrome/browser/ui/views/frame/browser_view.cc
++++ b/chrome/browser/ui/views/frame/browser_view.cc
+@@ -1452,6 +1452,19 @@ bool BrowserView::ShouldDrawTabStrokes() const {
+ #endif  // !BUILDFLAG(IS_CHROMEOS)
+ }
+ 
++int BrowserView::GetThoriumTabStripTopGap() const {
++#if BUILDFLAG(IS_CHROMEOS)
++  // Keep the conditions and the size in step with
++  // BrowserViewTabbedLayoutImpl::GetHorizontalTabStripBounds().
++  constexpr int kThoriumTabStripTopGap = 6;
++  if (features::IsThorium2024() && ShouldDrawTabStrip() &&
++      !ShouldDrawVerticalTabStrip() && !IsMaximized() && !IsFullscreen()) {
++    return kThoriumTabStripTopGap;
++  }
++#endif
++  return 0;
++}
++
+ bool BrowserView::ShouldDrawTabStrip() const {
+   // Return false if this window does not normally display a tabstrip or if the
+   // tabstrip is currently hidden, e.g. because we're in fullscreen.
+diff --git a/chrome/browser/ui/views/frame/browser_view.h b/chrome/browser/ui/views/frame/browser_view.h
+index 39f1b1c4311ea..1cfff3ffab7c8 100644
+--- a/chrome/browser/ui/views/frame/browser_view.h
++++ b/chrome/browser/ui/views/frame/browser_view.h
+@@ -344,6 +344,15 @@ class BrowserView : public BrowserWindow,
+   // On macOS, it is possible that the top UI is drawn but hidden.
+   bool ShouldDrawTabStrip() const;
+ 
++  // Thorium 2024 has no padding above the tabs inside the tab strip, so a
++  // restored window gets space above the horizontal tab strip instead. On
++  // ChromeOS the client view reaches the top of the window, so that space is
++  // inside it: the layout puts the tab strip this far down (see
++  // BrowserViewTabbedLayoutImpl::GetHorizontalTabStripBounds()) and the frame
++  // paints its header this much taller. 0 on other platforms, where the frame
++  // insets the client view instead, and when there is no such space.
++  int GetThoriumTabStripTopGap() const;
++
+   // Returns whether a vertical tabstrip should be shown.
+   bool ShouldDrawVerticalTabStrip() const;
+ 
 diff --git a/chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.cc b/chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.cc
 index 2710e554cb9e6..7c61b7cd72344 100644
 --- a/chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.cc
@@ -971,10 +1092,10 @@ index 34b52a6fd0401..b71f6ca7b0cd2 100644
        views::NativeWidgetMacNSWindowHost* tab_overlay_host =
            views::NativeWidgetMacNSWindowHost::GetFromNativeWindow(
 diff --git a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc b/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
-index 87b2cca2a37cf..75eec86067a27 100644
+index 87b2cca2a37cf..947c438a175ee 100644
 --- a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
 +++ b/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
-@@ -389,6 +389,27 @@ int BrowserViewTabbedLayoutImpl::GetHorizontalTabStripLeadingMargin(
+@@ -389,6 +389,39 @@ int BrowserViewTabbedLayoutImpl::GetHorizontalTabStripLeadingMargin(
    return leading_margin;
  }
  
@@ -996,13 +1117,25 @@ index 87b2cca2a37cf..75eec86067a27 100644
 +        std::max(0, bounds.height() - tab_strip_height), 0, 0, 0));
 +  }
 +#endif
++#if BUILDFLAG(IS_CHROMEOS)
++  if (features::IsThorium2024() &&
++      delegate().GetBrowserWindowState() == WindowState::kNormal) {
++    // On ChromeOS the client view reaches the top of the window, so the space
++    // Thorium 2024 keeps above the tabs of a restored window is made here and
++    // not by the frame. Its first DIP resizes the window and the rest drags
++    // it. Keep in step with BrowserView::GetThoriumTabStripTopGap(), which
++    // the frame uses to paint its header that much taller.
++    constexpr int kThoriumTabStripTopGap = 6;
++    bounds.Offset(0, kThoriumTabStripTopGap);
++  }
++#endif
 +  return bounds;
 +}
 +
  int BrowserViewTabbedLayoutImpl::GetVerticalTabStripContentOverlap() const {
  #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN)
    // On fractional display scaling (e.g. 1.25x, 1.5x), overlap the content area
-@@ -879,9 +900,7 @@ BrowserViewTabbedLayoutImpl::CalculateProposedLayout(
+@@ -879,9 +912,7 @@ BrowserViewTabbedLayoutImpl::CalculateProposedLayout(
                     views().browser_view)) {
      gfx::Rect tabstrip_bounds;
      if (layout_data_->tab_strip_type == TabStripType::kHorizontal) {
@@ -1013,7 +1146,7 @@ index 87b2cca2a37cf..75eec86067a27 100644
        params.SetTop(tabstrip_bounds.bottom() -
                      GetLayoutConstant(LayoutConstant::kTabstripToolbarOverlap));
        needs_exclusion = false;
-@@ -1441,9 +1460,7 @@ gfx::Rect BrowserViewTabbedLayoutImpl::CalculateTopContainerLayout(
+@@ -1441,9 +1472,7 @@ gfx::Rect BrowserViewTabbedLayoutImpl::CalculateTopContainerLayout(
                     views().top_container)) {
      gfx::Rect tabstrip_bounds;
      if (layout_data_->tab_strip_type == TabStripType::kHorizontal) {
@@ -1040,7 +1173,7 @@ index 462a89218b72f..e35ae35a3d849 100644
    // area to prevent subpixel seams on fractional displays.
    int GetVerticalTabStripContentOverlap() const;
 diff --git a/chrome/browser/ui/views/frame/opaque_browser_frame_view.cc b/chrome/browser/ui/views/frame/opaque_browser_frame_view.cc
-index f826f627b2719..8dbfc162ca070 100644
+index f826f627b2719..fe8452b57c5b7 100644
 --- a/chrome/browser/ui/views/frame/opaque_browser_frame_view.cc
 +++ b/chrome/browser/ui/views/frame/opaque_browser_frame_view.cc
 @@ -295,7 +295,9 @@ void OpaqueBrowserFrameView::MaybeAddAppIconToLayoutParams(
@@ -1054,8 +1187,33 @@ index f826f627b2719..8dbfc162ca070 100644
  }
  
  void OpaqueBrowserFrameView::UpdateThrobber(bool running) {
+@@ -430,6 +432,15 @@ int OpaqueBrowserFrameView::NonClientHitTest(const gfx::Point& point) {
+   }
+   // The top resize border has extra thickness.
+   resize_border.set_top(FrameTopBorderThickness(false));
++  if (features::IsThorium2024() && GetBrowserView()->GetTabStripVisible() &&
++      !IsFrameCondensed()) {
++    // Of the space Thorium 2024 leaves above the tabs (see
++    // OpaqueBrowserFrameViewLayout::GetTabStripInsetsTop()), the first DIP
++    // inside the window resizes it and the rest is left to drag it.
++    constexpr int kThoriumTopResizeThickness = 1;
++    resize_border.set_top(FrameBorderInsets(false).top() +
++                          kThoriumTopResizeThickness);
++  }
+   int window_component =
+       GetHTComponentForFrame(point, resize_border, kResizeAreaCornerSize,
+                              kResizeAreaCornerSize, delegate->CanResize());
+@@ -575,7 +586,7 @@ int OpaqueBrowserFrameView::GetTopAreaHeight() const {
+   const bool is_tabbed = GetBrowserView()->GetIsNormalType();
+   const auto info = GetClientFrameElementInfo();
+   const auto frame_height = FrameBorderInsets(false).top();
+-  const auto top_height = layout_->NonClientTopHeight(false);
++  const auto top_height = layout_->GetTabStripInsetsTop(false);
+   return std::max(
+       frame_height + info.toolbar_minimum_height,
+       top_height + info.tabstrip_preferred_height -
 diff --git a/chrome/browser/ui/views/frame/opaque_browser_frame_view_layout.cc b/chrome/browser/ui/views/frame/opaque_browser_frame_view_layout.cc
-index 56d1635045536..d5fcf1782337d 100644
+index 56d1635045536..1b5d854992591 100644
 --- a/chrome/browser/ui/views/frame/opaque_browser_frame_view_layout.cc
 +++ b/chrome/browser/ui/views/frame/opaque_browser_frame_view_layout.cc
 @@ -12,6 +12,7 @@
@@ -1066,21 +1224,48 @@ index 56d1635045536..d5fcf1782337d 100644
  #include "ui/compositor/layer.h"
  #include "ui/views/controls/button/image_button.h"
  #include "ui/views/controls/label.h"
-@@ -150,6 +151,13 @@ int OpaqueBrowserFrameViewLayout::NonClientTopHeight(bool restored) const {
+@@ -96,14 +97,14 @@ gfx::Size OpaqueBrowserFrameViewLayout::GetMinimumSize(
+   // Account for the frame.
+   const auto border_insets = FrameBorderInsets(false);
+   min_size.Enlarge(border_insets.width(),
+-                   NonClientTopHeight(false) + border_insets.bottom());
++                   GetTabStripInsetsTop(false) + border_insets.bottom());
+ 
+   return min_size;
+ }
+ 
+ gfx::Rect OpaqueBrowserFrameViewLayout::GetWindowBoundsForClientBounds(
+     const gfx::Rect& client_bounds) const {
+-  int top_height = NonClientTopHeight(false);
++  int top_height = GetTabStripInsetsTop(false);
+   auto border_insets = FrameBorderInsets(false);
+   return gfx::Rect(
+       std::max(0, client_bounds.x() - border_insets.left()),
+@@ -150,6 +151,23 @@ int OpaqueBrowserFrameViewLayout::NonClientTopHeight(bool restored) const {
           kContentEdgeShadowThickness;
  }
  
 +int OpaqueBrowserFrameViewLayout::GetTabStripInsetsTop(bool restored) const {
 +  const int top = NonClientTopHeight(restored);
 +  const bool start_at_top_of_frame = !restored && delegate_->IsFrameCondensed();
-+  constexpr int kNonClientRestoredExtraThickness = 8;
-+  return start_at_top_of_frame ? top : (top + kNonClientRestoredExtraThickness);
++  if (!features::IsThorium2024() || !delegate_->IsTabStripVisible() ||
++      start_at_top_of_frame) {
++    return top;
++  }
++  // Thorium 2024 has no padding above the tabs inside the tab strip, so a
++  // restored window gets it from the frame: this much between the top edge of
++  // the window and the tabs. The first DIP of it resizes the window (see
++  // OpaqueBrowserFrameView::NonClientHitTest()) and the rest drags it. The
++  // same on Windows (BrowserFrameViewWin) and ChromeOS
++  // (BrowserFrameViewChromeOS).
++  constexpr int kThoriumTabStripTopGap = 6;
++  return top + kThoriumTabStripTopGap;
 +}
 +
  gfx::Insets OpaqueBrowserFrameViewLayout::FrameEdgeInsets(bool restored) const {
    return IsFrameEdgeVisible(restored) ? RestoredFrameEdgeInsets()
                                        : gfx::Insets();
-@@ -159,7 +167,10 @@ int OpaqueBrowserFrameViewLayout::DefaultCaptionButtonY(bool restored) const {
+@@ -159,7 +177,10 @@ int OpaqueBrowserFrameViewLayout::DefaultCaptionButtonY(bool restored) const {
    // Maximized buttons start at window top, since the window has no border. This
    // offset is for the image (the actual clickable bounds extend all the way to
    // the top to take Fitts' Law into account).
@@ -1092,6 +1277,15 @@ index 56d1635045536..d5fcf1782337d 100644
  }
  
  int OpaqueBrowserFrameViewLayout::CaptionButtonY(views::FrameButton button_id,
+@@ -179,7 +200,7 @@ gfx::Rect OpaqueBrowserFrameViewLayout::CalculateClientAreaBounds(
+       (is_window_controls_overlay_enabled_ || is_unframed_mode_enabled_ ||
+        delegate_->WebAppButtonHeight() > 0)
+           ? border_thickness.top()
+-          : NonClientTopHeight(false);
++          : GetTabStripInsetsTop(false);
+   return gfx::Rect(
+       border_thickness.left(), top_height,
+       std::max(0, width - border_thickness.width()),
 diff --git a/chrome/browser/ui/views/frame/opaque_browser_frame_view_layout.h b/chrome/browser/ui/views/frame/opaque_browser_frame_view_layout.h
 index 4a92fd22a44b2..e4e690f02864f 100644
 --- a/chrome/browser/ui/views/frame/opaque_browser_frame_view_layout.h
@@ -1105,6 +1299,22 @@ index 4a92fd22a44b2..e4e690f02864f 100644
    // Returns the y-coordinate of the caption button when native frame buttons
    // are disabled.  If |restored| is true, acts as if the window is restored
    // regardless of the real mode.
+diff --git a/chrome/browser/ui/views/frame/top_container_view.cc b/chrome/browser/ui/views/frame/top_container_view.cc
+index bb6460de5b316..9e342e9f2de37 100644
+--- a/chrome/browser/ui/views/frame/top_container_view.cc
++++ b/chrome/browser/ui/views/frame/top_container_view.cc
+@@ -64,7 +64,10 @@ bool TopContainerView::IsPositionInWindowCaption(
+   const gfx::Rect caption_rect(
+       browser_view_->width() - params.trailing_exclusion.content.width(), 0,
+       params.trailing_exclusion.content.width(),
+-      params.trailing_exclusion.content.height());
++      // The caption buttons are as tall as the header, which with Thorium
++      // 2024 is taller than the tab strip in a restored window.
++      params.trailing_exclusion.content.height() +
++          browser_view_->GetThoriumTabStripTopGap());
+   if (caption_rect.Contains(in_browser)) {
+     return false;
+   }
 diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/browser/ui/views/location_bar/location_bar_view.cc
 index 4c8ba30f9b5d1..cf563c8d121cb 100644
 --- a/chrome/browser/ui/views/location_bar/location_bar_view.cc
@@ -1982,7 +2192,7 @@ index 24b2e9f52f845..08c241168265a 100644
        return "--tab-separator-height";
      case kTabPreTitlePadding:
 diff --git a/ui/base/ui_base_features.cc b/ui/base/ui_base_features.cc
-index 5e5579c18f35a..8368978983370 100644
+index 5e5579c18f35a..cadba6f44ee2a 100644
 --- a/ui/base/ui_base_features.cc
 +++ b/ui/base/ui_base_features.cc
 @@ -425,6 +425,14 @@ bool IsVariableRefreshRateAlwaysOn() {
@@ -2000,8 +2210,42 @@ index 5e5579c18f35a..8368978983370 100644
  BASE_FEATURE(kBubbleMetricsApi, base::FEATURE_DISABLED_BY_DEFAULT);
  
  #if BUILDFLAG(IS_WIN)
+@@ -512,6 +520,13 @@ BASE_FEATURE_PARAM(int,
+ 
+ BASE_FEATURE(kDesktopGlowUp, base::FEATURE_DISABLED_BY_DEFAULT);
+ 
++bool IsDesktopGlowUpEnabled() {
++  // The Thorium 2024 UI has its own shapes, sizes and icons, and Glow Up
++  // restyles the same things; in places the two do not even work together.
++  // Thorium 2024 wins.
++  return !IsThorium2024() && base::FeatureList::IsEnabled(kDesktopGlowUp);
++}
++
+ BASE_FEATURE(kGlassFrame, base::FEATURE_DISABLED_BY_DEFAULT);
+ BASE_FEATURE_PARAM(bool, kGlassExpandOnHoverEnabled, &kGlassFrame, true);
+ BASE_FEATURE_PARAM(bool, kGlassFrameEnabledByDefault, &kGlassFrame, true);
+@@ -553,12 +568,17 @@ bool IsGlassFrameEnabled() {
+ }
+ 
+ bool IsRoundedIconsEnabled() {
+-  return base::FeatureList::IsEnabled(kDesktopGlowUp) ||
++  // Not with the Thorium 2024 UI, see IsDesktopGlowUpEnabled().
++  if (IsThorium2024()) {
++    return false;
++  }
++  return IsDesktopGlowUpEnabled() ||
+          base::FeatureList::IsEnabled(kRoundedIcons);
+ }
+ 
+ bool IsWebUIRoundedIconsEnabled() {
+-  return base::FeatureList::IsEnabled(kWebUIRoundedIcons);
++  // Not with the Thorium 2024 UI, see IsDesktopGlowUpEnabled().
++  return !IsThorium2024() && base::FeatureList::IsEnabled(kWebUIRoundedIcons);
+ }
+ 
+ bool IsColorIdCssStyleSheetOptimizationEnabled() {
 diff --git a/ui/base/ui_base_features.h b/ui/base/ui_base_features.h
-index f592bd2f106fe..923af1de2e16b 100644
+index f592bd2f106fe..6d7a66009dac5 100644
 --- a/ui/base/ui_base_features.h
 +++ b/ui/base/ui_base_features.h
 @@ -248,6 +248,10 @@ COMPONENT_EXPORT(UI_BASE_FEATURES)
@@ -2015,6 +2259,17 @@ index f592bd2f106fe..923af1de2e16b 100644
  COMPONENT_EXPORT(UI_BASE_FEATURES)
  BASE_DECLARE_FEATURE(kBubbleMetricsApi);
  
+@@ -331,6 +335,10 @@ BASE_DECLARE_FEATURE_PARAM(int, kCompensationAcceptableLatencyMs);
+ // All feature flags associated with Glow Up, apart from those in ui_features.h
+ COMPONENT_EXPORT(UI_BASE_FEATURES)
+ BASE_DECLARE_FEATURE(kDesktopGlowUp);
++// Whether Glow Up as a whole is on. Use this and not the feature: it is false
++// with the Thorium 2024 UI, which Glow Up does not go together with.
++COMPONENT_EXPORT(UI_BASE_FEATURES)
++bool IsDesktopGlowUpEnabled();
+ COMPONENT_EXPORT(UI_BASE_FEATURES)
+ BASE_DECLARE_FEATURE(kGlassFrame);
+ COMPONENT_EXPORT(UI_BASE_FEATURES)
 diff --git a/ui/resources/ui_resources.grd b/ui/resources/ui_resources.grd
 index 120ebdc3b601e..a7f01025526ec 100644
 --- a/ui/resources/ui_resources.grd
