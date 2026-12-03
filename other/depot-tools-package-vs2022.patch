@@ -1,0 +1,69 @@
+diff --git a/win_toolchain/package_from_installed.py b/win_toolchain/package_from_installed.py
+index f0fcd03dd5..dbb28accce 100644
+--- a/win_toolchain/package_from_installed.py
++++ b/win_toolchain/package_from_installed.py
+@@ -23,7 +23,8 @@ frameworks-> Visual C++ MFC for ARM64 (which also brings in ATL for ARM64).
+ 3. Use Add or Remove Programs to find the Windows SDK installed with VS
+ and modify it to include the debuggers.
+ 4. Run this script, which will build a <sha1>.zip, something like this:
+-  python package_from_installed.py 2026 -w 10.0.26100.0
++  python3 package_from_installed.py 2026 -w 10.0.26100.0
++(or 2022 in place of 2026 to package Visual Studio 2022)
+ 
+ Express is not yet supported by this script, but patches welcome (it's not too
+ useful as the resulting zip can't be redistributed, and most will presumably
+@@ -47,7 +48,15 @@ _vs_version = None
+ _win_version = None
+ _vc_tools = None
+ SUPPORTED_VS_VERSION = "2026"
++SUPPORTED_LEGACY_VS_VERSION = "2022"
+ SUPPORTED_VS_FILESYSTEM_NAME = "18"
++SUPPORTED_LEGACY_VS_FILESYSTEM_NAME = "2022"
++# What vswhere reports as catalog_productLineVersion for each supported
++# version: VS 2022 reports its year, VS 2026 its major version.
++VS_PRODUCT_LINE_VERSIONS = {
++    SUPPORTED_VS_VERSION: SUPPORTED_VS_FILESYSTEM_NAME,
++    SUPPORTED_LEGACY_VS_VERSION: SUPPORTED_LEGACY_VS_FILESYSTEM_NAME,
++}
+ EXPECTED_SDK_VERSION = "10.0.26100.0"
+ _allow_multiple_vs_installs = False
+ 
+@@ -73,10 +82,14 @@ def GetVSPath():
+             vs_installs_count += 1
+         if line.startswith(vs_version_marker):
+             # The version for that path comes later
+-            if line[len(vs_version_marker) :] == SUPPORTED_VS_FILESYSTEM_NAME:
++            # Only the install that was asked for: with both versions
++            # installed, matching either one would pick whichever vswhere
++            # lists last.
++            if (line[len(vs_version_marker) :] ==
++                    VS_PRODUCT_LINE_VERSIONS[_vs_version]):
+                 matching_vs_path = vs_path
+ 
+-    if vs_installs_count == 0:
++    if vs_installs_count == 0 or not matching_vs_path:
+         raise Exception(
+             "VS %s path not found in vswhere output" % (_vs_version)
+         )
+@@ -609,7 +622,7 @@ def RenameToSha1(output):
+ 
+ 
+ def main():
+-    usage = "usage: %prog [options] 2026"
++    usage = "usage: %prog [options] 2022|2026"
+     parser = optparse.OptionParser(usage)
+     parser.add_option(
+         "-w",
+@@ -671,9 +684,10 @@ def main():
+     if options.repackage_dir:
+         files = BuildRepackageFileList(options.repackage_dir)
+     else:
+-        if len(args) != 1 or args[0] != SUPPORTED_VS_VERSION:
++        if len(args) != 1 or args[0] not in VS_PRODUCT_LINE_VERSIONS:
+             print(
+-                "This script only supports Visual Studio", SUPPORTED_VS_VERSION
++                "This script only supports Visual Studio",
++                SUPPORTED_LEGACY_VS_VERSION, "or", SUPPORTED_VS_VERSION
+             )
+             parser.print_help()
+             return 1

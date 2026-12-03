@@ -131,6 +131,7 @@ overlay-derived, or still need separate provenance review.
 - [`enable-xnnpack-arm-fp16-vector.patch`](../other/enable-xnnpack-arm-fp16-vector.patch)
 - [`thorium-build-platform-tools.patch`](../other/thorium-build-platform-tools.patch) — Adds Linux build dependencies and adapts Windows import reordering to `thorium.exe`; uses upstream Windows toolchain selection and Apple linker argument handling.
 - [`llvm-optimized-toolchain-build.patch`](../other/llvm-optimized-toolchain-build.patch)
+- [`depot-tools-package-vs2022.patch`](../other/depot-tools-package-vs2022.patch) — Applied in `third_party/depot_tools`. Lets `win_toolchain/package_from_installed.py` package Visual Studio 2022 as well as 2026 (`package_from_installed.py 2022 -w 10.0.26100.0`), picking the requested install when both are present.
 
 ### 40 - Linux/platform integration, UI debug tools, and shared resource branding.
 
