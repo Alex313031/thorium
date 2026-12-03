@@ -1,8 +1,8 @@
 diff --git a/chrome/app/chromium_strings.grd b/chrome/app/chromium_strings.grd
-index 1cbf3e728d748..d0bd617818e2c 100644
+index 1cbf3e728d748..fec094765be64 100644
 --- a/chrome/app/chromium_strings.grd
 +++ b/chrome/app/chromium_strings.grd
-@@ -751,6 +751,21 @@ Chromium is unable to recover your settings.
+@@ -751,6 +751,27 @@ Chromium is unable to recover your settings.
          <message name="IDS_INSTALL_OS_NOT_SUPPORTED" desc="Error displayed if OS is not supported">
            Chromium requires Windows 10 version 1809 or higher.
          </message>
@@ -16,7 +16,13 @@ index 1cbf3e728d748..d0bd617818e2c 100644
 +          Install
 +        </message>
 +        <message name="IDS_MINI_INSTALLER_CANCEL_BUTTON" desc="Button that cancels installation in the Windows mini installer.">
-+          Don't Install
++          Cancel
++        </message>
++        <message name="IDS_MINI_INSTALLER_LAUNCH_BUTTON" desc="Button on the final page of the Windows mini installer that starts the browser and closes the installer.">
++          Launch
++        </message>
++        <message name="IDS_MINI_INSTALLER_EXIT_BUTTON" desc="Button on the final page of the Windows mini installer that closes the installer without starting the browser.">
++          Exit
 +        </message>
 +        <message name="IDS_MINI_INSTALLER_ERROR_TITLE" desc="Title shown when the Windows mini installer fails.">
 +          Installation failed.
@@ -369,7 +375,7 @@ index 33e8546206ba6..adb6a07f9c927 100644
  [FFMPEG]
  ffmpeg.dll: %(VersionDir)s\
 diff --git a/chrome/installer/mini_installer/configuration.cc b/chrome/installer/mini_installer/configuration.cc
-index c23d61dfd8376..52b1b8d04c003 100644
+index c23d61dfd8376..2794e1dac56df 100644
 --- a/chrome/installer/mini_installer/configuration.cc
 +++ b/chrome/installer/mini_installer/configuration.cc
 @@ -14,7 +14,6 @@
@@ -380,36 +386,42 @@ index c23d61dfd8376..52b1b8d04c003 100644
  #include "chrome/installer/mini_installer/mini_string.h"
  #include "chrome/installer/mini_installer/regkey.h"
  
-@@ -60,6 +59,8 @@ void Configuration::Clear() {
+@@ -60,6 +59,9 @@ void Configuration::Clear() {
    command_line_ = nullptr;
    argument_count_ = 0;
    is_system_level_ = false;
 +  is_silent_install_ = false;
++  is_debug_mode_ = false;
 +  should_not_launch_chrome_ = false;
    has_invalid_switch_ = false;
    should_delete_extracted_files_ = true;
  }
-@@ -76,6 +77,10 @@ bool Configuration::ParseCommandLine(const wchar_t* command_line) {
+@@ -76,6 +78,12 @@ bool Configuration::ParseCommandLine(const wchar_t* command_line) {
    for (int i = 1; i < argument_count_; ++i) {
      if (0 == ::lstrcmpi(UNSAFE_TODO(args_[i]), L"--system-level")) {
        is_system_level_ = true;
 +    } else if (0 == ::lstrcmpi(UNSAFE_TODO(args_[i]), L"--silent")) {
 +      is_silent_install_ = true;
++    } else if (0 == ::lstrcmpi(UNSAFE_TODO(args_[i]), L"--debug")) {
++      is_debug_mode_ = true;
 +    } else if (0 == ::lstrcmpi(UNSAFE_TODO(args_[i]), L"--do-not-launch-chrome")) {
 +      should_not_launch_chrome_ = true;
      }
  #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
      else if (0 == ::lstrcmpi(UNSAFE_TODO(args_[i]), L"--chrome-beta")) {
 diff --git a/chrome/installer/mini_installer/configuration.h b/chrome/installer/mini_installer/configuration.h
-index e2b6155fe43fc..7f1816e579e9c 100644
+index e2b6155fe43fc..3b191fbeb73b6 100644
 --- a/chrome/installer/mini_installer/configuration.h
 +++ b/chrome/installer/mini_installer/configuration.h
-@@ -36,6 +36,12 @@ class Configuration {
+@@ -36,6 +36,15 @@ class Configuration {
    // GoogleUpdateIsMachine=1 is set in the process's environment.
    bool is_system_level() const { return is_system_level_; }
  
 +  // Returns true if --silent is on the command line.
 +  bool is_silent_install() const { return is_silent_install_; }
++
++  // Returns true if --debug is on the command line.
++  bool is_debug_mode() const { return is_debug_mode_; }
 +
 +  // Returns true if --do-not-launch-chrome is on the command line.
 +  bool should_not_launch_chrome() const { return should_not_launch_chrome_; }
@@ -417,11 +429,12 @@ index e2b6155fe43fc..7f1816e579e9c 100644
    // Returns true if any invalid switch is found on the command line.
    bool has_invalid_switch() const { return has_invalid_switch_; }
  
-@@ -54,6 +60,8 @@ class Configuration {
+@@ -54,6 +63,9 @@ class Configuration {
    const wchar_t* command_line_;
    int argument_count_;
    bool is_system_level_;
 +  bool is_silent_install_;
++  bool is_debug_mode_;
 +  bool should_not_launch_chrome_;
    bool has_invalid_switch_;
    bool should_delete_extracted_files_;
@@ -440,7 +453,7 @@ index fc23ed716a20e..e18eec1993f04 100644
  
  }  // namespace mini_installer
 diff --git a/chrome/installer/mini_installer/mini_installer.cc b/chrome/installer/mini_installer/mini_installer.cc
-index c37d8d1409b30..86a70bf00eab3 100644
+index c37d8d1409b30..3f99d7bceab07 100644
 --- a/chrome/installer/mini_installer/mini_installer.cc
 +++ b/chrome/installer/mini_installer/mini_installer.cc
 @@ -1,29 +1,20 @@
@@ -574,9 +587,9 @@ index c37d8d1409b30..86a70bf00eab3 100644
    // on to setup.exe
    AppendCommandLineFlags(configuration.command_line(), &cmd_line);
  
-+  // On a first interactive install, keep setup.exe from launching the browser
-+  // over the success page. The mini installer launches it after the user
-+  // dismisses that page instead.
++  // In an interactive install, keep setup.exe from launching the browser. The
++  // success page of the mini installer lets the user choose whether to launch
++  // it.
 +  if (suppress_post_install_launch &&
 +      !cmd_line.append(L" --do-not-launch-chrome")) {
 +    return ProcessExitResult(COMMAND_STRING_OVERFLOW);
@@ -599,7 +612,7 @@ index c37d8d1409b30..86a70bf00eab3 100644
  
      // We only want the first 5 digits to remain within the 8.3 file name
      // format (compliant with previous implementation).
-@@ -705,21 +705,310 @@ bool GetWorkDir(HMODULE module,
+@@ -705,20 +705,354 @@ bool GetWorkDir(HMODULE module,
           CreateWorkDir(base_path.get(), work_dir, exit_code);
  }
  
@@ -633,19 +646,35 @@ index c37d8d1409b30..86a70bf00eab3 100644
 +         !location->empty();
 +}
 +
-+// Launches the browser in the same way setup.exe normally does after a new
-+// install. This runs only after the success page has been dismissed with OK.
-+bool LaunchInstalledBrowser(const Configuration& configuration) {
-+  PathString executable;
-+  if (!GetInstallLocation(configuration, &executable) ||
-+      !executable.append(L"\\") || !executable.append(kBrowserExe)) {
++// Returns true if this process was elevated through UAC. A browser started
++// from such a process would run with the administrator token.
++bool IsElevatedByUac() {
++  HANDLE token = nullptr;
++  if (!::OpenProcessToken(::GetCurrentProcess(), TOKEN_QUERY, &token)) {
 +    return false;
    }
++  TOKEN_ELEVATION_TYPE elevation_type = TokenElevationTypeDefault;
++  DWORD size = 0;
++  const bool succeeded =
++      ::GetTokenInformation(token, TokenElevationType, &elevation_type,
++                            sizeof(elevation_type), &size) != 0;
++  ::CloseHandle(token);
++  return succeeded && elevation_type == TokenElevationTypeFull;
++}
  
 -  // Exit early if an invalid switch (e.g., "--chrome-frame") was found on the
 -  // command line.
 -  if (configuration.has_invalid_switch()) {
 -    return ProcessExitResult(INVALID_OPTION);
++// Launches the browser in the same way setup.exe normally does after a new
++// install. This runs only when the user picks Launch on the success page.
++bool LaunchInstalledBrowser(const Configuration& configuration) {
++  PathString executable;
++  if (!GetInstallLocation(configuration, &executable) ||
++      !executable.append(L"\\") || !executable.append(kBrowserExe)) {
++    return false;
++  }
++
 +  CommandString command_line;
 +  if (!command_line.assign(L"\"") || !command_line.append(executable.get()) ||
 +      !command_line.append(L"\" --from-installer")) {
@@ -677,7 +706,7 @@ index c37d8d1409b30..86a70bf00eab3 100644
 +  HANDLE install_thread = nullptr;
 +  bool install_started = false;
 +  bool result_shown = false;
-+  bool should_launch_browser = false;
++  bool can_launch_browser = false;
 +  std::atomic_bool install_finished = false;
 +  ProcessExitResult install_result =
 +      ProcessExitResult(GENERIC_INITIALIZATION_FAILURE);
@@ -689,7 +718,10 @@ index c37d8d1409b30..86a70bf00eab3 100644
 +  std::wstring result_message;
 +  std::wstring install_button_text;
 +  std::wstring cancel_button_text;
++  std::wstring launch_button_text;
++  std::wstring exit_button_text;
 +  TASKDIALOG_BUTTON buttons[2] = {};
++  TASKDIALOG_BUTTON result_buttons[2] = {};
 +};
 +
 +HRESULT CALLBACK TaskDialogCallbackProc(HWND hwnd,
@@ -730,7 +762,7 @@ index c37d8d1409b30..86a70bf00eab3 100644
 +      return IDS_INSTALL_OS_ERROR_BASE;
 +    default:
 +      return IDS_INSTALL_FAILED_BASE;
-+  }
+   }
 +}
 +
 +void ShowInstallResult(InstallerDialogState* state) {
@@ -758,15 +790,31 @@ index c37d8d1409b30..86a70bf00eab3 100644
 +      }
 +      state->result_message.append(error_code);
 +    }
-   }
- 
++  }
++
 +  TASKDIALOGCONFIG& page = state->result_page;
 +  page.cbSize = sizeof(page);
 +  page.hwndParent = state->dialog;
 +  page.hInstance = state->module;
 +  page.dwFlags = TDF_CAN_BE_MINIMIZED | TDF_SIZE_TO_CONTENT;
-+  page.dwCommonButtons = success ? TDCBF_OK_BUTTON : TDCBF_CLOSE_BUTTON;
-+  page.nDefaultButton = success ? IDOK : IDCLOSE;
++  if (success) {
++    // Launch is offered only when the browser can be started from here. Exit
++    // uses IDCANCEL so that Esc and the close button also leave without
++    // launching.
++    if (state->can_launch_browser) {
++      state->result_buttons[0] = {IDOK, state->launch_button_text.c_str()};
++      state->result_buttons[1] = {IDCANCEL, state->exit_button_text.c_str()};
++      page.cButtons = 2;
++    } else {
++      state->result_buttons[0] = {IDCANCEL, state->exit_button_text.c_str()};
++      page.cButtons = 1;
++    }
++    page.pButtons = state->result_buttons;
++    page.nDefaultButton = state->can_launch_browser ? IDOK : IDCANCEL;
++  } else {
++    page.dwCommonButtons = TDCBF_CLOSE_BUTTON;
++    page.nDefaultButton = IDCLOSE;
++  }
 +  page.pszMainIcon =
 +      success ? MAKEINTRESOURCE(IDI_MINI_INSTALLER) : TD_ERROR_ICON;
 +  page.pszWindowTitle = state->title.c_str();
@@ -783,7 +831,7 @@ index c37d8d1409b30..86a70bf00eab3 100644
 +unsigned __stdcall InstallThreadProc(void* parameter) {
 +  auto* state = static_cast<InstallerDialogState*>(parameter);
 +  state->install_result = WMainImpl(state->module, state->configuration,
-+                                    state->should_launch_browser);
++                                    /*suppress_post_install_launch=*/true);
 +  state->install_finished.store(true, std::memory_order_release);
 +  return state->install_result.IsSuccess() ? 0 : 1;
 +}
@@ -854,12 +902,18 @@ index c37d8d1409b30..86a70bf00eab3 100644
 +  }
 +
 +  InstallerDialogState state(module, configuration);
-+  PathString existing_install;
-+  state.should_launch_browser =
-+      !configuration.is_system_level() &&
++  // A system-level install started from an elevated process cannot start the
++  // browser as the regular user, so Launch is not offered there. When setup.exe
++  // elevates itself, this process stays unelevated and can launch normally.
++  state.can_launch_browser =
 +      !configuration.should_not_launch_chrome() &&
-+      !GetInstallLocation(configuration, &existing_install);
-+  state.title = ProductVersion();
++      !(configuration.is_system_level() && IsElevatedByUac());
++  state.title = FormatInstallerLocalizedString(
++      module, IDS_INSTALLER_DISPLAY_NAME_BASE, state.language_offset,
++      ProductVersion());
++  if (state.title.empty()) {
++    state.title = ProductVersion();
++  }
 +  state.prompt =
 +      FormatInstallerLocalizedString(module,
 +                                     IDS_MINI_INSTALLER_CONFIRM_INSTALL_BASE,
@@ -870,6 +924,10 @@ index c37d8d1409b30..86a70bf00eab3 100644
 +      module, IDS_MINI_INSTALLER_INSTALL_BUTTON_BASE, state.language_offset);
 +  state.cancel_button_text = GetInstallerLocalizedString(
 +      module, IDS_MINI_INSTALLER_CANCEL_BUTTON_BASE, state.language_offset);
++  state.launch_button_text = GetInstallerLocalizedString(
++      module, IDS_MINI_INSTALLER_LAUNCH_BUTTON_BASE, state.language_offset);
++  state.exit_button_text = GetInstallerLocalizedString(
++      module, IDS_MINI_INSTALLER_EXIT_BUTTON_BASE, state.language_offset);
 +  state.buttons[0] = {IDYES, state.install_button_text.c_str()};
 +  state.buttons[1] = {IDNO, state.cancel_button_text.c_str()};
 +
@@ -899,7 +957,7 @@ index c37d8d1409b30..86a70bf00eab3 100644
 +    CloseHandle(state.install_thread);
 +  }
 +  if (state.install_started) {
-+    if (state.install_result.IsSuccess() && state.should_launch_browser &&
++    if (state.install_result.IsSuccess() && state.can_launch_browser &&
 +        selected_button == IDOK) {
 +      LaunchInstalledBrowser(configuration);
 +    }
@@ -916,11 +974,10 @@ index c37d8d1409b30..86a70bf00eab3 100644
 +                            const Configuration& configuration,
 +                            bool suppress_post_install_launch) {
 +  ProcessExitResult exit_code = ProcessExitResult(SUCCESS_EXIT_CODE);
-+
+ 
    // First get a path where we can extract payload
    PathString base_path;
-   if (!GetWorkDir(module, &base_path, &exit_code)) {
-@@ -742,7 +1031,8 @@ ProcessExitResult WMain(HMODULE module) {
+@@ -742,7 +1076,8 @@ ProcessExitResult WMain(HMODULE module) {
  
    if (exit_code.IsSuccess()) {
      exit_code = RunSetup(configuration, module, archive_name.get(),
@@ -930,10 +987,23 @@ index c37d8d1409b30..86a70bf00eab3 100644
    }
  
    if (configuration.should_delete_extracted_files()) {
-@@ -766,4 +1056,22 @@ ProcessExitResult WMain(HMODULE module) {
+@@ -766,4 +1101,42 @@ ProcessExitResult WMain(HMODULE module) {
    return exit_code;
  }
  
++// In debug mode setup.exe logs to the console of its parent process. The mini
++// installer is a GUI program without a console, so setup.exe would otherwise
++// open its own window, which closes as soon as setup.exe exits. Attach to the
++// console the mini installer was started from, or create one that stays open
++// until the mini installer exits.
++void PrepareDebugConsole() {
++  if (::AttachConsole(ATTACH_PARENT_PROCESS) ||
++      ::GetLastError() == ERROR_ACCESS_DENIED) {
++    return;
++  }
++  ::AllocConsole();
++}
++
 +}  // namespace
 +
 +ProcessExitResult WMain(HMODULE module) {
@@ -946,8 +1016,15 @@ index c37d8d1409b30..86a70bf00eab3 100644
 +    return ProcessExitResult(INVALID_OPTION);
 +  }
 +
++  if (configuration.is_debug_mode()) {
++    PrepareDebugConsole();
++  }
++
 +  if (configuration.is_silent_install()) {
-+    return WMainImpl(module, configuration, false);
++    // Silent installs keep Chromium's behaviour: setup.exe launches the browser
++    // after a first user-level install and not after an update or repair.
++    return WMainImpl(module, configuration,
++                     /*suppress_post_install_launch=*/false);
 +  }
 +  return RunInstallerDialog(module, configuration);
 +}
@@ -2396,10 +2473,10 @@ index 4734595db4123..00c926a320275 100644
  }
  
 diff --git a/chrome/installer/util/prebuild/create_installer_string_rc.py b/chrome/installer/util/prebuild/create_installer_string_rc.py
-index c0c3db2e6448f..68c2e062f94cf 100755
+index c0c3db2e6448f..1b81e9770f152 100755
 --- a/chrome/installer/util/prebuild/create_installer_string_rc.py
 +++ b/chrome/installer/util/prebuild/create_installer_string_rc.py
-@@ -11,12 +11,20 @@
+@@ -11,12 +11,23 @@
  STRING_IDS = [
    'IDS_ABOUT_VERSION_COMPANY_NAME',
    'IDS_APP_SHORTCUTS_SUBDIR_NAME',
@@ -2412,15 +2489,18 @@ index c0c3db2e6448f..68c2e062f94cf 100755
    'IDS_INSTALL_EXISTING_VERSION_LAUNCHED',
    'IDS_INSTALL_FAILED',
    'IDS_INSTALL_HIGHER_VERSION',
++  'IDS_INSTALLER_DISPLAY_NAME',
 +  'IDS_INSTALLING',
 +  'IDS_MINI_INSTALLER_CANCEL_BUTTON',
 +  'IDS_MINI_INSTALLER_CONFIRM_INSTALL',
 +  'IDS_MINI_INSTALLER_ERROR_TITLE',
++  'IDS_MINI_INSTALLER_EXIT_BUTTON',
 +  'IDS_MINI_INSTALLER_INSTALL_BUTTON',
++  'IDS_MINI_INSTALLER_LAUNCH_BUTTON',
    'IDS_INSTALL_INSUFFICIENT_RIGHTS',
    'IDS_INSTALL_INVALID_ARCHIVE',
    'IDS_INSTALL_OS_ERROR',
-@@ -27,6 +35,7 @@ STRING_IDS = [
+@@ -27,6 +38,7 @@ STRING_IDS = [
    'IDS_PRODUCT_DESCRIPTION',
    'IDS_PRODUCT_NAME',
    'IDS_SAME_VERSION_REPAIR_FAILED',
