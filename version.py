@@ -28,10 +28,10 @@ from chromium_sync import (
     sync_dependencies,
 )
 
+# Master Thorium version, bump here for Chromium upgrades
+THORIUM_VERSION = "159.0.8154.74"
 
 EXIT_FAILURE = 111
-THORIUM_VERSION = "159.0.8154.36"
-
 
 class VersionError(RuntimeError):
     """An expected Chromium checkout or synchronization failure."""

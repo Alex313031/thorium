@@ -34,7 +34,7 @@ index 11ea600a4aa3b..b0121bd4617e4 100644
          } else if (id == R.id.manage_extensions_menu_id) {
              LoadUrlParams params =
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/app/ChromeActivity.java b/chrome/android/java/src/org/chromium/chrome/browser/app/ChromeActivity.java
-index c18f3119c1962..80772e32b0126 100644
+index fbc48af84498e..a94e7d715398b 100644
 --- a/chrome/android/java/src/org/chromium/chrome/browser/app/ChromeActivity.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/app/ChromeActivity.java
 @@ -212,6 +212,7 @@ import org.chromium.chrome.browser.tab.TabState;
@@ -2032,30 +2032,10 @@ index ee0de3b9717e1..3d0ad8df3ab4a 100644
 +    }
  }
 diff --git a/chrome/browser/ui/extensions/extensions_menu_view_model.cc b/chrome/browser/ui/extensions/extensions_menu_view_model.cc
-index 5b80a13c7b846..29b6decc110ee 100644
+index b1fa79dc01816..b3a259c28def0 100644
 --- a/chrome/browser/ui/extensions/extensions_menu_view_model.cc
 +++ b/chrome/browser/ui/extensions/extensions_menu_view_model.cc
-@@ -593,6 +593,9 @@ void ExtensionsMenuViewModel::UpdateSiteAccess(
-     const url::Origin& target_origin,
-     PermissionsManager::UserSiteAccess site_access) {
-   content::WebContents* web_contents = GetActiveWebContents();
-+  if (!web_contents) {
-+    return;
-+  }
- 
-   LogSiteAccessUpdate(site_access);
- 
-@@ -611,6 +614,9 @@ void ExtensionsMenuViewModel::UpdateSiteAccess(
- void ExtensionsMenuViewModel::AllowHostAccessRequest(
-     const extensions::ExtensionId& extension_id) {
-   content::WebContents* web_contents = GetActiveWebContents();
-+  if (!web_contents) {
-+    return;
-+  }
-   extensions::ExtensionActionRunner* action_runner =
-       extensions::ExtensionActionRunner::GetForWebContents(web_contents);
-   if (!action_runner) {
-@@ -631,6 +637,9 @@ void ExtensionsMenuViewModel::AllowHostAccessRequest(
+@@ -550,6 +550,9 @@ void ExtensionsMenuViewModel::AllowHostAccessRequest(
  void ExtensionsMenuViewModel::DismissHostAccessRequest(
      const extensions::ExtensionId& extension_id) {
    content::WebContents* web_contents = GetActiveWebContents();
@@ -2065,27 +2045,7 @@ index 5b80a13c7b846..29b6decc110ee 100644
    auto* permissions_manager = PermissionsManager::Get(browser_->GetProfile());
    CHECK(permissions_manager);
    int tab_id = extensions::ExtensionTabUtil::GetTabId(web_contents);
-@@ -654,6 +663,9 @@ void ExtensionsMenuViewModel::GrantSiteAccess(
-     const extensions::ExtensionId& extension_id,
-     const url::Origin& target_origin) {
-   content::WebContents* web_contents = GetActiveWebContents();
-+  if (!web_contents) {
-+    return;
-+  }
-   auto* profile = browser_->GetProfile();
-   const extensions::Extension* extension = GetExtension(*profile, extension_id);
- 
-@@ -717,6 +729,9 @@ void ExtensionsMenuViewModel::RevokeSiteAccess(
-     const extensions::ExtensionId& extension_id,
-     const url::Origin& target_origin) {
-   content::WebContents* web_contents = GetActiveWebContents();
-+  if (!web_contents) {
-+    return;
-+  }
-   auto* profile = browser_->GetProfile();
-   const extensions::Extension* extension = GetExtension(*profile, extension_id);
- 
-@@ -785,6 +800,9 @@ void ExtensionsMenuViewModel::ExecuteAction(
+@@ -733,6 +736,9 @@ void ExtensionsMenuViewModel::ExecuteAction(
  void ExtensionsMenuViewModel::UpdateSiteSetting(
      extensions::PermissionsManager::UserSiteSetting site_setting) {
    content::WebContents* web_contents = GetActiveWebContents();
@@ -2095,7 +2055,7 @@ index 5b80a13c7b846..29b6decc110ee 100644
    const url::Origin& origin =
        web_contents->GetPrimaryMainFrame()->GetLastCommittedOrigin();
  
-@@ -802,12 +820,18 @@ void ExtensionsMenuViewModel::UpdateSiteSetting(
+@@ -750,12 +756,18 @@ void ExtensionsMenuViewModel::UpdateSiteSetting(
  
  void ExtensionsMenuViewModel::ReloadWebContents() {
    content::WebContents* web_contents = GetActiveWebContents();
@@ -2114,7 +2074,7 @@ index 5b80a13c7b846..29b6decc110ee 100644
    Profile* profile = browser_->GetProfile();
    ExtensionActionViewModel* action_model = GetActionViewModel(extension_id);
    CHECK(action_model);
-@@ -905,6 +929,9 @@ ExtensionsMenuViewModel::GetExtensionSitePermissionsState(
+@@ -853,6 +865,9 @@ ExtensionsMenuViewModel::GetExtensionSitePermissionsState(
    const extensions::Extension* extension = action_model->GetExtension();
    CHECK(extension);
    content::WebContents* web_contents = GetActiveWebContents();
@@ -2124,7 +2084,7 @@ index 5b80a13c7b846..29b6decc110ee 100644
    const GURL& url = web_contents->GetLastCommittedURL();
  
    // Extension's site permissions can only be computed when site access can be
-@@ -983,6 +1010,9 @@ ExtensionsMenuViewModel::GetMenuEntryState(
+@@ -931,6 +946,9 @@ ExtensionsMenuViewModel::GetMenuEntryState(
  
    MenuEntryState entry_state;
    entry_state.extension_id = extension_id;
@@ -2134,7 +2094,7 @@ index 5b80a13c7b846..29b6decc110ee 100644
    entry_state.action_button =
        GetActionButtonState(extension_id, action_icon_size);
    entry_state.context_menu_button = GetContextMenuButtonState(action_model);
-@@ -1015,6 +1045,9 @@ ExtensionsMenuViewModel::GetMenuEntryState(
+@@ -963,6 +981,9 @@ ExtensionsMenuViewModel::GetMenuEntryState(
  ExtensionsMenuViewModel::OptionalSection
  ExtensionsMenuViewModel::GetOptionalSection() {
    content::WebContents* web_contents = GetActiveWebContents();
@@ -2144,7 +2104,7 @@ index 5b80a13c7b846..29b6decc110ee 100644
    auto reload_required = [web_contents]() {
      return extensions::TabHelper::FromWebContents(web_contents)
          ->IsReloadRequired();
-@@ -1111,6 +1144,9 @@ void ExtensionsMenuViewModel::OnHostAccessRequestAdded(
+@@ -1059,6 +1080,9 @@ void ExtensionsMenuViewModel::OnHostAccessRequestAdded(
      int tab_id) {
    // Ignore requests for other tabs.
    auto* web_contents = GetActiveWebContents();
@@ -2154,7 +2114,7 @@ index 5b80a13c7b846..29b6decc110ee 100644
    int current_tab_id = extensions::ExtensionTabUtil::GetTabId(web_contents);
    if (tab_id != current_tab_id) {
      return;
-@@ -1177,6 +1213,9 @@ void ExtensionsMenuViewModel::OnHostAccessRequestRemoved(
+@@ -1125,6 +1149,9 @@ void ExtensionsMenuViewModel::OnHostAccessRequestRemoved(
      int tab_id) {
    // Ignore requests for other tabs.
    auto* web_contents = GetActiveWebContents();
@@ -2164,7 +2124,7 @@ index 5b80a13c7b846..29b6decc110ee 100644
    int current_tab_id = extensions::ExtensionTabUtil::GetTabId(web_contents);
    if (tab_id != current_tab_id) {
      return;
-@@ -1203,11 +1242,15 @@ void ExtensionsMenuViewModel::OnHostAccessRequestsCleared(int tab_id) {
+@@ -1151,11 +1178,15 @@ void ExtensionsMenuViewModel::OnHostAccessRequestsCleared(int tab_id) {
  void ExtensionsMenuViewModel::OnHostAccessRequestDismissedByUser(
      const extensions::ExtensionId& extension_id,
      const url::Origin& origin) {
@@ -2182,7 +2142,7 @@ index 5b80a13c7b846..29b6decc110ee 100644
      return;
    }
  
-@@ -1489,7 +1532,7 @@ content::WebContents* ExtensionsMenuViewModel::GetActiveWebContents() {
+@@ -1453,7 +1484,7 @@ content::WebContents* ExtensionsMenuViewModel::GetActiveWebContents() {
    if (delegate_) {
      if (content::WebContents* web_contents =
              delegate_->GetActiveWebContents()) {
@@ -2191,7 +2151,7 @@ index 5b80a13c7b846..29b6decc110ee 100644
      }
    }
    auto* tab_list = TabListInterface::From(browser_);
-@@ -1497,5 +1540,7 @@ content::WebContents* ExtensionsMenuViewModel::GetActiveWebContents() {
+@@ -1461,5 +1492,7 @@ content::WebContents* ExtensionsMenuViewModel::GetActiveWebContents() {
      return nullptr;
    }
    auto* tab = tab_list->GetActiveTab();
@@ -2201,7 +2161,7 @@ index 5b80a13c7b846..29b6decc110ee 100644
 +                                                           : nullptr;
  }
 diff --git a/chrome/browser/ui/extensions/extensions_menu_view_model.h b/chrome/browser/ui/extensions/extensions_menu_view_model.h
-index 8f052e6d5fae6..2380c5c611694 100644
+index 63e64438e6ebf..3456062f350ee 100644
 --- a/chrome/browser/ui/extensions/extensions_menu_view_model.h
 +++ b/chrome/browser/ui/extensions/extensions_menu_view_model.h
 @@ -210,7 +210,7 @@ class ExtensionsMenuViewModel : public extensions::PermissionsManager::Observer,

@@ -474,7 +474,7 @@ index 981b5627f7..30bb44af00 100644
      // Get the resources set by InitBuiltInSymbolTable
      const ShBuiltInResources &getResources() const;
 diff --git a/src/compiler/translator/ParseContext.cpp b/src/compiler/translator/ParseContext.cpp
-index 84e548685d..6fb18adf8d 100644
+index 4b21befa05..b222d9914f 100644
 --- a/src/compiler/translator/ParseContext.cpp
 +++ b/src/compiler/translator/ParseContext.cpp
 @@ -63,11 +63,14 @@ constexpr size_t kMaxTotalShaderVariableFields = 32768;
@@ -496,7 +496,7 @@ index 84e548685d..6fb18adf8d 100644
  }
  
  struct IsSamplerFunc
-@@ -892,7 +895,7 @@ TParseContext::TParseContext(TSymbolTable &symt,
+@@ -914,7 +917,7 @@ TParseContext::TParseContext(TSymbolTable &symt,
        mMainFunction(nullptr),
        mIsReturnVisitedInMain(false),
        mValidateESSL100Limitations(
@@ -505,7 +505,7 @@ index 84e548685d..6fb18adf8d 100644
        mFragmentOutputIndex1Used(false),
        mFragmentOutputFragDepthUsed(false),
        mMaxFragDataArrayIndexUsed(0),
-@@ -943,8 +946,8 @@ void TParseContext::onShaderVersionDeclared(const TSourceLoc &loc, int version)
+@@ -965,8 +968,8 @@ void TParseContext::onShaderVersionDeclared(const TSourceLoc &loc, int version)
      mShaderVersion = version;
      checkShaderVersion(loc);
      // Update cached decisions that depend on the shader version
@@ -2774,7 +2774,7 @@ index 0a43d3f9e2..ed885966cc 100644
      options->validateAST = false;
  
 diff --git a/src/libANGLE/renderer/d3d/TextureD3D.h b/src/libANGLE/renderer/d3d/TextureD3D.h
-index 3117f08c5c..3f0842f2bc 100644
+index ffd2efa092..b0268452b6 100644
 --- a/src/libANGLE/renderer/d3d/TextureD3D.h
 +++ b/src/libANGLE/renderer/d3d/TextureD3D.h
 @@ -43,6 +43,7 @@ class TextureD3D : public TextureImpl, public angle::ObserverInterface
@@ -2786,7 +2786,7 @@ index 3117f08c5c..3f0842f2bc 100644
  
      virtual ImageD3D *getImage(const gl::ImageIndex &index) const = 0;
 diff --git a/src/libANGLE/renderer/d3d/d3d11/StateManager11.cpp b/src/libANGLE/renderer/d3d/d3d11/StateManager11.cpp
-index 297ebe2b0f..b46b38b315 100644
+index fa0df22fbc..acc143a24f 100644
 --- a/src/libANGLE/renderer/d3d/d3d11/StateManager11.cpp
 +++ b/src/libANGLE/renderer/d3d/d3d11/StateManager11.cpp
 @@ -164,6 +164,11 @@ void UpdateUniformBuffer(ID3D11DeviceContext *deviceContext,
@@ -2860,11 +2860,11 @@ index 297ebe2b0f..b46b38b315 100644
 +    return angle::Result::Continue;
 +}
 +
- angle::Result StateManager11::generateSwizzle(const gl::Context *context, gl::Texture *texture)
- {
-     if (!texture)
+ angle::Result StateManager11::generateSwizzle(const gl::Context *context,
+                                               gl::Texture *texture,
+                                               const gl::SamplerState &samplerState)
 diff --git a/src/libANGLE/renderer/d3d/d3d11/StateManager11.h b/src/libANGLE/renderer/d3d/d3d11/StateManager11.h
-index faf500932f..97ba79bfc0 100644
+index 01a23aace4..fea816e696 100644
 --- a/src/libANGLE/renderer/d3d/d3d11/StateManager11.h
 +++ b/src/libANGLE/renderer/d3d/d3d11/StateManager11.h
 @@ -64,6 +64,8 @@ class ShaderConstants11 : angle::NonCopyable
@@ -18081,7 +18081,7 @@ index f73c83194b..f5357269ff 100644
              angle::PoolAllocator allocator;
              InitializePoolIndex();
 diff --git a/util/autogen/angle_features_autogen.cpp b/util/autogen/angle_features_autogen.cpp
-index 31f99ad91e..39233de204 100644
+index 34de38ce4c..666cb2940e 100644
 --- a/util/autogen/angle_features_autogen.cpp
 +++ b/util/autogen/angle_features_autogen.cpp
 @@ -66,6 +66,7 @@ constexpr PackedEnumMap<Feature, const char *> kFeatureNames = {{
@@ -18092,7 +18092,7 @@ index 31f99ad91e..39233de204 100644
      {Feature::BottomLeftOriginPresentRegionRectangles, "bottomLeftOriginPresentRegionRectangles"},
      {Feature::BresenhamLineRasterization, "bresenhamLineRasterization"},
      {Feature::CacheCompiledShader, "cacheCompiledShader"},
-@@ -451,6 +452,7 @@ constexpr PackedEnumMap<Feature, const char *> kFeatureNames = {{
+@@ -453,6 +454,7 @@ constexpr PackedEnumMap<Feature, const char *> kFeatureNames = {{
      {Feature::SupportsMultisampledRenderToSingleSampled, "supportsMultisampledRenderToSingleSampled"},
      {Feature::SupportsMultiview, "supportsMultiview"},
      {Feature::SupportsMultiviewMultisampleRenderToTexture, "supportsMultiviewMultisampleRenderToTexture"},
@@ -18101,7 +18101,7 @@ index 31f99ad91e..39233de204 100644
      {Feature::SupportsPipelineBinary, "supportsPipelineBinary"},
      {Feature::SupportsPipelineCreationFeedback, "supportsPipelineCreationFeedback"},
 diff --git a/util/autogen/angle_features_autogen.h b/util/autogen/angle_features_autogen.h
-index 9585fc8543..072397458b 100644
+index 6556a1506d..3e39fe4423 100644
 --- a/util/autogen/angle_features_autogen.h
 +++ b/util/autogen/angle_features_autogen.h
 @@ -66,6 +66,7 @@ enum class Feature
@@ -18112,7 +18112,7 @@ index 9585fc8543..072397458b 100644
      BottomLeftOriginPresentRegionRectangles,
      BresenhamLineRasterization,
      CacheCompiledShader,
-@@ -451,6 +452,7 @@ enum class Feature
+@@ -453,6 +454,7 @@ enum class Feature
      SupportsMultisampledRenderToSingleSampled,
      SupportsMultiview,
      SupportsMultiviewMultisampleRenderToTexture,
