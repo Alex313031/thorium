@@ -1935,10 +1935,10 @@ index 2387aeeecb877..5f43cdd693e05 100644
      "Extensions Menu Access Control";
  inline constexpr char kExtensionsMenuAccessControlDescription[] =
 diff --git a/chrome/browser/flags/android/chrome_feature_list.cc b/chrome/browser/flags/android/chrome_feature_list.cc
-index aacd23bb17100..a402686ab6fff 100644
+index 9062cf3ed22ef..068b806d013f5 100644
 --- a/chrome/browser/flags/android/chrome_feature_list.cc
 +++ b/chrome/browser/flags/android/chrome_feature_list.cc
-@@ -1049,7 +1049,7 @@ BASE_FEATURE(kUseAppTaskForCustomTabActivation, base::FEATURE_ENABLED_BY_DEFAULT
+@@ -1050,7 +1050,7 @@ BASE_FEATURE(kUseAppTaskForCustomTabActivation, base::FEATURE_ENABLED_BY_DEFAULT
  BASE_FEATURE(kUsePLinkInHelp, base::FEATURE_ENABLED_BY_DEFAULT);
  BASE_FEATURE(kUseWebUiBookmarksAndroid, base::FEATURE_DISABLED_BY_DEFAULT);
  BASE_FEATURE(kUseWebUiNtp3PDSE, base::FEATURE_DISABLED_BY_DEFAULT);
@@ -1947,7 +1947,7 @@ index aacd23bb17100..a402686ab6fff 100644
  BASE_FEATURE(kUserEducationAggressivelyCooldownIphs, base::FEATURE_DISABLED_BY_DEFAULT);
  BASE_FEATURE(kUserEducationBlueBubbleCooldownGroup, base::FEATURE_DISABLED_BY_DEFAULT);
  BASE_FEATURE(kUserEducationEnterprisePolicy, base::FEATURE_DISABLED_BY_DEFAULT);
-@@ -1064,7 +1064,7 @@ BASE_FEATURE(kWebAppShortEdgesCutoutMode, base::FEATURE_DISABLED_BY_DEFAULT);
+@@ -1065,7 +1065,7 @@ BASE_FEATURE(kWebAppShortEdgesCutoutMode, base::FEATURE_DISABLED_BY_DEFAULT);
  // Shows only the remote device name on the Android notification instead of
  // a descriptive text.
  BASE_FEATURE(kWebOtpCrossDeviceSimpleString, base::FEATURE_DISABLED_BY_DEFAULT);
@@ -1957,10 +1957,10 @@ index aacd23bb17100..a402686ab6fff 100644
  // go/keep-sorted end
  // BASE_FEATURE_END
 diff --git a/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java b/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
-index d5d8cc64fba2f..f999abcaf7c2b 100644
+index dc314ca664042..1a43a2fc1ad39 100644
 --- a/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
 +++ b/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
-@@ -1043,7 +1043,10 @@ public abstract class ChromeFeatureList {
+@@ -1044,7 +1044,10 @@ public abstract class ChromeFeatureList {
      public static final CachedFlag sAndroidMultiprofile =
              newCachedFlag(ANDROID_MULTIPROFILE, false, /* defaultValueInTests= */ false);
      public static final CachedFlag sAndroidOpenIncognitoAsWindow =
@@ -1972,7 +1972,7 @@ index d5d8cc64fba2f..f999abcaf7c2b 100644
      public static final CachedFlag sAndroidOpenIncognitoAsWindowRestrictions =
              newCachedFlag(ANDROID_OPEN_INCOGNITO_AS_WINDOW_RESTRICTIONS, true);
      public static final CachedFlag sAndroidPageInfoAsAppMenuItem =
-@@ -1193,7 +1196,8 @@ public abstract class ChromeFeatureList {
+@@ -1194,7 +1197,8 @@ public abstract class ChromeFeatureList {
      public static final CachedFlag sCctTabModalDialog = newCachedFlag(CCT_TAB_MODAL_DIALOG, true);
      public static final CachedFlag sCctTabResumption = newCachedFlag(CCT_TAB_RESUMPTION, false);
      public static final CachedFlag sChromeNativeUrlOverriding =
@@ -1982,7 +1982,7 @@ index d5d8cc64fba2f..f999abcaf7c2b 100644
      public static final CachedFlag sClampAutomotiveScaling =
              newCachedFlag(CLAMP_AUTOMOTIVE_SCALING, true);
      public static final CachedFlag sClankOmniboxMinimization =
-@@ -1284,7 +1288,7 @@ public abstract class ChromeFeatureList {
+@@ -1285,7 +1289,7 @@ public abstract class ChromeFeatureList {
      public static final CachedFlag sEnableAndroidSidePanel =
              newCachedFlag(
                      ENABLE_ANDROID_SIDE_PANEL,
@@ -1991,7 +1991,7 @@ index d5d8cc64fba2f..f999abcaf7c2b 100644
                      // In http://crrev.com/c/7689838, "defaultValueInTests" was set to
                      // true for testing purposes. Detailed reasons are in that CL's commit message.
                      //
-@@ -1535,7 +1539,7 @@ public abstract class ChromeFeatureList {
+@@ -1536,7 +1540,7 @@ public abstract class ChromeFeatureList {
              newCachedFlag(USE_WEB_UI_BOOKMARKS_ANDROID, /* defaultValue= */ false);
      public static final CachedFlag sUseWebUiNtp3PDSE = newCachedFlag(USE_WEB_UI_NTP_3P_DSE, false);
      public static final CachedFlag sUseWebUiNtpAndroid =
@@ -2000,7 +2000,7 @@ index d5d8cc64fba2f..f999abcaf7c2b 100644
      public static final CachedFlag sVirtualKeyboardResizesContentTransientOvershootFix =
              newCachedFlag(VIRTUAL_KEYBOARD_RESIZES_CONTENT_TRANSIENT_OVERSHOOT_FIX, true);
      public static final CachedFlag sVirtualKeyboardTransientInnerHeightFix =
-@@ -1548,7 +1552,7 @@ public abstract class ChromeFeatureList {
+@@ -1549,7 +1553,7 @@ public abstract class ChromeFeatureList {
                      /* defaultValue= */ false,
                      /* defaultValueInTests= */ true);
      public static final CachedFlag sWebUiAndroidTheming =

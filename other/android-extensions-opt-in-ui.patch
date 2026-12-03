@@ -34,7 +34,7 @@ index 3edaa5eb52848..2a57a8d67322f 100644
      Allow access to file URLs
    </message>
 diff --git a/chrome/browser/flags/android/chrome_feature_list.cc b/chrome/browser/flags/android/chrome_feature_list.cc
-index a402686ab6fff..32b59880a16d6 100644
+index 068b806d013f5..d4d72178a8349 100644
 --- a/chrome/browser/flags/android/chrome_feature_list.cc
 +++ b/chrome/browser/flags/android/chrome_feature_list.cc
 @@ -199,6 +199,7 @@ const base::Feature* const kFeaturesExposedToJava[] = {
@@ -46,7 +46,7 @@ index a402686ab6fff..32b59880a16d6 100644
      &feature_engagement::kIPHTabSwitcherButtonFeature,
      &features::kAAPMBlocksWebGPU,
 diff --git a/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java b/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
-index f999abcaf7c2b..f1cbf4ad12298 100644
+index 1a43a2fc1ad39..a3b2ccaf5769e 100644
 --- a/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
 +++ b/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
 @@ -639,6 +639,7 @@ public abstract class ChromeFeatureList {

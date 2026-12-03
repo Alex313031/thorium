@@ -1,5 +1,5 @@
 diff --git a/win_toolchain/package_from_installed.py b/win_toolchain/package_from_installed.py
-index f0fcd03dd5..dbb28accce 100644
+index f0fcd03dd..dbb28accc 100644
 --- a/win_toolchain/package_from_installed.py
 +++ b/win_toolchain/package_from_installed.py
 @@ -23,7 +23,8 @@ frameworks-> Visual C++ MFC for ARM64 (which also brings in ATL for ARM64).
