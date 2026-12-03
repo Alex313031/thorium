@@ -1,15 +1,3 @@
-diff --git a/chrome/browser/resources/settings/settings.html b/chrome/browser/resources/settings/settings.html
-index 333ca8a1bdf7f..7b28d560b8381 100644
---- a/chrome/browser/resources/settings/settings.html
-+++ b/chrome/browser/resources/settings/settings.html
-@@ -1,6 +1,6 @@
- <!doctype html>
- <html dir="$i18n{textdirection}" lang="$i18n{language}" class="loading"
--    $i18n{webuiRefresh2026} $i18n{settingsRefresh2026} $i18n{roundedIconsAttribute} $i18n{webuiRoundedIconsAttribute}>
-+    $i18n{thorium2024} $i18n{webuiRefresh2026} $i18n{settingsRefresh2026} $i18n{roundedIconsAttribute} $i18n{webuiRoundedIconsAttribute}>
- <head>
-   <meta charset="utf-8">
-   <meta name="color-scheme" content="light dark">
 diff --git a/chrome/browser/ui/bookmarks/bookmark_utils.cc b/chrome/browser/ui/bookmarks/bookmark_utils.cc
 index e22886a51a3b9..b9feca6098cf7 100644
 --- a/chrome/browser/ui/bookmarks/bookmark_utils.cc
@@ -2142,36 +2130,6 @@ index 5b68946051efe..61138fceaba50 100644
    const gfx::Insets paint_insets =
        gfx::Insets(extra_height / 2) + *GetProperty(views::kInternalPaddingKey);
  
-diff --git a/chrome/browser/ui/webui/settings/settings_ui.cc b/chrome/browser/ui/webui/settings/settings_ui.cc
-index 8b71e2d226ad1..8d5064c36843e 100644
---- a/chrome/browser/ui/webui/settings/settings_ui.cc
-+++ b/chrome/browser/ui/webui/settings/settings_ui.cc
-@@ -165,6 +165,7 @@
- #include "third_party/blink/public/public_buildflags.h"
- #include "ui/accessibility/accessibility_features.h"
- #include "ui/base/interaction/element_identifier.h"
-+#include "ui/base/ui_base_features.h"
- #include "ui/webui/tracked_element/tracked_element_handler_document_singleton.h"
- #include "ui/webui/webui_util.h"
- 
-@@ -197,7 +198,6 @@
- #include "chromeos/constants/chromeos_features.h"
- #include "components/account_manager_core/chromeos/account_manager.h"
- #include "components/user_manager/user.h"
--#include "ui/base/ui_base_features.h"
- #else  // !BUILDFLAG(IS_CHROMEOS)
- #include "chrome/browser/search/background/ntp_custom_background_service_factory.h"
- #include "chrome/browser/signin/account_consistency_mode_manager.h"
-@@ -736,6 +736,9 @@ SettingsUI::SettingsUI(content::WebUI* web_ui)
-                           base::FeatureList::IsEnabled(
-                               autofill::features::kAutofillAtMemoryDoubleCtrl));
- 
-+  html_source->AddString("thorium2024",
-+                         features::IsThorium2024() ? "thorium-2024" : "");
-+
-   html_source->AddString(
-       "webuiRefresh2026",
-       features::IsWebuiRefresh2026Enabled() ? "webui-refresh-2026" : "");
 diff --git a/chrome/browser/ui/webui/webui_toolbar/webui_toolbar_layout_css_helper.cc b/chrome/browser/ui/webui/webui_toolbar/webui_toolbar_layout_css_helper.cc
 index 24b2e9f52f845..08c241168265a 100644
 --- a/chrome/browser/ui/webui/webui_toolbar/webui_toolbar_layout_css_helper.cc
@@ -2191,6 +2149,71 @@ index 24b2e9f52f845..08c241168265a 100644
      case kTabSeparatorHeight:
        return "--tab-separator-height";
      case kTabPreTitlePadding:
+diff --git a/content/browser/webui/web_ui_url_loader_factory.cc b/content/browser/webui/web_ui_url_loader_factory.cc
+index ad442ac70ed66..c51d610bede43 100644
+--- a/content/browser/webui/web_ui_url_loader_factory.cc
++++ b/content/browser/webui/web_ui_url_loader_factory.cc
+@@ -19,6 +19,7 @@
+ #include "base/memory/self_deleting.h"
+ #include "base/metrics/histogram_macros.h"
+ #include "base/numerics/safe_conversions.h"
++#include "base/strings/string_util.h"
+ #include "base/strings/string_view_util.h"
+ #include "base/task/single_thread_task_runner.h"
+ #include "base/task/thread_pool.h"
+@@ -49,6 +50,7 @@
+ #include "services/network/public/cpp/self_deleting_url_loader_factory.h"
+ #include "services/network/public/mojom/network_service.mojom.h"
+ #include "ui/base/template_expressions.h"
++#include "ui/base/ui_base_features.h"
+ #include "url/origin.h"
+ 
+ namespace content {
+@@ -57,6 +59,33 @@ namespace {
+ 
+ class WebUIURLLoaderFactory;
+ 
++// Thorium: adds a `thorium-2024` attribute to the <html> element of a WebUI
++// document. Shared WebUI styles select on it (`:host-context([thorium-2024])`),
++// and adding it here covers every page rather than only the ones whose
++// template and data source were changed to carry it.
++scoped_refptr<base::RefCountedMemory> AddThorium2024Attribute(
++    scoped_refptr<base::RefCountedMemory> bytes) {
++  constexpr std::string_view kHtmlTag = "<html";
++  constexpr std::string_view kAttribute = " thorium-2024";
++  const std::string_view input = base::as_string_view(*bytes);
++  const size_t tag = input.find(kHtmlTag);
++  if (tag == std::string_view::npos) {
++    return bytes;
++  }
++  // The tag name has to end here, so that this is the <html> start tag.
++  const std::string_view rest = input.substr(tag + kHtmlTag.size());
++  if (rest.empty() ||
++      (rest.front() != '>' && !base::IsAsciiWhitespace(rest.front()))) {
++    return bytes;
++  }
++  std::string output;
++  output.reserve(input.size() + kAttribute.size());
++  output.append(input.substr(0, tag + kHtmlTag.size()));
++  output.append(kAttribute);
++  output.append(rest);
++  return base::MakeRefCounted<base::RefCountedString>(std::move(output));
++}
++
+ void ReadData(
+     network::mojom::URLResponseHeadPtr headers,
+     const ui::TemplateReplacements* replacements,
+@@ -86,6 +115,10 @@ void ReadData(
+     bytes = base::MakeRefCounted<base::RefCountedString>(std::move(temp_str));
+   }
+ 
++  if (headers->mime_type == "text/html" && features::IsThorium2024()) {
++    bytes = AddThorium2024Attribute(std::move(bytes));
++  }
++
+   // Send the bytes to the client. Failed requests do not count towards load
+   // time metrics.
+   if (!webui::SendData(std::move(headers), std::move(client_remote),
 diff --git a/ui/base/ui_base_features.cc b/ui/base/ui_base_features.cc
 index 5e5579c18f35a..cadba6f44ee2a 100644
 --- a/ui/base/ui_base_features.cc
@@ -2270,6 +2293,28 @@ index f592bd2f106fe..6d7a66009dac5 100644
  COMPONENT_EXPORT(UI_BASE_FEATURES)
  BASE_DECLARE_FEATURE(kGlassFrame);
  COMPONENT_EXPORT(UI_BASE_FEATURES)
+diff --git a/ui/color/color_mixers.cc b/ui/color/color_mixers.cc
+index 582a733e38453..866167be8602d 100644
+--- a/ui/color/color_mixers.cc
++++ b/ui/color/color_mixers.cc
+@@ -30,8 +30,15 @@ void AddColorMixers(ColorProvider* provider, const ColorProviderKey& key) {
+ #endif
+   AddCoreDefaultColorMixer(provider, key);
+   AddNativeCoreColorMixer(provider, key);
+-  AddUiColorMixer(provider, key);
+-  AddMaterialUiColorMixer(provider, key);
++  if (features::IsThorium2024()) {
++    // Thorium 2024 keeps the pre-refresh colors of controls: add the UI mixer
++    // after the material one so that its recipes are the ones that apply.
++    AddMaterialUiColorMixer(provider, key);
++    AddUiColorMixer(provider, key);
++  } else {
++    AddUiColorMixer(provider, key);
++    AddMaterialUiColorMixer(provider, key);
++  }
+   if (IsFluentScrollbarEnabled()) {
+     // This must come after the UI and before the native UI mixers to ensure
+     // leaf node colors are overridden with the Fluent recipes but that high
 diff --git a/ui/resources/ui_resources.grd b/ui/resources/ui_resources.grd
 index 120ebdc3b601e..a7f01025526ec 100644
 --- a/ui/resources/ui_resources.grd
