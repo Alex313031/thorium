@@ -1,8 +1,8 @@
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/contextmenu/ChromeContextMenuPopulator.java b/chrome/android/java/src/org/chromium/chrome/browser/contextmenu/ChromeContextMenuPopulator.java
-index 44274b0b8f1d1..61b130f1734d7 100644
+index e71d4a3e8f234..54b32e7257f96 100644
 --- a/chrome/android/java/src/org/chromium/chrome/browser/contextmenu/ChromeContextMenuPopulator.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/contextmenu/ChromeContextMenuPopulator.java
-@@ -85,7 +85,6 @@ import org.chromium.chrome.browser.share.qrcode.QrCodeCoordinator;
+@@ -86,7 +86,6 @@ import org.chromium.chrome.browser.share.qrcode.QrCodeCoordinator;
  import org.chromium.chrome.browser.share.send_tab_to_self.SendTabToSelfAndroidBridge;
  import org.chromium.chrome.browser.tab.Tab;
  import org.chromium.chrome.browser.tab.TabContextMenuItemDelegate;
@@ -10,7 +10,7 @@ index 44274b0b8f1d1..61b130f1734d7 100644
  import org.chromium.chrome.browser.translate.TranslateBridge;
  import org.chromium.chrome.browser.translate.TranslateUtils;
  import org.chromium.chrome.browser.ui.lens.LensOverlayCoordinator;
-@@ -118,7 +117,6 @@ import org.chromium.ui.listmenu.ListMenuSubmenuItemProperties;
+@@ -119,7 +118,6 @@ import org.chromium.ui.listmenu.ListMenuSubmenuItemProperties;
  import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
  import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
  import org.chromium.ui.modelutil.PropertyModel;
@@ -18,7 +18,7 @@ index 44274b0b8f1d1..61b130f1734d7 100644
  import org.chromium.ui.widget.Toast;
  import org.chromium.url.GURL;
  
-@@ -481,16 +479,7 @@ public class ChromeContextMenuPopulator implements ContextMenuPopulator {
+@@ -486,16 +484,7 @@ public class ChromeContextMenuPopulator implements ContextMenuPopulator {
  
      @VisibleForTesting
      boolean shouldShowEmptySpaceContextMenu() {
@@ -52,10 +52,10 @@ index 91b71ae48ec56..f560765b83bcb 100644
          if ((readAloudController != null && readAloudController.isReadable(currentTab))
                  || shouldShowReaderModeItem(currentTab)
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedAppMenuPropertiesDelegate.java b/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedAppMenuPropertiesDelegate.java
-index 5e34bd3bfa5f5..a67deeac394c7 100644
+index e79146f66d6a2..ba42124c97723 100644
 --- a/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedAppMenuPropertiesDelegate.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedAppMenuPropertiesDelegate.java
-@@ -504,6 +504,11 @@ public class TabbedAppMenuPropertiesDelegate extends AppMenuPropertiesDelegateIm
+@@ -508,6 +508,11 @@ public class TabbedAppMenuPropertiesDelegate extends AppMenuPropertiesDelegateIm
              modelList.add(buildReaderModeItem(currentTab, shouldShowIconBeforeItem));
          }
  

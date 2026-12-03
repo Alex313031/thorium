@@ -1,2 +1,4 @@
 patches/*.diff -text !eol
 *.tsv text eol=lf
+# A trailing tab represents an empty sse2_override field.
+file-states.tsv whitespace=-blank-at-eol

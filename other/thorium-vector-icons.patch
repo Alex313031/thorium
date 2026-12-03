@@ -1,5 +1,5 @@
 diff --git a/components/omnibox/browser/BUILD.gn b/components/omnibox/browser/BUILD.gn
-index e47e1694fda0e..9c54de9eef6b9 100644
+index b5ed1478db049..c68b82d87a719 100644
 --- a/components/omnibox/browser/BUILD.gn
 +++ b/components/omnibox/browser/BUILD.gn
 @@ -119,6 +119,21 @@ aggregate_vector_icons("omnibox_vector_icons") {

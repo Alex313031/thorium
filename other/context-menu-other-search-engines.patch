@@ -51,7 +51,7 @@ index 691b776eb8a5a..1766fe3f51973 100644
        "//content/public/browser",
        "//content/public/common:buildflags",
 diff --git a/chrome/browser/renderer_context_menu/render_view_context_menu.cc b/chrome/browser/renderer_context_menu/render_view_context_menu.cc
-index 4a97c27cf7d10..82c55f6d2f3e6 100644
+index 6fb977c93a5d6..3ab412b75a6ca 100644
 --- a/chrome/browser/renderer_context_menu/render_view_context_menu.cc
 +++ b/chrome/browser/renderer_context_menu/render_view_context_menu.cc
 @@ -8,16 +8,19 @@
@@ -159,7 +159,7 @@ index 4a97c27cf7d10..82c55f6d2f3e6 100644
    if (id >= IDC_CONTENT_CONTEXT_PROTOCOL_HANDLER_FIRST &&
        id <= IDC_CONTENT_CONTEXT_PROTOCOL_HANDLER_LAST) {
      return IDC_CONTENT_CONTEXT_PROTOCOL_HANDLER_FIRST;
-@@ -1190,6 +1220,12 @@ RenderViewContextMenu::~RenderViewContextMenu() = default;
+@@ -1197,6 +1227,12 @@ RenderViewContextMenu::~RenderViewContextMenu() = default;
  
  void RenderViewContextMenu::MenuClosed(ui::SimpleMenuModel* source) {
    if (source == &menu_model_) {
@@ -172,7 +172,7 @@ index 4a97c27cf7d10..82c55f6d2f3e6 100644
      if (glic_item_shown_) {
        RecordGlicWebContentsContextMenuResult(
            GetProfile(), GetGlicWebContentsContextToken(params_),
-@@ -3148,6 +3184,7 @@ void RenderViewContextMenu::AppendSearchProvider() {
+@@ -3172,6 +3208,7 @@ void RenderViewContextMenu::AppendSearchProvider() {
                      : vector_icons::kSearchChromeRefreshOldIcon,
                  ui::kColorMenuIcon, kTabMenuIconSize));
        }
@@ -180,7 +180,7 @@ index 4a97c27cf7d10..82c55f6d2f3e6 100644
      }
    } else {
      if ((selection_navigation_url_ != params_.link_url) &&
-@@ -3161,6 +3198,221 @@ void RenderViewContextMenu::AppendSearchProvider() {
+@@ -3185,6 +3222,221 @@ void RenderViewContextMenu::AppendSearchProvider() {
    }
  }
  
@@ -402,7 +402,7 @@ index 4a97c27cf7d10..82c55f6d2f3e6 100644
  void RenderViewContextMenu::AppendSpellingAndSearchSuggestionItems() {
    const bool use_spelling = !IsRunningInForcedAppMode();
    if (use_spelling) {
-@@ -3635,6 +3887,36 @@ bool RenderViewContextMenu::IsCommandIdEnabled(int id) const {
+@@ -3663,6 +3915,36 @@ bool RenderViewContextMenu::IsCommandIdEnabled(int id) const {
    bool isolated_mode_enabled =
        enterprise_isolated_mode::IsolatedModeReplacesIncognito(GetProfile());
  
@@ -439,7 +439,7 @@ index 4a97c27cf7d10..82c55f6d2f3e6 100644
    switch (id) {
      case IDC_BACK:
        return embedder_web_contents_->GetController().CanGoBack();
-@@ -3982,6 +4264,14 @@ void RenderViewContextMenu::ExecuteCommand(int id, int event_flags) {
+@@ -4010,6 +4292,14 @@ void RenderViewContextMenu::ExecuteCommand(int id, int event_flags) {
    }
    command_executed_ = true;
  
@@ -454,7 +454,7 @@ index 4a97c27cf7d10..82c55f6d2f3e6 100644
    // Process extension menu items.
    if (ContextMenuMatcher::IsExtensionsCustomCommandId(id)) {
      RenderFrameHost* render_frame_host = GetRenderFrameHost();
-@@ -4456,38 +4746,7 @@ void RenderViewContextMenu::ExecuteCommand(int id, int event_flags) {
+@@ -4484,38 +4774,7 @@ void RenderViewContextMenu::ExecuteCommand(int id, int event_flags) {
            /*initiator=*/{}, disposition, ui::PAGE_TRANSITION_LINK,
            /*extra_headers=*/std::string(), /*started_from_context_menu=*/true);
  

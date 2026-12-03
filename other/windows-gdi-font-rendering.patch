@@ -1,8 +1,8 @@
 diff --git a/chrome/browser/about_flags.cc b/chrome/browser/about_flags.cc
-index 2715986ae5150..500f756115c86 100644
+index 75e704125331c..747315101da2d 100644
 --- a/chrome/browser/about_flags.cc
 +++ b/chrome/browser/about_flags.cc
-@@ -8495,6 +8495,12 @@ const FeatureEntry kFeatureEntries[] = {
+@@ -8534,6 +8534,12 @@ const FeatureEntry kFeatureEntries[] = {
       flag_descriptions::kForceHighPerformanceGPUDescription, kOsWin,
       SINGLE_VALUE_TYPE(switches::kForceHighPerformanceGPU)},
  
@@ -37,10 +37,10 @@ index 04619a6fdccc7..a3c85bcaa7ac6 100644
        local_state->GetInteger(prefs::kDynamicCodeSettings) ==
            /*EnabledForBrowser=*/1) {
 diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/chrome_content_browser_client.cc
-index c53fb58beddbc..cea7e9f5b8dde 100644
+index 18a68bbada2ba..cfd87c0bb47d9 100644
 --- a/chrome/browser/chrome_content_browser_client.cc
 +++ b/chrome/browser/chrome_content_browser_client.cc
-@@ -5551,7 +5551,10 @@ bool ChromeContentBrowserClient::PreSpawnChild(
+@@ -5565,7 +5565,10 @@ bool ChromeContentBrowserClient::PreSpawnChild(
  
    switch (sandbox_type) {
      case sandbox::mojom::Sandbox::kRenderer:
@@ -53,10 +53,10 @@ index c53fb58beddbc..cea7e9f5b8dde 100644
      case sandbox::mojom::Sandbox::kNetwork:
        enforce_code_integrity = base::FeatureList::IsEnabled(
 diff --git a/chrome/browser/flag-metadata.json b/chrome/browser/flag-metadata.json
-index 0ba0de9d7469e..260c2f83928bc 100644
+index e8ed4adb86f73..53f5886fc60c8 100644
 --- a/chrome/browser/flag-metadata.json
 +++ b/chrome/browser/flag-metadata.json
-@@ -5392,6 +5392,11 @@
+@@ -5402,6 +5402,11 @@
      "owners": [ "zmin@chromium.org", "krakhotin@google.com" ],
      "expiry_milestone": 161
    },
@@ -69,10 +69,10 @@ index 0ba0de9d7469e..260c2f83928bc 100644
      "name": "force-high-performance-gpu",
      "owners": [ "petermcneeley@google.com", "fbeaufort@google.com"],
 diff --git a/chrome/browser/flag_descriptions.h b/chrome/browser/flag_descriptions.h
-index 7646dc31ba489..2bfa3d1086845 100644
+index 5f43cdd693e05..4262ef7230ae5 100644
 --- a/chrome/browser/flag_descriptions.h
 +++ b/chrome/browser/flag_descriptions.h
-@@ -4975,6 +4975,13 @@ inline constexpr char kForceHighPerformanceGPUDescription[] =
+@@ -4981,6 +4981,13 @@ inline constexpr char kForceHighPerformanceGPUDescription[] =
      "Forces use of high performance GPU if available. Warning: this flag may "
      "increase power consumption leading to shorter battery time.";
  
@@ -87,10 +87,10 @@ index 7646dc31ba489..2bfa3d1086845 100644
  inline constexpr char kUiPartialSwapDescription[] =
      "Sets partial swap behavior.";
 diff --git a/content/browser/renderer_host/render_process_host_impl.cc b/content/browser/renderer_host/render_process_host_impl.cc
-index 7baee04cc1382..25820fb6e9847 100644
+index 723f671cbe347..98c5e90dff54b 100644
 --- a/content/browser/renderer_host/render_process_host_impl.cc
 +++ b/content/browser/renderer_host/render_process_host_impl.cc
-@@ -3863,6 +3863,16 @@ void RenderProcessHostImpl::AppendRendererCommandLine(
+@@ -3869,6 +3869,16 @@ void RenderProcessHostImpl::AppendRendererCommandLine(
        *base::CommandLine::ForCurrentProcess();
    PropagateBrowserCommandLineToRenderer(browser_command_line, command_line);
  

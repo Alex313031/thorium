@@ -1,5 +1,5 @@
 diff --git a/chrome/app/chrome_main_delegate.cc b/chrome/app/chrome_main_delegate.cc
-index 79b98504e922e..abc4637966a4f 100644
+index 7d9560b0eb73c..06c49279e7c26 100644
 --- a/chrome/app/chrome_main_delegate.cc
 +++ b/chrome/app/chrome_main_delegate.cc
 @@ -852,6 +852,15 @@ void InitLogging(const std::string& process_type) {

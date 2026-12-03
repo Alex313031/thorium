@@ -32,7 +32,7 @@ LOCALE_CONSUMER_INPUTS = {
     "base/i18n/win/preferred_languages.cc": "c36ae420d91385b5d89de382235fa6411cec480043906e050a1bd236f62ba7e0",
     "base/win/legacy_locale.h": "-",
     "chrome/installer/mini_installer/BUILD.gn": "28565aef0e6a332e57bd63ce0acb1856373714f4a6a25ed2fea26f81eca2729e",
-    "chrome/installer/mini_installer/mini_installer.cc": "2155c6f77ad141251b01375b9b122dc3a5dca31c454db433f6e7c8113494d235",
+    "chrome/installer/mini_installer/mini_installer.cc": "b2abe6cec24138e98dc33222ea623e5e808df359f705f8a51ac5d8e05a40d7a1",
     "chrome/installer/mini_installer/mini_installer_localization.cc": "29e7bdbb6d6a1aa2473134d1aa9888f93b6cd10976fbf6afd6e329948a0dd4bd",
     "content/browser/sandbox_support_win_impl.cc": "78c2d8e88f318eeb5f173e1e6383d83795d73dac7620d3a3b11b775945b79aa0",
     "third_party/blink/renderer/platform/text/locale_win.cc": "6d76efdd6d5f2130e19885ca0cbbcedd16b86f898e8ccbeccb97aa17757579a4",
@@ -149,21 +149,24 @@ def load_donors(directory):
     return patches
 
 
+def patch_sections(root, patch, data):
+    for section in re.split(rb"(?m)(?=^diff --git )", data):
+        if not section.startswith(b"diff --git "):
+            continue
+        # Binary Git diffs have only the diff --git path header.
+        match = (re.search(rb"(?m)^\+\+\+ b/([^\r\n\t]+)", section)
+                 or re.search(rb"(?m)^--- a/([^\r\n\t]+)", section)
+                 or re.match(rb"diff --git a/.+? b/([^\r\n]+)", section))
+        if not match:
+            raise ValueError(f"missing path in {patch.name}")
+        yield (PurePosixPath(root) / match[1].decode()).as_posix(), section
+
+
 def apply_layer(stage, patches, pending, states, *, rework):
     for root, patch, data in patches:
-        sections = re.split(rb"(?m)(?=^diff --git )", data)
         selected = []
         total = 0
-        for section in sections:
-            if not section.startswith(b"diff --git "):
-                continue
-            # Binary Git diffs have only the diff --git path header.
-            match = (re.search(rb"(?m)^\+\+\+ b/([^\r\n\t]+)", section)
-                     or re.search(rb"(?m)^--- a/([^\r\n\t]+)", section)
-                     or re.match(rb"diff --git a/.+? b/([^\r\n]+)", section))
-            if not match:
-                raise ValueError(f"missing path in {patch.name}")
-            name = (PurePosixPath(root) / match[1].decode()).as_posix()
+        for name, section in patch_sections(root, patch, data):
             if name not in states:
                 raise ValueError(f"{patch.name}: unrecorded target {name}")
             total += 1

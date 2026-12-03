@@ -1,5 +1,5 @@
 diff --git a/chrome/app/chrome_main_delegate.cc b/chrome/app/chrome_main_delegate.cc
-index 93b123e6ab97d..79b98504e922e 100644
+index 97eebeea31ecb..7d9560b0eb73c 100644
 --- a/chrome/app/chrome_main_delegate.cc
 +++ b/chrome/app/chrome_main_delegate.cc
 @@ -6,6 +6,7 @@

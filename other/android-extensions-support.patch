@@ -390,7 +390,7 @@ index 2aae36a00e022..e2aa8afb964f4 100644
                          buildLauncherShortcut(
                                  DYNAMIC_OPEN_NEW_WINDOW_ID,
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/app/ChromeActivity.java b/chrome/android/java/src/org/chromium/chrome/browser/app/ChromeActivity.java
-index f86cf7a03b892..c18f3119c1962 100644
+index 9ff37ae370efb..fbc48af84498e 100644
 --- a/chrome/android/java/src/org/chromium/chrome/browser/app/ChromeActivity.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/app/ChromeActivity.java
 @@ -2415,7 +2415,7 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
@@ -823,10 +823,10 @@ index b24ad05d9e50c..3b6d8ff971903 100644
                  && mPrefsManager.readBoolean(
                          ChromePreferenceKeys.TAB_DECLUTTER_ARCHIVE_DUPLICATE_TABS_ENABLED,
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedAppMenuPropertiesDelegate.java b/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedAppMenuPropertiesDelegate.java
-index b1da848800e74..5e34bd3bfa5f5 100644
+index e989c8971a52b..e79146f66d6a2 100644
 --- a/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedAppMenuPropertiesDelegate.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedAppMenuPropertiesDelegate.java
-@@ -1175,7 +1175,7 @@ public class TabbedAppMenuPropertiesDelegate extends AppMenuPropertiesDelegateIm
+@@ -1182,7 +1182,7 @@ public class TabbedAppMenuPropertiesDelegate extends AppMenuPropertiesDelegateIm
          boolean isPdf =
                  currentTab.isNativePage() && assumeNonNull(currentTab.getNativePage()).isPdf();
          return isPdf
@@ -836,7 +836,7 @@ index b1da848800e74..5e34bd3bfa5f5 100644
  
      private ListItem buildPrintItem(Tab currentTab) {
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedRootUiCoordinator.java b/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedRootUiCoordinator.java
-index ea19432596527..5c09416b22707 100644
+index e18d1582c5513..703e684f28de5 100644
 --- a/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedRootUiCoordinator.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedRootUiCoordinator.java
 @@ -1370,7 +1370,7 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
@@ -875,10 +875,10 @@ index 4de5939da4eda..67e362b878aaf 100644
                                                          selectionDropdownMenuDelegate,
                                                          mTabModelSelector,
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ui/RootUiCoordinator.java b/chrome/android/java/src/org/chromium/chrome/browser/ui/RootUiCoordinator.java
-index 2f64fe2e3b3dc..86bec96b0840e 100644
+index 9d4918a9b4671..6b5ba32b94ce6 100644
 --- a/chrome/android/java/src/org/chromium/chrome/browser/ui/RootUiCoordinator.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/ui/RootUiCoordinator.java
-@@ -1466,7 +1466,7 @@ public class RootUiCoordinator
+@@ -1467,7 +1467,7 @@ public class RootUiCoordinator
  
          // Temporarily disable LinkHoverStatusBar on non-desktop devices.
          // TODO(b/542488395): Enable this on non-desktop devices.
@@ -944,7 +944,7 @@ index 26c3a282aa7f8..79d2e80e87f19 100644
            <structure type="chrome_scaled_image" name="IDR_WEBSTORE_ICON" file="google_chrome/webstore_icon.png" />
            <structure type="chrome_scaled_image" name="IDR_WEBSTORE_ICON_16" file="google_chrome/webstore_icon_16.png" />
 diff --git a/chrome/browser/BUILD.gn b/chrome/browser/BUILD.gn
-index decc702e4fdd6..73f27637ecf0c 100644
+index 726b20c651f2c..f624de737f1c6 100644
 --- a/chrome/browser/BUILD.gn
 +++ b/chrome/browser/BUILD.gn
 @@ -1661,7 +1661,7 @@ source_set("core") {
@@ -975,7 +975,7 @@ index decc702e4fdd6..73f27637ecf0c 100644
        "//chrome/browser/ui/android/extensions",
        "//chrome/browser/ui/android/extensions/browser_window_helper/internal",
 diff --git a/chrome/browser/about_flags.cc b/chrome/browser/about_flags.cc
-index ccec735d2f8ab..2715986ae5150 100644
+index 64bd241465df3..75e704125331c 100644
 --- a/chrome/browser/about_flags.cc
 +++ b/chrome/browser/about_flags.cc
 @@ -399,6 +399,10 @@
@@ -989,7 +989,7 @@ index ccec735d2f8ab..2715986ae5150 100644
  #if BUILDFLAG(ENABLE_PDF)
  #include "pdf/pdf_features.h"
  #endif
-@@ -7953,7 +7957,7 @@ const FeatureEntry kFeatureEntries[] = {
+@@ -7992,7 +7996,7 @@ const FeatureEntry kFeatureEntries[] = {
  
      {"settings-in-tab", flag_descriptions::kSettingsInTabName,
       flag_descriptions::kSettingsInTabDescription, kOsAndroid,
@@ -998,7 +998,7 @@ index ccec735d2f8ab..2715986ae5150 100644
       FEATURE_VALUE_TYPE(chrome::android::kSettingsInTabDesktop)},
  #else
       FEATURE_VALUE_TYPE(chrome::android::kSettingsInTab)},
-@@ -9221,6 +9225,13 @@ const FeatureEntry kFeatureEntries[] = {
+@@ -9260,6 +9264,13 @@ const FeatureEntry kFeatureEntries[] = {
           extensions_features::kBackForwardCacheForComponentExtensionFrames)},
  #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
  
@@ -1012,7 +1012,7 @@ index ccec735d2f8ab..2715986ae5150 100644
  #if BUILDFLAG(ENABLE_EXTENSIONS)
      {"api-contextual-tasks-private",
       flag_descriptions::kApiContextualTasksPrivateName,
-@@ -14059,11 +14070,11 @@ const FeatureEntry kFeatureEntries[] = {
+@@ -14118,11 +14129,11 @@ const FeatureEntry kFeatureEntries[] = {
       FEATURE_VALUE_TYPE(chrome::android::kDesktopAndroidFilePickerForMedia)},
  #endif
  
@@ -1026,7 +1026,7 @@ index ccec735d2f8ab..2715986ae5150 100644
  
      {"browsing-history-improved-hostname-suffix-matching",
       flag_descriptions::kBrowsingHistoryImprovedHostnameSuffixMatchingName,
-@@ -14268,13 +14279,13 @@ const FeatureEntry kFeatureEntries[] = {
+@@ -14327,13 +14338,13 @@ const FeatureEntry kFeatureEntries[] = {
       FEATURE_VALUE_TYPE(features::kReadAnythingSendFeedback)},
  #endif
  
@@ -1502,10 +1502,10 @@ index 9e5ff58848ee4..f34bdf1bd364d 100644
  
  }  // namespace chrome::internal
 diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/chrome_content_browser_client.cc
-index d93c83186c95d..c53fb58beddbc 100644
+index bdf3b26fe32b9..18a68bbada2ba 100644
 --- a/chrome/browser/chrome_content_browser_client.cc
 +++ b/chrome/browser/chrome_content_browser_client.cc
-@@ -4382,7 +4382,7 @@ base::OnceClosure ChromeContentBrowserClient::SelectClientCertificate(
+@@ -4396,7 +4396,7 @@ base::OnceClosure ChromeContentBrowserClient::SelectClientCertificate(
      // TODO(wenz): This should instead proceed with the selected certificate
      // when there are matching certificates in the OS.
  #if BUILDFLAG(ENABLE_EXTENSIONS) && \
@@ -1514,7 +1514,7 @@ index d93c83186c95d..c53fb58beddbc 100644
      if (matching_certificates.empty() && nonmatching_certificates.empty()) {
        extensions::ProcessMap* process_map =
            extensions::ProcessMap::Get(profile);
-@@ -4750,7 +4750,7 @@ void ChromeContentBrowserClient::OverrideWebPreferences(
+@@ -4764,7 +4764,7 @@ void ChromeContentBrowserClient::OverrideWebPreferences(
  // Fill font preferences. These are not registered on Android unless we're built
  // with extensions (the chrome.fontSettings API can change these).
  // - http://crbug.com/40337093, http://crbug.com/41304476.
@@ -1610,7 +1610,7 @@ index bf6855c8b07bb..fff80900ed3c9 100644
    // can disable UI updates.
    // TODO(crbug.com/459823225): Expand the IsDangerous() check to other
 diff --git a/chrome/browser/extensions/BUILD.gn b/chrome/browser/extensions/BUILD.gn
-index 6f019132d9a5b..60da0db90f84e 100644
+index 10168a24552b0..25a7971000a40 100644
 --- a/chrome/browser/extensions/BUILD.gn
 +++ b/chrome/browser/extensions/BUILD.gn
 @@ -712,7 +712,7 @@ source_set("extensions") {
@@ -1920,7 +1920,7 @@ index 80f75b5e7c4c3..432486c4ef6a0 100644
        base::android::device_info::is_automotive() ||
        base::android::device_info::is_xr()) {
 diff --git a/chrome/browser/flag_descriptions.h b/chrome/browser/flag_descriptions.h
-index 1cf3dbe023f86..7646dc31ba489 100644
+index 2387aeeecb877..5f43cdd693e05 100644
 --- a/chrome/browser/flag_descriptions.h
 +++ b/chrome/browser/flag_descriptions.h
 @@ -2771,6 +2771,10 @@ inline constexpr char kExtensionInstallSiteAccessOptionsDescription[] =
@@ -1935,10 +1935,10 @@ index 1cf3dbe023f86..7646dc31ba489 100644
      "Extensions Menu Access Control";
  inline constexpr char kExtensionsMenuAccessControlDescription[] =
 diff --git a/chrome/browser/flags/android/chrome_feature_list.cc b/chrome/browser/flags/android/chrome_feature_list.cc
-index 49c50c04cd613..e7c673a9e1f9e 100644
+index aacd23bb17100..a402686ab6fff 100644
 --- a/chrome/browser/flags/android/chrome_feature_list.cc
 +++ b/chrome/browser/flags/android/chrome_feature_list.cc
-@@ -1048,7 +1048,7 @@ BASE_FEATURE(kUseAppTaskForCustomTabActivation, base::FEATURE_ENABLED_BY_DEFAULT
+@@ -1049,7 +1049,7 @@ BASE_FEATURE(kUseAppTaskForCustomTabActivation, base::FEATURE_ENABLED_BY_DEFAULT
  BASE_FEATURE(kUsePLinkInHelp, base::FEATURE_ENABLED_BY_DEFAULT);
  BASE_FEATURE(kUseWebUiBookmarksAndroid, base::FEATURE_DISABLED_BY_DEFAULT);
  BASE_FEATURE(kUseWebUiNtp3PDSE, base::FEATURE_DISABLED_BY_DEFAULT);
@@ -1947,7 +1947,7 @@ index 49c50c04cd613..e7c673a9e1f9e 100644
  BASE_FEATURE(kUserEducationAggressivelyCooldownIphs, base::FEATURE_DISABLED_BY_DEFAULT);
  BASE_FEATURE(kUserEducationBlueBubbleCooldownGroup, base::FEATURE_DISABLED_BY_DEFAULT);
  BASE_FEATURE(kUserEducationEnterprisePolicy, base::FEATURE_DISABLED_BY_DEFAULT);
-@@ -1063,7 +1063,7 @@ BASE_FEATURE(kWebAppShortEdgesCutoutMode, base::FEATURE_DISABLED_BY_DEFAULT);
+@@ -1064,7 +1064,7 @@ BASE_FEATURE(kWebAppShortEdgesCutoutMode, base::FEATURE_DISABLED_BY_DEFAULT);
  // Shows only the remote device name on the Android notification instead of
  // a descriptive text.
  BASE_FEATURE(kWebOtpCrossDeviceSimpleString, base::FEATURE_DISABLED_BY_DEFAULT);
@@ -1957,10 +1957,10 @@ index 49c50c04cd613..e7c673a9e1f9e 100644
  // go/keep-sorted end
  // BASE_FEATURE_END
 diff --git a/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java b/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
-index 8a7506d28e7c9..dde2e800b33be 100644
+index d5d8cc64fba2f..f999abcaf7c2b 100644
 --- a/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
 +++ b/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
-@@ -1042,7 +1042,10 @@ public abstract class ChromeFeatureList {
+@@ -1043,7 +1043,10 @@ public abstract class ChromeFeatureList {
      public static final CachedFlag sAndroidMultiprofile =
              newCachedFlag(ANDROID_MULTIPROFILE, false, /* defaultValueInTests= */ false);
      public static final CachedFlag sAndroidOpenIncognitoAsWindow =
@@ -1972,7 +1972,7 @@ index 8a7506d28e7c9..dde2e800b33be 100644
      public static final CachedFlag sAndroidOpenIncognitoAsWindowRestrictions =
              newCachedFlag(ANDROID_OPEN_INCOGNITO_AS_WINDOW_RESTRICTIONS, true);
      public static final CachedFlag sAndroidPageInfoAsAppMenuItem =
-@@ -1192,7 +1195,8 @@ public abstract class ChromeFeatureList {
+@@ -1193,7 +1196,8 @@ public abstract class ChromeFeatureList {
      public static final CachedFlag sCctTabModalDialog = newCachedFlag(CCT_TAB_MODAL_DIALOG, true);
      public static final CachedFlag sCctTabResumption = newCachedFlag(CCT_TAB_RESUMPTION, false);
      public static final CachedFlag sChromeNativeUrlOverriding =
@@ -1982,7 +1982,7 @@ index 8a7506d28e7c9..dde2e800b33be 100644
      public static final CachedFlag sClampAutomotiveScaling =
              newCachedFlag(CLAMP_AUTOMOTIVE_SCALING, true);
      public static final CachedFlag sClankOmniboxMinimization =
-@@ -1283,7 +1287,7 @@ public abstract class ChromeFeatureList {
+@@ -1284,7 +1288,7 @@ public abstract class ChromeFeatureList {
      public static final CachedFlag sEnableAndroidSidePanel =
              newCachedFlag(
                      ENABLE_ANDROID_SIDE_PANEL,
@@ -1991,7 +1991,7 @@ index 8a7506d28e7c9..dde2e800b33be 100644
                      // In http://crrev.com/c/7689838, "defaultValueInTests" was set to
                      // true for testing purposes. Detailed reasons are in that CL's commit message.
                      //
-@@ -1534,7 +1538,7 @@ public abstract class ChromeFeatureList {
+@@ -1535,7 +1539,7 @@ public abstract class ChromeFeatureList {
              newCachedFlag(USE_WEB_UI_BOOKMARKS_ANDROID, /* defaultValue= */ false);
      public static final CachedFlag sUseWebUiNtp3PDSE = newCachedFlag(USE_WEB_UI_NTP_3P_DSE, false);
      public static final CachedFlag sUseWebUiNtpAndroid =
@@ -2000,7 +2000,7 @@ index 8a7506d28e7c9..dde2e800b33be 100644
      public static final CachedFlag sVirtualKeyboardResizesContentTransientOvershootFix =
              newCachedFlag(VIRTUAL_KEYBOARD_RESIZES_CONTENT_TRANSIENT_OVERSHOOT_FIX, true);
      public static final CachedFlag sVirtualKeyboardTransientInnerHeightFix =
-@@ -1547,7 +1551,7 @@ public abstract class ChromeFeatureList {
+@@ -1548,7 +1552,7 @@ public abstract class ChromeFeatureList {
                      /* defaultValue= */ false,
                      /* defaultValueInTests= */ true);
      public static final CachedFlag sWebUiAndroidTheming =
@@ -2334,10 +2334,10 @@ index e354b34de1972..c35a7696e7de9 100644
        "discards:resources",
        "management:resources",
 diff --git a/chrome/browser/resources/contextual_tasks/app.ts b/chrome/browser/resources/contextual_tasks/app.ts
-index 96f109a6caf03..8ddf351b4cd22 100644
+index 0b14eaa5c74ed..d9b24210ab112 100644
 --- a/chrome/browser/resources/contextual_tasks/app.ts
 +++ b/chrome/browser/resources/contextual_tasks/app.ts
-@@ -413,7 +413,7 @@ export class ContextualTasksAppElement extends ContextualTasksAppElementBase {
+@@ -416,7 +416,7 @@ export class ContextualTasksAppElement extends ContextualTasksAppElementBase {
    // Whether the composebox jump fix is enabled. This fix hides the composebox
    // until the server gives the embedded page gives the initial bounds for the
    // composebox.
@@ -2346,7 +2346,7 @@ index 96f109a6caf03..8ddf351b4cd22 100644
    private enableComposeboxJumpFix_: boolean =
        loadTimeData.getBoolean('enableComposeboxJumpFix');
    // </if>
-@@ -865,7 +865,7 @@ export class ContextualTasksAppElement extends ContextualTasksAppElementBase {
+@@ -870,7 +870,7 @@ export class ContextualTasksAppElement extends ContextualTasksAppElementBase {
            }
          });
  
@@ -2355,7 +2355,7 @@ index 96f109a6caf03..8ddf351b4cd22 100644
      this.isDomContentLoaded_ = true;
      if (this.isInitialFrameLoad_ && this.isZeroState_) {
        this.playZeroStateAnimations_();
-@@ -1118,7 +1118,7 @@ export class ContextualTasksAppElement extends ContextualTasksAppElementBase {
+@@ -1123,7 +1123,7 @@ export class ContextualTasksAppElement extends ContextualTasksAppElementBase {
      this.updateBasicModeAfterNavigation();
      this.maybeOnThreadFrameTopLevelNavigation(ev.url);
  
@@ -2364,7 +2364,7 @@ index 96f109a6caf03..8ddf351b4cd22 100644
      // On standard mobile Android phones, since guest-to-host script
      // communication is not supported, must set isDomContentLoaded_ on
      // loadcommit rather than waiting for a domContentLoaded message.
-@@ -1397,7 +1397,7 @@ export class ContextualTasksAppElement extends ContextualTasksAppElementBase {
+@@ -1402,7 +1402,7 @@ export class ContextualTasksAppElement extends ContextualTasksAppElementBase {
      // forcedcomposeboxBounds are set. No-op if the feature flag is not enabled.
      // On standard mobile Android, since we have no guest-to-host script
      // communication the bounds will never be set, so we must not hide the composebox.
@@ -3094,10 +3094,10 @@ index 13d5c603839f8..bb4f4872cadd7 100644
                                              SigninFeatures.SIGN_OUT_DELETES_BROWSING_DATA);
                      boolean offerDataDeletionChoice = showConfirmDialog;
 diff --git a/chrome/browser/ui/android/strings/android_chrome_strings.grd b/chrome/browser/ui/android/strings/android_chrome_strings.grd
-index 709823368c290..25fae06ede193 100644
+index 667ad8eef2d0f..f263e16929557 100644
 --- a/chrome/browser/ui/android/strings/android_chrome_strings.grd
 +++ b/chrome/browser/ui/android/strings/android_chrome_strings.grd
-@@ -6012,6 +6012,18 @@ To change this setting, <ph name="BEGIN_LINK">BEGIN_LINK</ph>delete the Chrome d
+@@ -6015,6 +6015,18 @@ To change this setting, <ph name="BEGIN_LINK">BEGIN_LINK</ph>delete the Chrome d
        <message name="IDS_STORAGE_MANAGEMENT_CLEAR_ALL_DATA_BUTTON" desc="Text on the button to clear all Chrome data. [CHAR_LIMIT=30]">
          Clear All Data
        </message>
@@ -3672,10 +3672,10 @@ index 631fbe8903872..8cc86ffa2a3b1 100644
          "$root_gen_dir/chrome/ai_overlay_dialog_untrusted_resources.pak",
          "$root_gen_dir/chrome/discards_resources.pak",
 diff --git a/chrome/common/chrome_features.cc b/chrome/common/chrome_features.cc
-index fcfd759fc1c8c..1ba1015ac768e 100644
+index 7ec93c49ea51a..0843a4bf0a5d0 100644
 --- a/chrome/common/chrome_features.cc
 +++ b/chrome/common/chrome_features.cc
-@@ -979,7 +979,7 @@ extern const base::FeatureParam<std::string> kGlicCaaGuestRedirectPatterns{
+@@ -972,7 +972,7 @@ extern const base::FeatureParam<std::string> kGlicCaaGuestRedirectPatterns{
      "https://access.workspace.google.com https://admin.google.com "
      "https://accounts.google.com/info/servicerestricted"};
  
@@ -4471,10 +4471,10 @@ index b7c475193f3a1..be8743d2ac421 100644
    base::ObserverList<TestVersionObserver> test_version_observers_;
  
 diff --git a/content/browser/service_worker/service_worker_version.cc b/content/browser/service_worker/service_worker_version.cc
-index 8889ecb513642..cc90c428b37cd 100644
+index 47f5dc4add335..152e14ddd90e2 100644
 --- a/content/browser/service_worker/service_worker_version.cc
 +++ b/content/browser/service_worker/service_worker_version.cc
-@@ -463,12 +463,12 @@ void ServiceWorkerVersion::SetStatus(Status status) {
+@@ -473,12 +473,12 @@ void ServiceWorkerVersion::SetStatus(Status status) {
            registration_id_, has_hid_event_handlers_);
      }
  
@@ -5009,10 +5009,10 @@ index dfbebab88013e..5badaedaee954 100644
    # Enable experimental Graphite Vulkan backend.
    skia_use_graphite_vulkan =
 diff --git a/third_party/blink/common/features.cc b/third_party/blink/common/features.cc
-index d8719a603c90d..7714b907b1bc9 100644
+index caa726cb1e8ec..44acff70f72f4 100644
 --- a/third_party/blink/common/features.cc
 +++ b/third_party/blink/common/features.cc
-@@ -2236,7 +2236,7 @@ BASE_FEATURE(kStopInBackground,
+@@ -2240,7 +2240,7 @@ BASE_FEATURE(kStopInBackground,
  // b/248036988 - Disable this for Chromecast on Android builds to prevent apps
  // that play audio in the background from stopping.
  #if BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CAST_ANDROID) && \
@@ -5021,7 +5021,7 @@ index d8719a603c90d..7714b907b1bc9 100644
               base::FEATURE_ENABLED_BY_DEFAULT
  #else
               base::FEATURE_DISABLED_BY_DEFAULT
-@@ -2545,7 +2545,7 @@ bool IsFencedFramesEnabled() {
+@@ -2549,7 +2549,7 @@ bool IsFencedFramesEnabled() {
  // https://bugs.chromium.org/p/chromium/issues/detail?id=1335069#c3.
  bool IsMemoryPurgeOnBackgroundingEnabled() {
    return

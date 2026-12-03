@@ -1,5 +1,5 @@
 diff --git a/chrome/browser/BUILD.gn b/chrome/browser/BUILD.gn
-index 668ab11f76ac1..0517f8b0ca8fc 100644
+index 5386c5281d852..dbc1e5ff91d70 100644
 --- a/chrome/browser/BUILD.gn
 +++ b/chrome/browser/BUILD.gn
 @@ -1,4 +1,4 @@
@@ -18,7 +18,7 @@ index 668ab11f76ac1..0517f8b0ca8fc 100644
      "unexpire_flags.h",
      "universal_web_contents_observers.cc",
 diff --git a/chrome/browser/about_flags.cc b/chrome/browser/about_flags.cc
-index d43bca96444d9..a7ad3bff62575 100644
+index f714c4803dcae..be2d5a518b43b 100644
 --- a/chrome/browser/about_flags.cc
 +++ b/chrome/browser/about_flags.cc
 @@ -1,4 +1,4 @@
@@ -35,7 +35,7 @@ index d43bca96444d9..a7ad3bff62575 100644
  #include "components/password_manager/core/common/password_manager_features.h"
  #include "components/payments/core/features.h"
  #include "components/performance_manager/public/features.h"
-@@ -5328,11 +5329,16 @@ constexpr char kEnterpriseIsolatedModeInternalName[] =
+@@ -5362,11 +5363,16 @@ constexpr char kEnterpriseIsolatedModeInternalName[] =
      "force-enterprise-isolated-mode";
  
  // When adding a new choice, add it to the end of the list.

@@ -58,7 +58,7 @@ index e22886a51a3b9..b9feca6098cf7 100644
    return ui::ImageModel::FromVectorIcon(*icon_id, color);
  }
 diff --git a/chrome/browser/ui/color/chrome_color_mixer.cc b/chrome/browser/ui/color/chrome_color_mixer.cc
-index 709e3cee53f27..bae881d5f5955 100644
+index eaa12ebe7fd8b..423d9aa1d8e62 100644
 --- a/chrome/browser/ui/color/chrome_color_mixer.cc
 +++ b/chrome/browser/ui/color/chrome_color_mixer.cc
 @@ -423,8 +423,12 @@ void AddChromeColorMixer(ui::ColorProvider* provider,
@@ -76,7 +76,7 @@ index 709e3cee53f27..bae881d5f5955 100644
    mixer[kColorBookmarkDragImageBackground] = {ui::kColorAccent};
    mixer[kColorBookmarkDragImageCountBackground] = {ui::kColorAlertHighSeverity};
    mixer[kColorBookmarkDragImageCountForeground] =
-@@ -874,8 +878,12 @@ void AddChromeColorMixer(ui::ColorProvider* provider,
+@@ -872,8 +876,12 @@ void AddChromeColorMixer(ui::ColorProvider* provider,
    mixer[kColorAppMenuZoomSeparator] = {ui::kColorSysNeutralOutline};
    mixer[kColorToolbarCloseButtonBackgroundDefault] = {
        ui::kColorSysBaseContainer};
@@ -520,10 +520,10 @@ index 52d26ae7db69e..7c84d20cd8950 100644
        GetLayoutConstant(LayoutConstant::kTabVerticalPadding) +
            GetLayoutConstant(LayoutConstant::kTabStripPadding),
 diff --git a/chrome/browser/ui/ui_features.cc b/chrome/browser/ui/ui_features.cc
-index bf3fdc2ec5f58..7f3f43d6d0792 100644
+index 3956b9f466936..9ce50a51e504a 100644
 --- a/chrome/browser/ui/ui_features.cc
 +++ b/chrome/browser/ui/ui_features.cc
-@@ -152,12 +152,12 @@ BASE_FEATURE_PARAM(std::string,
+@@ -156,12 +156,12 @@ BASE_FEATURE_PARAM(std::string,
  BASE_FEATURE(kHistoryPageRefresh, base::FEATURE_DISABLED_BY_DEFAULT);
  
  bool IsTabStripDeclutterEnabled() {
@@ -538,7 +538,7 @@ index bf3fdc2ec5f58..7f3f43d6d0792 100644
           base::FeatureList::IsEnabled(kToolbarGlowUp);
  }
  
-@@ -174,22 +174,22 @@ bool IsToolbarGlowUpBookmarkEnabled() {
+@@ -178,22 +178,22 @@ bool IsToolbarGlowUpBookmarkEnabled() {
  }
  
  bool IsMenuSimplificationEnabled() {
@@ -565,7 +565,7 @@ index bf3fdc2ec5f58..7f3f43d6d0792 100644
            base::FeatureList::IsEnabled(kWebuiRefresh2026)) &&
           base::FeatureList::IsEnabled(kSettingsRefresh2026);
  }
-@@ -200,7 +200,7 @@ bool IsSettingsSearch2026Enabled() {
+@@ -204,7 +204,7 @@ bool IsSettingsSearch2026Enabled() {
  }
  
  bool IsHistoryPageRefreshEnabled() {
@@ -1316,10 +1316,10 @@ index bb6460de5b316..9e342e9f2de37 100644
      return false;
    }
 diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/browser/ui/views/location_bar/location_bar_view.cc
-index 4c8ba30f9b5d1..cf563c8d121cb 100644
+index a6921243f5286..90478d729c9fb 100644
 --- a/chrome/browser/ui/views/location_bar/location_bar_view.cc
 +++ b/chrome/browser/ui/views/location_bar/location_bar_view.cc
-@@ -182,6 +182,7 @@ int IncrementalMinimumWidth(const views::View* view) {
+@@ -183,6 +183,7 @@ int IncrementalMinimumWidth(const views::View* view) {
  
  // The padding between the content setting icons and other trailing decorations.
  constexpr int kContentSettingIntraItemPadding = 8;
@@ -1327,7 +1327,7 @@ index 4c8ba30f9b5d1..cf563c8d121cb 100644
  
  // Capsule dimensions and padding for the elevated page action toolbar.
  constexpr int kPageActionCapsuleEdgePadding = 2;
-@@ -239,38 +240,45 @@ LocationBarView::LocationBarView(BrowserWindowInterface* browser,
+@@ -240,38 +241,45 @@ LocationBarView::LocationBarView(BrowserWindowInterface* browser,
        });
    set_suppress_default_focus_handling();
    if (!is_popup_mode_) {
@@ -1405,7 +1405,7 @@ index 4c8ba30f9b5d1..cf563c8d121cb 100644
      views::InstallPillHighlightPathGenerator(this);
  
  #if BUILDFLAG(OS_LEVEL_GEOLOCATION_PERMISSION_SUPPORTED)
-@@ -340,10 +348,16 @@ void LocationBarView::Init() {
+@@ -341,10 +349,16 @@ void LocationBarView::Init() {
    const gfx::FontList& font_list = typography_provider.GetFont(
        CONTEXT_OMNIBOX_PRIMARY, views::style::STYLE_PRIMARY);
  
@@ -1426,7 +1426,7 @@ index 4c8ba30f9b5d1..cf563c8d121cb 100644
  
    auto location_icon_view =
        std::make_unique<LocationIconView>(omnibox_chip_font_list, this, this);
-@@ -511,7 +525,7 @@ void LocationBarView::Init() {
+@@ -519,7 +533,7 @@ void LocationBarView::Init() {
      page_action_items = page_actions::GetActivePageActionItems(*browser_);
    }
  
@@ -1435,7 +1435,7 @@ index 4c8ba30f9b5d1..cf563c8d121cb 100644
    const page_actions::PageActionViewParams page_action_params{
        .icon_size =
            GetLayoutConstant(LayoutConstant::kLocationBarTrailingIconSize),
-@@ -883,7 +897,10 @@ void LocationBarView::Layout(PassKey) {
+@@ -891,7 +905,10 @@ void LocationBarView::Layout(PassKey) {
  
    const bool show_overriding_permission_chip =
        permission_dashboard_view_->GetVisible() && !ShouldShowKeywordBubble();
@@ -1446,7 +1446,7 @@ index 4c8ba30f9b5d1..cf563c8d121cb 100644
      leading_decorations.AddDecoration(vertical_padding, location_height, false,
                                        0, /*intra_item_padding=*/0, icon_left,
                                        permission_dashboard_view_);
-@@ -953,7 +970,9 @@ void LocationBarView::Layout(PassKey) {
+@@ -961,7 +978,9 @@ void LocationBarView::Layout(PassKey) {
                            /*edge_padding=*/trailing_decorations_edge_padding);
    for (ContentSettingImageView* view :
         std::views::reverse(content_setting_views_)) {
@@ -1457,7 +1457,7 @@ index 4c8ba30f9b5d1..cf563c8d121cb 100644
      add_trailing_decoration(view, intra_item_padding,
                              /*edge_padding=*/trailing_decorations_edge_padding);
    }
-@@ -1234,13 +1253,21 @@ SkColor LocationBarView::GetIconLabelBubbleSurroundingForegroundColor() const {
+@@ -1242,13 +1261,21 @@ SkColor LocationBarView::GetIconLabelBubbleSurroundingForegroundColor() const {
    // fall back to the usual omnibox text color to ensure UI consistency.
    // In either case, all IconLabelBubbleViews situated within the location bar
    // will inherit the selected "surrounding foreground color".
@@ -1482,7 +1482,7 @@ index 4c8ba30f9b5d1..cf563c8d121cb 100644
    return 0xFF;
  }
  
-@@ -1476,7 +1503,8 @@ void LocationBarView::RefreshBackground() {
+@@ -1530,7 +1557,8 @@ void LocationBarView::RefreshBackground() {
      // focused.
      background_color_ =
          color_provider->GetColor(kColorOmniboxResultsBackground);
@@ -1492,7 +1492,7 @@ index 4c8ba30f9b5d1..cf563c8d121cb 100644
      // Under CR23 guidelines, if the Omnibox is unfocused, but still contains
      // in-progress user input, the background color matches the popup (unless
      // high-contrast mode is enabled).
-@@ -1486,6 +1514,16 @@ void LocationBarView::RefreshBackground() {
+@@ -1540,6 +1568,16 @@ void LocationBarView::RefreshBackground() {
    }
  
    SkColor border_color = SK_ColorTRANSPARENT;
@@ -1820,7 +1820,7 @@ index bb32b3f6b8acf..5990140377a40 100644
    const int resize_handle_left_margin = 2;
    SetProperty(views::kMarginsKey,
 diff --git a/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc b/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
-index 3203af342d317..686999ce4e113 100644
+index eb4c423198c59..60729ab0f3c72 100644
 --- a/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
 +++ b/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
 @@ -29,6 +29,7 @@
@@ -1858,7 +1858,7 @@ index 3203af342d317..686999ce4e113 100644
        // Don't round the top corners to avoid creating dead space between tabs.
        top_left_corner_radius = 0;
        top_right_corner_radius = 0;
-@@ -789,6 +790,10 @@ void HorizontalTabStyleViews::PaintTabBackgroundFill(
+@@ -782,6 +783,10 @@ void HorizontalTabStyleViews::PaintTabBackgroundFill(
      flags.setAntiAlias(true);
  
      flags.setColor(GetCurrentTabBackgroundColor(selection_state, false));
@@ -1869,7 +1869,7 @@ index 3203af342d317..686999ce4e113 100644
      canvas->DrawRect(gfx::ScaleToEnclosingRect(
                           delegate_->GetView()->GetLocalBounds(), scale),
                       flags);
-@@ -966,13 +971,13 @@ std::optional<SkPath> HorizontalTabStyleViews::GetPinnedPath(
+@@ -961,13 +966,13 @@ std::optional<SkPath> HorizontalTabStyleViews::GetPinnedPath(
    float bottom_right_corner_radius = content_corner_radius;
    float tab_height = GetLayoutConstant(LayoutConstant::kTabHeight) * scale;
  
@@ -2800,10 +2800,10 @@ index a2dae078ccbd3..0ecd33a3af66e 100644
    use_bubble_border = corner_radius > 0;
  }
 diff --git a/ui/views/controls/menu/menu_item_view.cc b/ui/views/controls/menu/menu_item_view.cc
-index c4f089baa971d..bec5da2003f29 100644
+index 2d366c27bd6b2..cc9d10df0c21d 100644
 --- a/ui/views/controls/menu/menu_item_view.cc
 +++ b/ui/views/controls/menu/menu_item_view.cc
-@@ -1894,11 +1894,13 @@ void MenuItemView::UpdateSelectionBasedState(bool paint_as_selected) {
+@@ -1896,11 +1896,13 @@ void MenuItemView::UpdateSelectionBasedState(bool paint_as_selected) {
                                     ? *submenu_arrow_color_id_
                                     : ui::kColorMenuIconDisabled)
              : ui::ColorVariant(colors.icon_color);

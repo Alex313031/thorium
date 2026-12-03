@@ -32,7 +32,7 @@ index 8d0bac3183299..b3c8bbf91a8b7 100644
  
  void TabGroupHeaderView::OnTabCountChanged() {
 diff --git a/chrome/browser/ui/views/tabs/common/tab_view.cc b/chrome/browser/ui/views/tabs/common/tab_view.cc
-index e49f31bb597ca..63497c7c45ed7 100644
+index be1f6790e2bfc..cd4bc61757398 100644
 --- a/chrome/browser/ui/views/tabs/common/tab_view.cc
 +++ b/chrome/browser/ui/views/tabs/common/tab_view.cc
 @@ -54,6 +54,7 @@
@@ -43,7 +43,7 @@ index e49f31bb597ca..63497c7c45ed7 100644
  #include "chrome/browser/ui/views/tabs/tab/tab_close_button.h"
  #include "chrome/browser/ui/views/tabs/tab/tab_icon.h"
  #include "chrome/browser/ui/views/tabs/tab/tab_title.h"
-@@ -957,6 +958,16 @@ void TabView::PaintChildren(const views::PaintInfo& info) {
+@@ -956,6 +957,16 @@ void TabView::PaintChildren(const views::PaintInfo& info) {
    View::PaintChildren(info);
  }
  
@@ -89,7 +89,7 @@ index ed9c2f434f47e..282d9ad868dce 100644
    void OnPaint(gfx::Canvas* canvas) override;
    void AddedToWidget() override;
 diff --git a/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.cc b/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.cc
-index 5b9120080a5d2..5dda53f22d42e 100644
+index b62b65e8e7b9f..d8c55a3a3e0e5 100644
 --- a/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.cc
 +++ b/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.cc
 @@ -299,6 +299,10 @@ bool TabHoverCardController::IsHoverCardShowingForTab(

@@ -70,7 +70,7 @@ index fc660c854fed3..7c8928b8b83b7 100644
    registry->RegisterBooleanPref(kGlicGeolocationEnabled, false);
    registry->RegisterBooleanPref(kGlicTabContextEnabled, false);
 diff --git a/chrome/browser/ui/omnibox/omnibox_next_features.cc b/chrome/browser/ui/omnibox/omnibox_next_features.cc
-index 6a59aed2a0845..a9276321eca18 100644
+index 615cfe3bd7486..a3604340aa8b2 100644
 --- a/chrome/browser/ui/omnibox/omnibox_next_features.cc
 +++ b/chrome/browser/ui/omnibox/omnibox_next_features.cc
 @@ -25,6 +25,7 @@
@@ -81,7 +81,7 @@ index 6a59aed2a0845..a9276321eca18 100644
  #include "components/omnibox/common/omnibox_features.h"
  #include "components/prefs/pref_service.h"
  #include "components/search/search.h"
-@@ -312,6 +313,14 @@ omnibox::NTPComposeboxConfig GetNTPComposeboxConfig() {
+@@ -320,6 +321,14 @@ omnibox::NTPComposeboxConfig GetNTPComposeboxConfig() {
  }
  
  bool ShouldShowAimContextMenuOption(Profile* profile) {
@@ -110,7 +110,7 @@ index 1f3b05e1e563c..605477d6e5801 100644
  const base::FeatureParam<std::string> kConfigParam(&kNtpComposebox,
                                                     "NtpComposeboxConfigParam",
 diff --git a/chrome/common/chrome_features.cc b/chrome/common/chrome_features.cc
-index 108c56d407856..bb45f0443c44d 100644
+index a0efb54186742..7ec93c49ea51a 100644
 --- a/chrome/common/chrome_features.cc
 +++ b/chrome/common/chrome_features.cc
 @@ -538,14 +538,7 @@ BASE_FEATURE(kGlicMessageFirstFre, base::FEATURE_DISABLED_BY_DEFAULT);
@@ -129,7 +129,7 @@ index 108c56d407856..bb45f0443c44d 100644
  
  BASE_FEATURE(kGlicBackgroundActuation, base::FEATURE_DISABLED_BY_DEFAULT);
  
-@@ -1059,7 +1052,7 @@ BASE_FEATURE(kGoogleChromeScheme, base::FEATURE_ENABLED_BY_DEFAULT);
+@@ -1064,7 +1057,7 @@ BASE_FEATURE(kGoogleChromeScheme, base::FEATURE_ENABLED_BY_DEFAULT);
  
  // Controls whether the Google Search AI Mode Workspace link (Connected Apps) is
  // shown in AI Settings. Acts as a killswitch.
@@ -191,7 +191,7 @@ index d9cc43fb19b27..33ffd9924b250 100644
  // Whether the on device service is launched after a delay on startup to log
  // metrics.
 diff --git a/components/search/ntp_features.cc b/components/search/ntp_features.cc
-index 94f68bf99641c..2cc5064524d9c 100644
+index 80efc290d47d9..dba8c420249e2 100644
 --- a/components/search/ntp_features.cc
 +++ b/components/search/ntp_features.cc
 @@ -24,11 +24,7 @@ BASE_FEATURE(kCustomizeChromeSidePanelExtensionsCard,

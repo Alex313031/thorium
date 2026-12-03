@@ -206,10 +206,10 @@ index 5d6f429c9adb0..ba87b98d8e633 100644
  }
  
 diff --git a/third_party/blink/renderer/core/exported/web_view_impl.cc b/third_party/blink/renderer/core/exported/web_view_impl.cc
-index 8b6b3aeceac6d..8dbe03c10b544 100644
+index 8f1bbc293b607..81a496d747b34 100644
 --- a/third_party/blink/renderer/core/exported/web_view_impl.cc
 +++ b/third_party/blink/renderer/core/exported/web_view_impl.cc
-@@ -1950,10 +1950,6 @@ void WebView::ApplyWebPreferences(const web_pref::WebPreferences& prefs,
+@@ -1997,10 +1997,6 @@ void WebView::ApplyWebPreferences(const web_pref::WebPreferences& prefs,
  
  #if BUILDFLAG(IS_WIN)
    RuntimeEnabledFeatures::SetMiddleClickAutoscrollEnabled(true);

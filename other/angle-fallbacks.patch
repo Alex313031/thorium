@@ -1,5 +1,5 @@
 diff --git a/chrome/browser/about_flags.cc b/chrome/browser/about_flags.cc
-index ac9ff09a79559..d43bca96444d9 100644
+index 5a8058465923b..f714c4803dcae 100644
 --- a/chrome/browser/about_flags.cc
 +++ b/chrome/browser/about_flags.cc
 @@ -608,6 +608,8 @@ const FeatureEntry::Choice kUseAngleChoicesWindows[] = {
@@ -12,10 +12,10 @@ index ac9ff09a79559..d43bca96444d9 100644
       gl::kANGLEImplementationD3D11WarpName}};
  #elif BUILDFLAG(IS_ANDROID)
 diff --git a/chrome/browser/flag_descriptions.h b/chrome/browser/flag_descriptions.h
-index 9c521986b1787..59226003a672d 100644
+index 34658c66118aa..f6bd9c57bc352 100644
 --- a/chrome/browser/flag_descriptions.h
 +++ b/chrome/browser/flag_descriptions.h
-@@ -7380,6 +7380,7 @@ inline constexpr char kUseAngleDescriptionWindows[] =
+@@ -7393,6 +7393,7 @@ inline constexpr char kUseAngleDescriptionWindows[] =
      "computers by default.";
  
  inline constexpr char kUseAngleD3D11[] = "D3D11";

@@ -1,5 +1,5 @@
 diff --git a/chrome/browser/ui/views/frame/browser_view.cc b/chrome/browser/ui/views/frame/browser_view.cc
-index 25179b5bbff2c..fbdabb9fcdffe 100644
+index f1e70f264ed16..ec8f65d269597 100644
 --- a/chrome/browser/ui/views/frame/browser_view.cc
 +++ b/chrome/browser/ui/views/frame/browser_view.cc
 @@ -1415,8 +1415,11 @@ bool BrowserView::GetTabStripVisible() const {

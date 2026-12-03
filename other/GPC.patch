@@ -422,7 +422,7 @@ index 0000000000000..4d0b1876ac6e8
 +customElements.define(
 +    SettingsGpcToggleElement.is, SettingsGpcToggleElement);
 diff --git a/chrome/browser/ui/android/strings/android_chrome_strings.grd b/chrome/browser/ui/android/strings/android_chrome_strings.grd
-index 5c394b1308232..709823368c290 100644
+index 40d007983e15d..667ad8eef2d0f 100644
 --- a/chrome/browser/ui/android/strings/android_chrome_strings.grd
 +++ b/chrome/browser/ui/android/strings/android_chrome_strings.grd
 @@ -1164,6 +1164,12 @@ For example, some websites may respond to this request by showing you ads that a
@@ -567,10 +567,10 @@ index 88f561eac907e..b113e2f2d642e 100644
    // the use of Clear Key key system which is always allowed as required by the
    // spec.
 diff --git a/third_party/blink/renderer/platform/runtime_enabled_features.json5 b/third_party/blink/renderer/platform/runtime_enabled_features.json5
-index 62c811fd9675e..f3610e2813ee8 100644
+index 4a254ce2672c8..4511feb90f222 100644
 --- a/third_party/blink/renderer/platform/runtime_enabled_features.json5
 +++ b/third_party/blink/renderer/platform/runtime_enabled_features.json5
-@@ -3665,6 +3665,7 @@
+@@ -3675,6 +3675,7 @@
      },
      {
        name: "GlobalPrivacyControl",

@@ -1,8 +1,8 @@
 diff --git a/chrome/browser/ui/ui_features.cc b/chrome/browser/ui/ui_features.cc
-index 093144aa040a7..6bda550150401 100644
+index 025bf2f166511..795ba89b2a401 100644
 --- a/chrome/browser/ui/ui_features.cc
 +++ b/chrome/browser/ui/ui_features.cc
-@@ -295,6 +295,11 @@ BASE_FEATURE(kPreloadTopChromeWebUIHideWhenReady,
+@@ -299,6 +299,11 @@ BASE_FEATURE(kPreloadTopChromeWebUIHideWhenReady,
  BASE_FEATURE(kPressAndHoldEscToExitBrowserFullscreen,
               base::FEATURE_ENABLED_BY_DEFAULT);
  
@@ -15,10 +15,10 @@ index 093144aa040a7..6bda550150401 100644
  // Enables the UI for Process Isolation in chrome://settings/system.
  BASE_FEATURE(kProcessIsolationSettings, base::FEATURE_DISABLED_BY_DEFAULT);
 diff --git a/chrome/browser/ui/ui_features.h b/chrome/browser/ui/ui_features.h
-index 54af8f4b95a10..79dfffec28e18 100644
+index 30febbedd1eb9..bedfe6c607581 100644
 --- a/chrome/browser/ui/ui_features.h
 +++ b/chrome/browser/ui/ui_features.h
-@@ -417,6 +417,9 @@ BASE_DECLARE_FEATURE_PARAM(int, kTabGroupsFocusingIphMinTabs);
+@@ -419,6 +419,9 @@ BASE_DECLARE_FEATURE_PARAM(int, kTabGroupsFocusingIphMinTabs);
  BASE_DECLARE_FEATURE_PARAM(base::TimeDelta, kTabGroupsFocusingIphPromoDelay);
  bool IsTabGroupsFocusFreezingEnabled();
  
@@ -29,7 +29,7 @@ index 54af8f4b95a10..79dfffec28e18 100644
  bool IsTabGroupRibbonEnabled();
  
 diff --git a/chrome/browser/ui/views/tabs/common/tab_view.cc b/chrome/browser/ui/views/tabs/common/tab_view.cc
-index af5dce4e9d9ee..23a7e4e0c88cb 100644
+index ba1010041d396..e967fc370aea7 100644
 --- a/chrome/browser/ui/views/tabs/common/tab_view.cc
 +++ b/chrome/browser/ui/views/tabs/common/tab_view.cc
 @@ -8,10 +8,13 @@
@@ -46,7 +46,7 @@ index af5dce4e9d9ee..23a7e4e0c88cb 100644
  #include "base/time/time.h"
  #include "chrome/browser/dictation/dictation_keyed_service.h"
  #include "chrome/browser/glic/browser_ui/tab_underline_controller.h"
-@@ -666,9 +669,18 @@ bool TabView::OnMousePressed(const ui::MouseEvent& event) {
+@@ -665,9 +668,18 @@ bool TabView::OnMousePressed(const ui::MouseEvent& event) {
  
    auto* controller = collection_node_->GetController();
    shift_pressed_on_mouse_down_ = event.IsShiftDown();
@@ -65,7 +65,7 @@ index af5dce4e9d9ee..23a7e4e0c88cb 100644
    // Capture the selection model before selection changes.
    const ui::ListSelectionModel original_selection_model =
        controller->GetSelectionModel();
-@@ -717,6 +729,36 @@ void TabView::OnMouseReleased(const ui::MouseEvent& event) {
+@@ -716,6 +728,36 @@ void TabView::OnMouseReleased(const ui::MouseEvent& event) {
  
    auto* controller = collection_node_->GetController();
    base::WeakPtr<TabView> self = weak_ptr_factory_.GetWeakPtr();
@@ -102,7 +102,7 @@ index af5dce4e9d9ee..23a7e4e0c88cb 100644
    if (event.IsOnlyMiddleMouseButton() ||
        (event.IsOnlyLeftMouseButton() && event.GetClickCount() == 2 &&
         base::CommandLine::ForCurrentProcess()->HasSwitch(
-@@ -737,6 +779,16 @@ void TabView::OnMouseReleased(const ui::MouseEvent& event) {
+@@ -736,6 +778,16 @@ void TabView::OnMouseReleased(const ui::MouseEvent& event) {
      return;
    }
    shift_pressed_on_mouse_down_ = false;
@@ -119,7 +119,7 @@ index af5dce4e9d9ee..23a7e4e0c88cb 100644
  }
  
  void TabView::OnMouseMoved(const ui::MouseEvent& event) {
-@@ -1072,6 +1124,9 @@ void TabView::ShowContextMenuForViewImpl(
+@@ -1071,6 +1123,9 @@ void TabView::ShowContextMenuForViewImpl(
      views::View* source,
      const gfx::Point& point,
      ui::mojom::MenuSourceType source_type) {

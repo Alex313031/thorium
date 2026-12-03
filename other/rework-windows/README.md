@@ -1,7 +1,7 @@
 # REWORK for Thorium M159 on Windows
 
 This optional patch series adds legacy Windows compatibility code to Thorium
-on Chromium `159.0.8154.36` for x86 and x64. It uses the
+on Chromium `159.0.8154.74` for x86 and x64. It uses the
 [REWORK patches for Chromium 159.0.8146.0](https://github.com/e3kskoy7wqk/Chromium-for-windows-7-REWORK/tree/a76fca71dd5dd7f33eb80e4dbbee9e58de124d93/chromium-159.0.8146.0).
 
 ## Release presets for Windows XP through 8.1
@@ -69,7 +69,7 @@ python3 build/vs_toolchain.py update --force
 
 ## Installer verification
 
-The table covers the M159 REWORK mini installer linked without a browser payload.
+The table covers the `159.0.8154.36` REWORK mini installer linked without a browser payload.
 The checks include ordinary and delay-loaded imports.
 
 | Target and profile | Reference DLLs | Result with the combined toolchain |
@@ -102,6 +102,28 @@ by their [recorded hashes](previous-outputs.tsv) and reapplies the current
 patches to the pinned sources.
 
 ## Verify
+
+After a Chromium point release, sync the tag in `version.py` and its pinned
+dependencies. Refresh the regular Thorium patches first. From the Thorium
+checkout, check the Windows file hashes with:
+
+```cmd
+python3 patch_scripts\series\refresh_rework_states.py --source-tree D:\src\chromium\src
+```
+
+This replays the SSE3 and SSE2 series from Git objects, the Thorium overlays
+and the installed Rust sysroot in temporary directories. It runs the setup
+translation checks and reports stale manifests with a nonzero exit code.
+Once both profiles replay successfully, add `--write` to refresh
+[`file-states.tsv`](file-states.tsv) and [`setup-outputs.tsv`](setup-outputs.tsv).
+Run the check again to verify the result.
+
+If a patch fails, review its changes against the new sources. After adapting
+a donor patch, record its raw file SHA-256 in `series.tsv` under `patch_sha256`,
+mark the row `adapted`, and keep the original donor's `upstream_sha256`.
+For a changed repair input, review the preimage reported for that file in
+`rework.py`. [`previous-outputs.tsv`](previous-outputs.tsv) records previously
+published outputs that setup can recover from the pinned sources.
 
 To check both patch series, use a Chromium tree with the Thorium overlays
 already in place. For a SIMD build, add the matching condition, such as

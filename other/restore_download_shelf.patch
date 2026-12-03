@@ -847,7 +847,7 @@ index ce0f03d8c6a17..c98ae0de7832c 100644
    ShowSingletonTabOverwritingNTP(browser, GURL(kChromeUIDownloadsURL));
  }
 diff --git a/chrome/browser/ui/color/chrome_color_id.h b/chrome/browser/ui/color/chrome_color_id.h
-index 45e24b0e313fc..67b3543d0c74c 100644
+index 2faabdf31da61..e43b104ad0e11 100644
 --- a/chrome/browser/ui/color/chrome_color_id.h
 +++ b/chrome/browser/ui/color/chrome_color_id.h
 @@ -163,16 +163,32 @@
@@ -885,7 +885,7 @@ index 45e24b0e313fc..67b3543d0c74c 100644
    E_CPONLY(kColorDownloadToolbarButtonAnimationBackground) \
    E_CPONLY(kColorDownloadToolbarButtonAnimationForeground) \
 diff --git a/chrome/browser/ui/color/chrome_color_mixer.cc b/chrome/browser/ui/color/chrome_color_mixer.cc
-index bae881d5f5955..7204789e4b37f 100644
+index 423d9aa1d8e62..7211e834cee85 100644
 --- a/chrome/browser/ui/color/chrome_color_mixer.cc
 +++ b/chrome/browser/ui/color/chrome_color_mixer.cc
 @@ -442,10 +442,38 @@ void AddChromeColorMixer(ui::ColorProvider* provider,
@@ -927,7 +927,7 @@ index bae881d5f5955..7204789e4b37f 100644
    mixer[kColorDownloadToolbarButtonActive] =
        ui::PickGoogleColor(ui::kColorThrobber, kColorToolbar,
                            color_utils::kMinimumVisibleContrastRatio);
-@@ -1240,6 +1268,8 @@ void AddChromeColorMixer(ui::ColorProvider* provider,
+@@ -1238,6 +1266,8 @@ void AddChromeColorMixer(ui::ColorProvider* provider,
    if (!ShouldApplyHighContrastColors(key)) {
      return;
    }
@@ -3601,7 +3601,7 @@ index 8615eb60acaf1..cccc23425192a 100644
  
    if (WindowFeatureController::From(GetBrowserView()->browser())
 diff --git a/chrome/browser/ui/views/frame/browser_view.cc b/chrome/browser/ui/views/frame/browser_view.cc
-index 0dabb77645946..25179b5bbff2c 100644
+index d10859c29927a..f1e70f264ed16 100644
 --- a/chrome/browser/ui/views/frame/browser_view.cc
 +++ b/chrome/browser/ui/views/frame/browser_view.cc
 @@ -42,6 +42,7 @@
@@ -3647,7 +3647,7 @@ index 0dabb77645946..25179b5bbff2c 100644
  // static
  void BrowserView::SetDisableRevealerDelayForTesting(bool disable) {
    g_disable_revealer_delay_for_testing = disable;
-@@ -3241,6 +3249,50 @@ ShowTranslateBubbleResult BrowserView::ShowTranslateBubble(
+@@ -3254,6 +3262,50 @@ ShowTranslateBubbleResult BrowserView::ShowTranslateBubble(
    return ShowTranslateBubbleResult::kSuccess;
  }
  
@@ -3698,7 +3698,7 @@ index 0dabb77645946..25179b5bbff2c 100644
  DownloadBubbleUIController* BrowserView::GetDownloadBubbleUIController() {
  #if !BUILDFLAG(IS_CHROMEOS)
    if (auto* download_controller =
-@@ -3986,6 +4038,14 @@ void BrowserView::EnsureFocusOrder() {
+@@ -3999,6 +4051,14 @@ void BrowserView::EnsureFocusOrder() {
      infobar_container_->InsertAfterInFocusList(top_container_);
    }
  
@@ -3713,7 +3713,7 @@ index 0dabb77645946..25179b5bbff2c 100644
  #if DCHECK_IS_ON()
    // Make sure we didn't create any cycles in the focus order.
    CheckFocusListForCycles(top_container_);
-@@ -4590,6 +4650,9 @@ void BrowserView::GetAccessiblePanes(std::vector<views::View*>* panes) {
+@@ -4603,6 +4663,9 @@ void BrowserView::GetAccessiblePanes(std::vector<views::View*>* panes) {
    if (side_panel_) {
      panes->push_back(side_panel_);
    }
@@ -3723,7 +3723,7 @@ index 0dabb77645946..25179b5bbff2c 100644
    for (views::View* pane : multi_contents_view_->GetAccessiblePanes()) {
      panes->push_back(pane);
    }
-@@ -5498,7 +5561,7 @@ bool BrowserView::MaybeShowBookmarkBar(WebContents* contents) {
+@@ -5511,7 +5574,7 @@ bool BrowserView::MaybeShowBookmarkBar(WebContents* contents) {
  
  bool BrowserView::MaybeShowInfoBar(WebContents* contents) {
    // TODO(beng): Remove this function once the interface between
@@ -3732,7 +3732,7 @@ index 0dabb77645946..25179b5bbff2c 100644
    //             view is sorted out.
    return true;
  }
-@@ -6119,6 +6182,23 @@ Profile* BrowserView::GetProfile() const {
+@@ -6132,6 +6195,23 @@ Profile* BrowserView::GetProfile() const {
    return browser_->GetProfile();
  }
  
@@ -3757,7 +3757,7 @@ index 0dabb77645946..25179b5bbff2c 100644
    if (auto* provider = toolbar_button_provider()) {
      if (auto* control = provider->GetAppMenuControl()) {
 diff --git a/chrome/browser/ui/views/frame/browser_view.h b/chrome/browser/ui/views/frame/browser_view.h
-index 39f1b1c4311ea..d3c1ea6e4979c 100644
+index 1cfff3ffab7c8..790ee485497dd 100644
 --- a/chrome/browser/ui/views/frame/browser_view.h
 +++ b/chrome/browser/ui/views/frame/browser_view.h
 @@ -195,6 +195,8 @@ class BrowserView : public BrowserWindow,
@@ -3769,7 +3769,7 @@ index 39f1b1c4311ea..d3c1ea6e4979c 100644
    // Returns the constraining bounding box that should be used to lay out the
    // FindBar within. This is _not_ the size of the find bar, just the bounding
    // box it should be laid out within. The coordinate system of the returned
-@@ -604,6 +606,12 @@ class BrowserView : public BrowserWindow,
+@@ -613,6 +615,12 @@ class BrowserView : public BrowserWindow,
        translate::TranslateErrors error_type,
        bool is_user_gesture) override;
  
@@ -3782,7 +3782,7 @@ index 39f1b1c4311ea..d3c1ea6e4979c 100644
    DownloadBubbleUIController* GetDownloadBubbleUIController() override;
    void ConfirmBrowserCloseWithPendingDownloads(
        int download_count,
-@@ -634,6 +642,8 @@ class BrowserView : public BrowserWindow,
+@@ -643,6 +651,8 @@ class BrowserView : public BrowserWindow,
    ExclusiveAccessContext* GetExclusiveAccessContext() override;
    std::string GetWorkspace() const override;
    bool IsVisibleOnAllWorkspaces() const override;
@@ -3791,7 +3791,7 @@ index 39f1b1c4311ea..d3c1ea6e4979c 100644
  
    void ShowEmojiPanel() override;
    void ShowCaretBrowsingDialog() override;
-@@ -943,8 +953,8 @@ class BrowserView : public BrowserWindow,
+@@ -952,8 +962,8 @@ class BrowserView : public BrowserWindow,
    // updated and needs a layout.
    bool MaybeUpdateDevtools(content::WebContents* contents);
  
@@ -3802,7 +3802,7 @@ index 39f1b1c4311ea..d3c1ea6e4979c 100644
    // |contents|. |contents| can be null. In this case, all optional UI will be
    // removed.
    void UpdateUIForContents(content::WebContents* contents,
-@@ -1138,6 +1148,8 @@ class BrowserView : public BrowserWindow,
+@@ -1147,6 +1157,8 @@ class BrowserView : public BrowserWindow,
    // |------------------------------------------------------------------------|
    // | SidePanel (side_panel_)                                                |
    // |------------------------------------------------------------------------|
@@ -3811,7 +3811,7 @@ index 39f1b1c4311ea..d3c1ea6e4979c 100644
  
    // The view that draws the background the main_container and
    // side_panel are displayed on.
-@@ -1226,6 +1238,9 @@ class BrowserView : public BrowserWindow,
+@@ -1235,6 +1247,9 @@ class BrowserView : public BrowserWindow,
    // NativeView.
    raw_ptr<View> find_bar_host_view_ = nullptr;
  
@@ -3921,10 +3921,10 @@ index a44e84e3d40ec..b68e8c88ef555 100644
    CHECK(IsParentedToAndVisible(views().multi_contents_view,
                                 views().browser_view));
 diff --git a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc b/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
-index 75eec86067a27..774ec408e3a68 100644
+index 947c438a175ee..6334e18856d0c 100644
 --- a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
 +++ b/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
-@@ -1284,6 +1284,9 @@ BrowserViewTabbedLayoutImpl::CalculateProposedLayout(
+@@ -1296,6 +1296,9 @@ BrowserViewTabbedLayoutImpl::CalculateProposedLayout(
            vertical_tab_strip_animation.is_expanding_or_collapsing(),
        is_origin_changing);
  
@@ -4378,7 +4378,7 @@ index e2491b11d4cd6..1144f1b9db33f 100644
    void ConfirmBrowserCloseWithPendingDownloads(
        int download_count,
 diff --git a/ui/base/ui_base_features.cc b/ui/base/ui_base_features.cc
-index b8f84c3850dce..20042adbe0c9d 100644
+index 1c6a62148de27..62f1929618e05 100644
 --- a/ui/base/ui_base_features.cc
 +++ b/ui/base/ui_base_features.cc
 @@ -443,6 +443,14 @@ bool EnableRestoreTabButton() {
@@ -4397,7 +4397,7 @@ index b8f84c3850dce..20042adbe0c9d 100644
  BASE_FEATURE(kUseGammaContrastRegistrySettings,
               base::FEATURE_ENABLED_BY_DEFAULT);
 diff --git a/ui/base/ui_base_features.h b/ui/base/ui_base_features.h
-index 95f1fab63c187..2d5e6d0a7bf13 100644
+index 1df454371b570..92ccbb86fa12e 100644
 --- a/ui/base/ui_base_features.h
 +++ b/ui/base/ui_base_features.h
 @@ -259,6 +259,10 @@ COMPONENT_EXPORT(UI_BASE_FEATURES) bool EnableRestoreTabButton();

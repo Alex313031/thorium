@@ -1,8 +1,8 @@
 diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/chrome_content_browser_client.cc
-index 992dfd0756eef..4d60e5a8e347c 100644
+index d80d10228b43a..978be4fe8f49b 100644
 --- a/chrome/browser/chrome_content_browser_client.cc
 +++ b/chrome/browser/chrome_content_browser_client.cc
-@@ -4112,11 +4112,15 @@ GetPreferredColorScheme(const WebPreferences& web_prefs,
+@@ -4126,11 +4126,15 @@ GetPreferredColorScheme(const WebPreferences& web_prefs,
      preferred_root_scrollbar_color_scheme = preferred_color_scheme;
    }
  #else  // !BUILDFLAG(IS_ANDROID)
@@ -101,10 +101,10 @@ index 8f563d16be76f..169aa49319030 100644
  
    // color_mode.
 diff --git a/chrome/browser/ui/views/frame/browser_widget.cc b/chrome/browser/ui/views/frame/browser_widget.cc
-index 73fdb2336955b..1b36ebec420ca 100644
+index e99957329518a..79bda320ff485 100644
 --- a/chrome/browser/ui/views/frame/browser_widget.cc
 +++ b/chrome/browser/ui/views/frame/browser_widget.cc
-@@ -617,6 +617,11 @@ bool BrowserWidget::RegenerateFrameOnThemeChange(
+@@ -626,6 +626,11 @@ bool BrowserWidget::RegenerateFrameOnThemeChange(
  }
  
  bool BrowserWidget::IsIncognitoBrowser() const {

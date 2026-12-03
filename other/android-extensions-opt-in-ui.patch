@@ -34,10 +34,10 @@ index 3edaa5eb52848..2a57a8d67322f 100644
      Allow access to file URLs
    </message>
 diff --git a/chrome/browser/flags/android/chrome_feature_list.cc b/chrome/browser/flags/android/chrome_feature_list.cc
-index e7c673a9e1f9e..b62c88813dff7 100644
+index a402686ab6fff..32b59880a16d6 100644
 --- a/chrome/browser/flags/android/chrome_feature_list.cc
 +++ b/chrome/browser/flags/android/chrome_feature_list.cc
-@@ -198,6 +198,7 @@ const base::Feature* const kFeaturesExposedToJava[] = {
+@@ -199,6 +199,7 @@ const base::Feature* const kFeaturesExposedToJava[] = {
      &download::features::kShowDownloadScanningState,
      &download::features::kSmartSuggestionForLargeDownloads,
      &enterprise_data_protection::kEnableAndroidEnterpriseScreenshotProtection,
@@ -46,10 +46,10 @@ index e7c673a9e1f9e..b62c88813dff7 100644
      &feature_engagement::kIPHTabSwitcherButtonFeature,
      &features::kAAPMBlocksWebGPU,
 diff --git a/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java b/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
-index dde2e800b33be..0932a4b7cf9e2 100644
+index f999abcaf7c2b..f1cbf4ad12298 100644
 --- a/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
 +++ b/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
-@@ -638,6 +638,7 @@ public abstract class ChromeFeatureList {
+@@ -639,6 +639,7 @@ public abstract class ChromeFeatureList {
              "EnableDownloadSaveAsContextMenu";
      public static final String ENABLE_DOWNLOAD_SAVE_AS_SYSTEM_FILE_DIALOG =
              "EnableDownloadSaveAsSystemFileDialog";

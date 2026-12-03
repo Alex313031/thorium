@@ -1,5 +1,5 @@
 diff --git a/chrome/browser/BUILD.gn b/chrome/browser/BUILD.gn
-index 0517f8b0ca8fc..48d60b7d8fe4d 100644
+index dbc1e5ff91d70..56dcb129bcb92 100644
 --- a/chrome/browser/BUILD.gn
 +++ b/chrome/browser/BUILD.gn
 @@ -1032,6 +1032,8 @@ source_set("core") {
@@ -12,7 +12,7 @@ index 0517f8b0ca8fc..48d60b7d8fe4d 100644
      "unexpire_flags.h",
      "universal_web_contents_observers.cc",
 diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/chrome_content_browser_client.cc
-index 66fc9124dd5f7..992dfd0756eef 100644
+index 2437a87460c08..d80d10228b43a 100644
 --- a/chrome/browser/chrome_content_browser_client.cc
 +++ b/chrome/browser/chrome_content_browser_client.cc
 @@ -206,6 +206,7 @@
@@ -23,7 +23,7 @@ index 66fc9124dd5f7..992dfd0756eef 100644
  #include "chrome/browser/tracing/chrome_tracing_delegate.h"
  #include "chrome/browser/translate/translate_service.h"
  #include "chrome/browser/ui/blocked_content/blocked_window_params.h"
-@@ -5238,6 +5239,8 @@ ChromeContentBrowserClient::GetForcedColorsForWebContents(
+@@ -5252,6 +5253,8 @@ ChromeContentBrowserClient::GetForcedColorsForWebContents(
  
  void ChromeContentBrowserClient::BrowserURLHandlerCreated(
      BrowserURLHandler* handler) {

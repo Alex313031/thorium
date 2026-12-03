@@ -1,5 +1,5 @@
 diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/chrome_content_browser_client.cc
-index 4d60e5a8e347c..4b7c33c52936e 100644
+index 978be4fe8f49b..be3d72e92c9f9 100644
 --- a/chrome/browser/chrome_content_browser_client.cc
 +++ b/chrome/browser/chrome_content_browser_client.cc
 @@ -959,11 +959,22 @@ bool HandleNewTabPageLocationOverride(

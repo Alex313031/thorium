@@ -46,10 +46,10 @@ index 49ae288c45123..c1d4e6d6005b8 100644
        <!-- Saving Page-->
        <message name="IDS_SAVE_PAGE_DESC_HTML_ONLY" desc="In the Save Page dialog, the description of saving only the HTML of a webpage.">
 diff --git a/chrome/browser/about_flags.cc b/chrome/browser/about_flags.cc
-index a7ad3bff62575..ccec735d2f8ab 100644
+index be2d5a518b43b..64bd241465df3 100644
 --- a/chrome/browser/about_flags.cc
 +++ b/chrome/browser/about_flags.cc
-@@ -8616,6 +8616,12 @@ const FeatureEntry kFeatureEntries[] = {
+@@ -8655,6 +8655,12 @@ const FeatureEntry kFeatureEntries[] = {
       FEATURE_VALUE_TYPE(
           heavy_ad_intervention::features::kHeavyAdPrivacyMitigations)},
  
@@ -63,7 +63,7 @@ index a7ad3bff62575..ccec735d2f8ab 100644
      {"crostini-container-install",
       flag_descriptions::kCrostiniContainerInstallName,
 diff --git a/chrome/browser/flag_descriptions.h b/chrome/browser/flag_descriptions.h
-index 59226003a672d..1cf3dbe023f86 100644
+index f6bd9c57bc352..2387aeeecb877 100644
 --- a/chrome/browser/flag_descriptions.h
 +++ b/chrome/browser/flag_descriptions.h
 @@ -850,6 +850,15 @@ inline constexpr char kEnableDrDcDescription[] =
@@ -146,10 +146,10 @@ index fdce7329412de..4c4771a4fd717 100644
  }
  
 diff --git a/chrome/browser/ui/login/login_tab_helper.cc b/chrome/browser/ui/login/login_tab_helper.cc
-index fe68c7266d999..687aac646c160 100644
+index ee8c0418de51e..2c8c90bdebd43 100644
 --- a/chrome/browser/ui/login/login_tab_helper.cc
 +++ b/chrome/browser/ui/login/login_tab_helper.cc
-@@ -94,13 +94,16 @@ void LoginTabHelper::DidFinishNavigation(
+@@ -103,13 +103,16 @@ void LoginTabHelper::DidFinishNavigation(
      return;
    }
  
@@ -314,7 +314,7 @@ index ca04d96bd8681..55c2115971557 100644
                                        size_t offset,
                                        const gfx::Range& range) {
 diff --git a/content/renderer/render_frame_impl.h b/content/renderer/render_frame_impl.h
-index e202a622114dc..a217c792ea5d6 100644
+index 8beffe8403d3f..a00b3cc320e6e 100644
 --- a/content/renderer/render_frame_impl.h
 +++ b/content/renderer/render_frame_impl.h
 @@ -361,6 +361,7 @@ class CONTENT_EXPORT RenderFrameImpl

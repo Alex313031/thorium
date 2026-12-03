@@ -170,10 +170,10 @@ index 0000000000000..f9c5e97781b98
 +
 +#endif  // CHROME_BROWSER_UI_VIEWS_TOOLBAR_RESTORE_TAB_BUTTON_H_
 diff --git a/chrome/browser/ui/views/toolbar/toolbar_view.cc b/chrome/browser/ui/views/toolbar/toolbar_view.cc
-index e100adfcc8564..7f7582bd483a9 100644
+index 92f0a46aa4976..21c32127b8162 100644
 --- a/chrome/browser/ui/views/toolbar/toolbar_view.cc
 +++ b/chrome/browser/ui/views/toolbar/toolbar_view.cc
-@@ -108,6 +108,7 @@
+@@ -105,6 +105,7 @@
  #include "chrome/browser/ui/views/toolbar/overflow_menu.h"
  #include "chrome/browser/ui/views/toolbar/pinned_toolbar_actions_container.h"
  #include "chrome/browser/ui/views/toolbar/reload_button.h"
@@ -181,7 +181,7 @@ index e100adfcc8564..7f7582bd483a9 100644
  #include "chrome/browser/ui/views/toolbar/split_tabs_button.h"
  #include "chrome/browser/ui/views/toolbar/toolbar_button.h"
  #include "chrome/browser/ui/views/toolbar/toolbar_controller.h"
-@@ -468,6 +469,15 @@ void ToolbarView::Init() {
+@@ -465,6 +466,15 @@ void ToolbarView::Init() {
          browser_, base::BindRepeating(callback, browser_, IDC_HOME)));
    }
  
@@ -197,7 +197,7 @@ index e100adfcc8564..7f7582bd483a9 100644
    if (!features::IsWebUISplitTabsButtonEnabled()) {
      split_tabs_ =
          AddChildView(std::make_unique<SplitTabsToolbarButton>(browser_));
-@@ -1665,6 +1675,13 @@ void ToolbarView::InitLayout() {
+@@ -1634,6 +1644,13 @@ void ToolbarView::InitLayout() {
              0, GetLayoutConstant(LayoutConstant::kToolbarDividerSpacing)));
    }
  
@@ -212,7 +212,7 @@ index e100adfcc8564..7f7582bd483a9 100644
        base::FeatureList::IsEnabled(features::kToolbarGlicButtonResizing)) {
      glic_button_view_->SetProperty(
 diff --git a/chrome/browser/ui/views/toolbar/toolbar_view.h b/chrome/browser/ui/views/toolbar/toolbar_view.h
-index ac6b8d0867e96..20f6c9041204a 100644
+index be2907861d483..50e1bbac8d860 100644
 --- a/chrome/browser/ui/views/toolbar/toolbar_view.h
 +++ b/chrome/browser/ui/views/toolbar/toolbar_view.h
 @@ -60,6 +60,7 @@ class HomeButton;
@@ -223,7 +223,7 @@ index ac6b8d0867e96..20f6c9041204a 100644
  class WebUIToolbarWebView;
  class PinnedToolbarActionsContainer;
  class ToolbarButton;
-@@ -191,6 +192,7 @@ class ToolbarView : public views::AccessiblePaneView,
+@@ -188,6 +189,7 @@ class ToolbarView : public views::AccessiblePaneView,
    // features::IsWebUIExtensionsContainerEnabled()).
    ExtensionsToolbarButton* GetExtensionsButton() const;
    ReloadButton* reload_button() const { return reload_; }
@@ -231,7 +231,7 @@ index ac6b8d0867e96..20f6c9041204a 100644
    LocationBarView* location_bar_view() const { return location_bar_view_; }
    LocationBar* location_bar() const { return location_bar_; }
    CustomTabBarView* custom_tab_bar() { return custom_tab_bar_; }
-@@ -417,6 +419,7 @@ class ToolbarView : public views::AccessiblePaneView,
+@@ -391,6 +393,7 @@ class ToolbarView : public views::AccessiblePaneView,
    raw_ptr<ToolbarButton> back_ = nullptr;
    raw_ptr<ToolbarButton> forward_ = nullptr;
    raw_ptr<ReloadButton> reload_ = nullptr;
@@ -239,7 +239,7 @@ index ac6b8d0867e96..20f6c9041204a 100644
    raw_ptr<WebUIToolbarWebView> toolbar_webview_ = nullptr;
    raw_ptr<HomeButton> home_ = nullptr;
    raw_ptr<SplitTabsToolbarButton> split_tabs_ = nullptr;
-@@ -427,6 +430,7 @@ class ToolbarView : public views::AccessiblePaneView,
+@@ -401,6 +404,7 @@ class ToolbarView : public views::AccessiblePaneView,
    raw_ptr<LocationBar> location_bar_ = nullptr;
    raw_ptr<ExtensionsToolbarDesktop> extensions_container_ = nullptr;
    raw_ptr<ToolbarDivider> toolbar_divider_ = nullptr;
@@ -248,7 +248,7 @@ index ac6b8d0867e96..20f6c9041204a 100644
    raw_ptr<PerformanceInterventionButton> performance_intervention_button_ =
        nullptr;
 diff --git a/ui/base/ui_base_features.cc b/ui/base/ui_base_features.cc
-index 8368978983370..b8f84c3850dce 100644
+index cadba6f44ee2a..1c6a62148de27 100644
 --- a/ui/base/ui_base_features.cc
 +++ b/ui/base/ui_base_features.cc
 @@ -433,6 +433,14 @@ bool IsThorium2024() {
@@ -267,7 +267,7 @@ index 8368978983370..b8f84c3850dce 100644
  
  #if BUILDFLAG(IS_WIN)
 diff --git a/ui/base/ui_base_features.h b/ui/base/ui_base_features.h
-index 923af1de2e16b..95f1fab63c187 100644
+index 6d7a66009dac5..1df454371b570 100644
 --- a/ui/base/ui_base_features.h
 +++ b/ui/base/ui_base_features.h
 @@ -252,6 +252,10 @@ COMPONENT_EXPORT(UI_BASE_FEATURES) bool IsVariableRefreshRateAlwaysOn();

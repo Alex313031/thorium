@@ -1,5 +1,5 @@
 diff --git a/chrome/browser/ui/views/tabs/common/tab_view.cc b/chrome/browser/ui/views/tabs/common/tab_view.cc
-index 954e9a517d993..af5dce4e9d9ee 100644
+index a8339eda7c09b..ba1010041d396 100644
 --- a/chrome/browser/ui/views/tabs/common/tab_view.cc
 +++ b/chrome/browser/ui/views/tabs/common/tab_view.cc
 @@ -7,6 +7,7 @@
@@ -10,7 +10,7 @@ index 954e9a517d993..af5dce4e9d9ee 100644
  #include "base/functional/callback_helpers.h"
  #include "base/metrics/histogram_functions.h"
  #include "base/metrics/user_metrics.h"
-@@ -716,7 +717,10 @@ void TabView::OnMouseReleased(const ui::MouseEvent& event) {
+@@ -715,7 +716,10 @@ void TabView::OnMouseReleased(const ui::MouseEvent& event) {
  
    auto* controller = collection_node_->GetController();
    base::WeakPtr<TabView> self = weak_ptr_factory_.GetWeakPtr();

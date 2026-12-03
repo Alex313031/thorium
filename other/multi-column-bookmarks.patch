@@ -1,5 +1,5 @@
 diff --git a/chrome/browser/ui/ui_features.cc b/chrome/browser/ui/ui_features.cc
-index 3c6e7e670d78d..0a826beb5e0b5 100644
+index d271c0dae9413..2d3ec8f8feb36 100644
 --- a/chrome/browser/ui/ui_features.cc
 +++ b/chrome/browser/ui/ui_features.cc
 @@ -19,6 +19,9 @@
@@ -13,7 +13,7 @@ index 3c6e7e670d78d..0a826beb5e0b5 100644
  BASE_FEATURE(kUseActionsForBrowserCommands, base::FEATURE_ENABLED_BY_DEFAULT);
  
 diff --git a/chrome/browser/ui/ui_features.h b/chrome/browser/ui/ui_features.h
-index 9348e2c5e6de9..5bbeb15c3dc4e 100644
+index 0ce62dd1e4863..dafc60c0f15a2 100644
 --- a/chrome/browser/ui/ui_features.h
 +++ b/chrome/browser/ui/ui_features.h
 @@ -19,6 +19,8 @@ namespace features {
@@ -86,7 +86,7 @@ index cc36829c8c9e8..291f6bd5431cc 100644
        GetBookmarkMergedSurfaceService();
    CHECK_LE(start_child_index, service->GetChildrenCount(folder),
 diff --git a/ui/views/controls/menu/menu_controller.cc b/ui/views/controls/menu/menu_controller.cc
-index 588d406ea4d79..5d5d595909d65 100644
+index 15f97c6ab1845..4f5940fc3c8ab 100644
 --- a/ui/views/controls/menu/menu_controller.cc
 +++ b/ui/views/controls/menu/menu_controller.cc
 @@ -308,6 +308,9 @@ gfx::Rect GetChildMenuAnchorBounds(MenuItemView* item) {
@@ -144,7 +144,7 @@ index 588d406ea4d79..5d5d595909d65 100644
    bool over_empty_menu = false;
    if (!menu_item) {
      // See if we're over an empty menu. `GetMenuItemAt` fails in this case
-@@ -2406,6 +2428,9 @@ bool MenuController::OnKeyPressed(const ui::KeyEvent& event) {
+@@ -2409,6 +2431,9 @@ bool MenuController::OnKeyPressed(const ui::KeyEvent& event) {
        if (IsEditableCombobox()) {
          break;
        }
@@ -154,7 +154,7 @@ index 588d406ea4d79..5d5d595909d65 100644
        if (base::i18n::IsRTL()) {
          CloseSubmenu();
        } else {
-@@ -2417,6 +2442,9 @@ bool MenuController::OnKeyPressed(const ui::KeyEvent& event) {
+@@ -2420,6 +2445,9 @@ bool MenuController::OnKeyPressed(const ui::KeyEvent& event) {
        if (IsEditableCombobox()) {
          break;
        }
@@ -164,7 +164,7 @@ index 588d406ea4d79..5d5d595909d65 100644
        if (base::i18n::IsRTL()) {
          OpenSubmenuChangeSelectionIfCan();
        } else {
-@@ -3279,6 +3307,90 @@ void MenuController::StopCancelAllTimer() {
+@@ -3282,6 +3310,90 @@ void MenuController::StopCancelAllTimer() {
    cancel_all_timer_.Stop();
  }
  
@@ -255,7 +255,7 @@ index 588d406ea4d79..5d5d595909d65 100644
  gfx::Rect MenuController::CalculateMenuBounds(
      MenuItemView* item,
      MenuOpenDirection preferred_open_direction,
-@@ -3300,8 +3412,11 @@ gfx::Rect MenuController::CalculateMenuBounds(
+@@ -3303,8 +3415,11 @@ gfx::Rect MenuController::CalculateMenuBounds(
    SetAnchorParametersForItem(item, anchor_bounds.origin(), anchor);
  
    const auto* const scroll_view_container = submenu->GetScrollViewContainer();
@@ -269,7 +269,7 @@ index 588d406ea4d79..5d5d595909d65 100644
  
    const gfx::Rect& monitor_bounds = state_.monitor_bounds;
  
-@@ -3311,8 +3426,10 @@ gfx::Rect MenuController::CalculateMenuBounds(
+@@ -3314,8 +3429,10 @@ gfx::Rect MenuController::CalculateMenuBounds(
    }
  
    // Don't let the menu go too wide or too tall.
@@ -282,7 +282,7 @@ index 588d406ea4d79..5d5d595909d65 100644
    if (!monitor_bounds.IsEmpty()) {
      menu_bounds.set_width(
          std::min(menu_bounds.width(), monitor_bounds.width()));
-@@ -3483,10 +3600,17 @@ gfx::Rect MenuController::CalculateBubbleMenuBounds(
+@@ -3486,10 +3603,17 @@ gfx::Rect MenuController::CalculateBubbleMenuBounds(
    SubmenuView* submenu = item->GetSubmenu();
    CHECK(submenu);
    const auto* const scroll_view_container = submenu->GetScrollViewContainer();
@@ -304,7 +304,7 @@ index 588d406ea4d79..5d5d595909d65 100644
  
    // For comboboxes, ensure the menu is at least as wide as the anchor.
    const gfx::Insets border_insets =
-@@ -3689,7 +3813,12 @@ gfx::Rect MenuController::CalculateBubbleMenuBounds(
+@@ -3692,7 +3816,12 @@ gfx::Rect MenuController::CalculateBubbleMenuBounds(
          x = x_right;
        } else if (x_left >= x_min) {
          // Enough room on the left, show there.
@@ -318,7 +318,7 @@ index 588d406ea4d79..5d5d595909d65 100644
          x = x_left;
        } else {
          // No room on either side. Flush the menu to the right edge.
-@@ -3867,17 +3996,18 @@ void MenuController::MoveSelectionToFirstOrLastItem(
+@@ -3870,17 +3999,18 @@ void MenuController::MoveSelectionToFirstOrLastItem(
  MenuItemView* MenuController::FindInitialSelectableMenuItem(
      MenuItemView* parent,
      SelectionIncrementDirectionType direction) {
@@ -340,7 +340,7 @@ index 588d406ea4d79..5d5d595909d65 100644
        if (child->IsTraversableByKeyboard()) {
          return child;
        }
-@@ -3886,6 +4016,22 @@ MenuItemView* MenuController::FindInitialSelectableMenuItem(
+@@ -3889,6 +4019,22 @@ MenuItemView* MenuController::FindInitialSelectableMenuItem(
    return nullptr;
  }
  
@@ -363,7 +363,7 @@ index 588d406ea4d79..5d5d595909d65 100644
  void MenuController::OpenSubmenuChangeSelectionIfCan() {
    ScopedDeletionGuard guard(AsWeakPtr());
    MenuItemView* item = pending_state_.item;
-@@ -4518,7 +4664,7 @@ void MenuController::SetNextHotTrackedView(
+@@ -4521,7 +4667,7 @@ void MenuController::SetNextHotTrackedView(
        return;
      }
      // Stop on the next keyboard-traversable item.

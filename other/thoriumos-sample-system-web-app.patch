@@ -101,7 +101,7 @@ index 145ef702d8d25..241c3227f1ab3 100644
  namespace content {
  class WebUI;
 diff --git a/chrome/browser/BUILD.gn b/chrome/browser/BUILD.gn
-index 48d60b7d8fe4d..decc702e4fdd6 100644
+index 56dcb129bcb92..726b20c651f2c 100644
 --- a/chrome/browser/BUILD.gn
 +++ b/chrome/browser/BUILD.gn
 @@ -887,12 +887,10 @@ if (is_chromeos) {

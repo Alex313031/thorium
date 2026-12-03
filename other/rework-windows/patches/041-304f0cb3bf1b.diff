@@ -389,11 +389,11 @@ index e09a9f4bc3326..f35e19882bc6c 100644
 
    return true;
 diff --git a/third_party/blink/renderer/platform/runtime_enabled_features.json5 b/third_party/blink/renderer/platform/runtime_enabled_features.json5
-index 8c338f9bbc9bf..799d0e3a4cf40 100644
+index 4511feb90f222507686b94e69c5b36542fdd96d1..c8b41ff785d710748bdf18e7739b4cb0efa90ac3 100644
 --- a/third_party/blink/renderer/platform/runtime_enabled_features.json5
 +++ b/third_party/blink/renderer/platform/runtime_enabled_features.json5
-@@ -2981,6 +2981,12 @@
-       name: "FontPrewarmerShutdownFallback",
+@@ -3474,6 +3474,12 @@
+       name: "FontSinglePassTextIntercepts",
        status: "stable",
      },
 +    {

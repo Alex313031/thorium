@@ -58,7 +58,7 @@ index 48d85c14c4a94..214cf109e49f0 100644
          break;
      }
 diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/browser/ui/views/location_bar/location_bar_view.cc
-index cf563c8d121cb..42c3ee180f8bd 100644
+index 90478d729c9fb..54b0e11a1d1c4 100644
 --- a/chrome/browser/ui/views/location_bar/location_bar_view.cc
 +++ b/chrome/browser/ui/views/location_bar/location_bar_view.cc
 @@ -11,6 +11,7 @@
@@ -69,7 +69,7 @@ index cf563c8d121cb..42c3ee180f8bd 100644
  #include "base/feature_list.h"
  #include "base/functional/bind.h"
  #include "base/functional/callback_helpers.h"
-@@ -279,7 +280,11 @@ LocationBarView::LocationBarView(BrowserWindowInterface* browser,
+@@ -280,7 +281,11 @@ LocationBarView::LocationBarView(BrowserWindowInterface* browser,
            }));
        views::FocusRing::Get(this)->SetOutsetFocusRingDisabled(true);
      }
@@ -82,7 +82,7 @@ index cf563c8d121cb..42c3ee180f8bd 100644
  
  #if BUILDFLAG(OS_LEVEL_GEOLOCATION_PERMISSION_SUPPORTED)
      if (features::IsOsLevelGeolocationPermissionSupportEnabled()) {
-@@ -576,6 +581,11 @@ bool LocationBarView::IsInitialized() const {
+@@ -584,6 +589,11 @@ bool LocationBarView::IsInitialized() const {
  }
  
  int LocationBarView::GetBorderRadius() const {
@@ -94,7 +94,7 @@ index cf563c8d121cb..42c3ee180f8bd 100644
    return ComputeBorderRadius(size());
  }
  
-@@ -1514,6 +1524,12 @@ void LocationBarView::RefreshBackground() {
+@@ -1568,6 +1578,12 @@ void LocationBarView::RefreshBackground() {
    }
  
    SkColor border_color = SK_ColorTRANSPARENT;

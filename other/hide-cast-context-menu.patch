@@ -1,8 +1,8 @@
 diff --git a/chrome/browser/renderer_context_menu/render_view_context_menu.cc b/chrome/browser/renderer_context_menu/render_view_context_menu.cc
-index 82c55f6d2f3e6..fb1ccf263d75a 100644
+index 3ab412b75a6ca..89a772d94996b 100644
 --- a/chrome/browser/renderer_context_menu/render_view_context_menu.cc
 +++ b/chrome/browser/renderer_context_menu/render_view_context_menu.cc
-@@ -2561,7 +2561,9 @@ void RenderViewContextMenu::AppendVideoItems() {
+@@ -2568,7 +2568,9 @@ void RenderViewContextMenu::AppendVideoItems() {
      menu_model_.AddItemWithStringId(IDC_CONTENT_CONTEXT_PICTUREINPICTURE,
                                      IDS_CONTENT_CONTEXT_PICTUREINPICTURE);
  
@@ -13,7 +13,7 @@ index 82c55f6d2f3e6..fb1ccf263d75a 100644
        menu_model_.AddItemWithStringIdAndIcon(
            IDC_ROUTE_MEDIA, IDS_MEDIA_ROUTER_MENU_ITEM_TITLE,
            ui::ImageModel::FromVectorIcon(features::IsRoundedIconsEnabled()
-@@ -3008,7 +3010,9 @@ void RenderViewContextMenu::AppendTranslateOrPartialTranslateItem() {
+@@ -3032,7 +3034,9 @@ void RenderViewContextMenu::AppendTranslateOrPartialTranslateItem() {
  }
  
  void RenderViewContextMenu::AppendMediaRouterItem() {
@@ -25,10 +25,10 @@ index 82c55f6d2f3e6..fb1ccf263d75a 100644
                              features::IsRoundedIconsEnabled()
                                  ? kCastIcon
 diff --git a/chrome/browser/ui/ui_features.cc b/chrome/browser/ui/ui_features.cc
-index 2b7ab8ba7fb7d..cceb1d5d6daca 100644
+index c9806f6ffbf87..a31a10a9d49ef 100644
 --- a/chrome/browser/ui/ui_features.cc
 +++ b/chrome/browser/ui/ui_features.cc
-@@ -337,6 +337,10 @@ BASE_FEATURE_PARAM(std::string,
+@@ -341,6 +341,10 @@ BASE_FEATURE_PARAM(std::string,
  BASE_FEATURE(kThoriumDisableQRCodeGenerator,
               base::FEATURE_DISABLED_BY_DEFAULT);
  
@@ -40,10 +40,10 @@ index 2b7ab8ba7fb7d..cceb1d5d6daca 100644
  // Enables the UI for Process Isolation in chrome://settings/system.
  BASE_FEATURE(kProcessIsolationSettings, base::FEATURE_DISABLED_BY_DEFAULT);
 diff --git a/chrome/browser/ui/ui_features.h b/chrome/browser/ui/ui_features.h
-index dab9459a065ff..604638bac8470 100644
+index e52f202b33c7d..41914848a3db8 100644
 --- a/chrome/browser/ui/ui_features.h
 +++ b/chrome/browser/ui/ui_features.h
-@@ -434,6 +434,9 @@ BASE_DECLARE_FEATURE_PARAM(std::string, kOpenOmniboxUrlInNewTabMode);
+@@ -436,6 +436,9 @@ BASE_DECLARE_FEATURE_PARAM(std::string, kOpenOmniboxUrlInNewTabMode);
  // Disables the QR code generator entry points for sharing page links.
  BASE_DECLARE_FEATURE(kThoriumDisableQRCodeGenerator);
  

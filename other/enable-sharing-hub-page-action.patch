@@ -1,5 +1,5 @@
 diff --git a/chrome/browser/ui/BUILD.gn b/chrome/browser/ui/BUILD.gn
-index 9469400d339f8..562d7504519d5 100644
+index 8efc130eb6925..2ffe02c709fc5 100644
 --- a/chrome/browser/ui/BUILD.gn
 +++ b/chrome/browser/ui/BUILD.gn
 @@ -348,6 +348,7 @@ if (!is_android) {
@@ -243,7 +243,7 @@ index dd2794db55c3d..bdca0214cbf2d 100644
        return MojomPageActionId::kActionShowPaymentsChurnedUsersBubble;
      case kActionFakePageActionForDebug:
 diff --git a/components/browser_apis/ui_controllers/toolbar/toolbar_ui_api_data_model.mojom b/components/browser_apis/ui_controllers/toolbar/toolbar_ui_api_data_model.mojom
-index 655d1913ed914..36bb9780187d3 100644
+index 2e6ac35fd79b8..5c4c1666be3f0 100644
 --- a/components/browser_apis/ui_controllers/toolbar/toolbar_ui_api_data_model.mojom
 +++ b/components/browser_apis/ui_controllers/toolbar/toolbar_ui_api_data_model.mojom
 @@ -539,6 +539,7 @@ enum PageActionId {

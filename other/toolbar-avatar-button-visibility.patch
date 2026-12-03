@@ -31,7 +31,7 @@ index 0275722115aac..502558c256244 100644
    // ChromeOS only badges Incognito, Guest, Enterprise Isolated and captive
    // portal signin icons in the browser window.
 diff --git a/chrome/browser/ui/views/toolbar/webui_toolbar_web_view.cc b/chrome/browser/ui/views/toolbar/webui_toolbar_web_view.cc
-index 88894488c6d17..d868d8a35274e 100644
+index ea5116c7fcf97..488203fe4f45e 100644
 --- a/chrome/browser/ui/views/toolbar/webui_toolbar_web_view.cc
 +++ b/chrome/browser/ui/views/toolbar/webui_toolbar_web_view.cc
 @@ -900,6 +900,8 @@ void WebUIToolbarWebView::MaybeInitializePageDependentControls() {

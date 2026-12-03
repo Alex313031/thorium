@@ -35,7 +35,7 @@ index 3dbdf31e82bcf..ebec8417cd166 100644
              Open Link in New &amp;Window
            </message>
 diff --git a/chrome/browser/renderer_context_menu/render_view_context_menu.cc b/chrome/browser/renderer_context_menu/render_view_context_menu.cc
-index 381d236026e51..4a97c27cf7d10 100644
+index 70d13eabe64ef..6fb977c93a5d6 100644
 --- a/chrome/browser/renderer_context_menu/render_view_context_menu.cc
 +++ b/chrome/browser/renderer_context_menu/render_view_context_menu.cc
 @@ -707,13 +707,14 @@ int UmaEnumForCommand(int key, UmaEnumIdLookupType type) {
@@ -80,7 +80,7 @@ index 381d236026e51..4a97c27cf7d10 100644
           id == IDC_CONTENT_CONTEXT_OPENLINKNEWWINDOW ||
           id == IDC_CONTENT_CONTEXT_OPENLINKOFFTHERECORD ||
           id == IDC_CONTENT_CONTEXT_OPENLINK_ISOLATED ||
-@@ -2091,7 +2094,12 @@ void RenderViewContextMenu::AppendLinkItems() {
+@@ -2098,7 +2101,12 @@ void RenderViewContextMenu::AppendLinkItems() {
        }
      }
  #endif
@@ -94,7 +94,7 @@ index 381d236026e51..4a97c27cf7d10 100644
      if (params_.link_url.is_valid()) {
        AppendProtocolHandlerSubMenu();
      }
-@@ -3659,6 +3667,7 @@ bool RenderViewContextMenu::IsCommandIdEnabled(int id) const {
+@@ -3687,6 +3695,7 @@ bool RenderViewContextMenu::IsCommandIdEnabled(int id) const {
  
      case IDC_CONTENT_CONTEXT_OPENLINKBOOKMARKAPP:
      case IDC_CONTENT_CONTEXT_OPENLINKINPROFILE:
@@ -102,7 +102,7 @@ index 381d236026e51..4a97c27cf7d10 100644
      case IDC_CONTENT_CONTEXT_OPENLINKNEWTAB:
      case IDC_CONTENT_CONTEXT_OPENLINKNEWWINDOW:
        return navigation_allowed && params_.link_url.is_valid() &&
-@@ -3997,6 +4006,30 @@ void RenderViewContextMenu::ExecuteCommand(int id, int event_flags) {
+@@ -4025,6 +4034,30 @@ void RenderViewContextMenu::ExecuteCommand(int id, int event_flags) {
    }
  
    switch (id) {
