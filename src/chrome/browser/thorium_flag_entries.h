@@ -39,6 +39,17 @@
      "accepted.",
      kOsDesktop | kOsAndroid,
      FEATURE_VALUE_TYPE(features::kThoriumInternalUrlSchemeBranding)},
+    {"thorium-keyboard-shortcuts",
+     "Thorium Keyboard Shortcuts",
+     "Enables Thorium's keyboard shortcuts: Ctrl/Cmd+Shift+D duplicates the "
+     "tab, Ctrl/Cmd+Shift+P moves it to a new window, and Ctrl/Cmd+Shift+K "
+     "opens a new tab to its right. On Windows, Linux and Android "
+     "Ctrl+Shift+Q exits, and on Windows and Linux the system print dialog "
+     "moves to Ctrl+Alt+P. On ChromeOS, Search with the arrow keys snaps, "
+     "minimizes and maximizes windows. When disabled, all shortcuts are the "
+     "same as in Chromium.",
+     kOsDesktop | kOsAndroid,
+     FEATURE_VALUE_TYPE(features::kThoriumKeyboardShortcuts)},
     {"disable-qr-code-generator",
      "Disable QR Code Generator",
      "Disables the QR code generator menu entries used to share page links. "

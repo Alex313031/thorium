@@ -29,26 +29,18 @@ whether or not they already have a dedicated issue.
 
 ## Implementation
 
-- [ ] Redesign Thorium keyboard shortcuts before restoring the temporarily
-  removed `keyboard_shortcuts.patch`. Preserve the original customization
-  goals: Ctrl/Cmd+Shift+D/P/K for duplicating the current tab, moving selected
-  tabs to a new window, and opening a tab after the current tab. The D binding
-  replaces "Bookmark all tabs"; retain that command in menus. Preserve the
-  intended ChromeOS Search+Left/Right snapping, Search+Down minimize,
-  Search+Up maximize/restore, and Alt+Search+- floating toggle. Reassess
-  conflicting bindings and platform scope, including the original non-macOS
-  Ctrl+Shift+Q exit binding; keep ChromeOS session sign-out and confirmation
-  owned by Ash. The original Windows/Linux system-print remap to Ctrl+Alt+P
-  freed Ctrl+Shift+P for tab movement. Keep system printing accessible while
-  reassessing that combination for keyboard-layout conflicts, without
-  disabling upstream modifier checks. Use event modifier flags such as
-  `ui::EF_COMMAND_DOWN`, rather than key codes such as `ui::VKEY_LWIN`, in
-  accelerator modifier fields. Integrate with Ash's active shortcut
-  configuration, navigation rewrites, and user remappings. Keep browser and
-  print-preview bindings and labels consistent. Cover macOS menu registration
-  and Android's separate Java shortcut handling, and synchronize ChromeOS
-  Shortcuts/settings metadata. Record platform runtime verification before
-  restoring the patch. Until then, keep Chromium's upstream shortcut behavior.
+- [ ] Finish the follow-ups for `keyboard_shortcuts.patch`, restored for M159:
+  - verify the shortcuts at runtime on Windows, Linux, macOS and ChromeOS;
+  - check whether the ChromeOS Search+arrow window bindings reach Ash, or are
+    consumed first by the Search+arrow navigation rewrites (Home, End, Page
+    Up, Page Down), and reassess them if so;
+  - verify the Android shortcuts in desktop mode and with a hardware keyboard,
+    and decide whether to list them in Android's shortcut helper (that needs
+    new strings);
+  - on Windows layouts where Ctrl+Alt+P types a character, the system print
+    dialog shortcut does not fire; decide whether it needs a second binding;
+  - synchronize the ThoriumOS Shortcuts app metadata in the
+    [ThoriumOS repository](https://github.com/Alex313031/ThoriumOS).
 
 - [ ] Make local `create_dmg.py` output names match the architecture-specific
   DMG filenames already produced by
