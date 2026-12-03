@@ -1,6 +1,22 @@
 # Local configuration and operating-system metadata.
+# OS Stuff
 .DS_Store
+.eslintcache
+.directory
+Thumbs.db
 API_KEYS.txt
+
+# MSVS Stuff
+*.vcxproj.user
+*.tlog
+*.vs/
+/.vs/
+/.idea/
+*.rsuser
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
 
 # Release packages. These cover the Linux, Windows, macOS, and Android
 # artifacts published on Thorium release pages.

@@ -1,17 +1,30 @@
 # Set default behavior to automatically normalize line endings.
 * text=auto
+*.c text eol=lf
+*.h text eol=lf
+*.hpp text eol=lf
+*.cc text eol=lf
+*.cxx text eol=lf
+*.cpp text eol=lf
 *.idl text eol=lf
+*.def text eol=lf
+*.asm text eol=crlf
 *.json text eol=lf
 *.js text eol=lf
 *.ts text eol=lf
 
 # Build system Files
 *.py text eol=lf
-*.gn text
-*.gni text
+*.gn text eol=lf
+*.gni text eol=lf
+*.gyp text eol=lf
+*.gypi text eol=lf
 *.mak text eol=lf
-*.diff text eol=lf
-*.patch text eol=lf
+
+# Patches must stay byte-exact: some intentionally contain CRLF lines
+# (they patch CRLF files in the Chromium tree), so never convert them.
+*.diff -text
+*.patch -text
 
 # Keep scripts correct
 *.sh text eol=lf
