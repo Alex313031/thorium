@@ -36,7 +36,7 @@ index 5b7c6b03bf496..40ec7cec6a5f6 100644
  
 +#thor_version,
 +#thor_authors {
-+  font-size: 1.0em;
++  font-size: 0.7em;
 +  text-align: end;
 +}
 +
