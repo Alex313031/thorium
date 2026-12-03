@@ -12,7 +12,7 @@ index d550d79b12f58..11160f4a2fd1b 100644
  }
  
 diff --git a/components/webui/version/resources/about_version.css b/components/webui/version/resources/about_version.css
-index 5b7c6b03bf496..40ec7cec6a5f6 100644
+index 5b7c6b03bf496..c0d8d074dc61a 100644
 --- a/components/webui/version/resources/about_version.css
 +++ b/components/webui/version/resources/about_version.css
 @@ -1,4 +1,4 @@
