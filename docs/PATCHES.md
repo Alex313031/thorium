@@ -115,8 +115,8 @@ overlay-derived, or still need separate provenance review.
 - [`thorium-app-metadata-branding.patch`](../other/thorium-app-metadata-branding.patch)
 - [`thorium-theme-resources.patch`](../other/thorium-theme-resources.patch) — Registers all eight Thorium WebUI images in M154’s theme resource map, retaining Android’s direct resource-ID access to the version-page mascot.
 - [`thorium-app-vector-icons.patch`](../other/thorium-app-vector-icons.patch)
-- [`preinstall-ublock-origin.patch`](../other/preinstall-ublock-origin.patch) — Bundles verified uBlock Origin 1.77.4 for offline installation in new profiles, retaining upstream's update URL.
-- [`bookmark-default-prefs.patch`](../other/bookmark-default-prefs.patch)
+- [`preinstall-ublock-origin.patch`](../other/preinstall-ublock-origin.patch) — Bundles verified uBlock Origin 1.77.4 for offline installation in new profiles, retaining upstream's update URL. The bundled copy is exempt from the extensions page's "can't verify where this extension comes from" review, and only that copy: uBlock Origin's extension ID, installed by Thorium's preinstall provider. The malware, policy and unwanted-software checks still apply to it.
+- [`bookmark-default-prefs.patch`](../other/bookmark-default-prefs.patch) — Shows the bookmarks bar always by default, through `bookmarks.bookmark_bar_visibility_state`, the setting M159 decides by. "Only show on the New Tab Page" shows the bar there also when it is empty, and the bar is never switched to "never show" on the user's behalf.
 - [`bookmark-dialog-default-folder.patch`](../other/bookmark-dialog-default-folder.patch)
 - [`increase-bookmark-open-prompt-threshold.patch`](../other/increase-bookmark-open-prompt-threshold.patch)
 - [`thorium-browser-ui-default-prefs.patch`](../other/thorium-browser-ui-default-prefs.patch)
@@ -167,6 +167,7 @@ overlay-derived, or still need separate provenance review.
 - [`enable-whats-new-by-default.patch`](../other/enable-whats-new-by-default.patch)
 - [`fix-policy-templates.patch`](../other/fix-policy-templates.patch)
   Linux Thorium reads system policies from `/etc/thorium/policies/`. Before upgrading from M158, deploy Thorium's mandatory policies in `managed/` and recommended policies in `recommended/` under that directory. If you use enterprise enrollment, deploy Thorium's enrollment settings in `enrollment/`. Device trust also uses that directory for its signing key.
+- [`fix-webui-config-lookup-url.patch`](../other/fix-webui-config-lookup-url.patch) — Looks a WebUI's config up by the URL of its own document instead of the tab's virtual URL. For the New Tab Page the virtual URL is `chrome://newtab`, whose config belongs to the incognito page, so every show or hide of a New Tab Page tab logged "Requested load of chrome://newtab/ for incorrect profile type".
 - [`ftp-support-thorium.patch`](../other/ftp-support-thorium.patch)
 - [`GPC.patch`](../other/GPC.patch)
   Keeps Thorium's default-enabled `enable_gpc` preference and settings UI, using M154's shared GPC predicate for headers and Navigator APIs, including workers. The API remains exposed when disabled and reports the effective signal state.
