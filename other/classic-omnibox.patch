@@ -58,7 +58,7 @@ index 48d85c14c4a94..214cf109e49f0 100644
          break;
      }
 diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/browser/ui/views/location_bar/location_bar_view.cc
-index 90478d729c9fb..54b0e11a1d1c4 100644
+index 90478d729c9fb..183f0e4c452d1 100644
 --- a/chrome/browser/ui/views/location_bar/location_bar_view.cc
 +++ b/chrome/browser/ui/views/location_bar/location_bar_view.cc
 @@ -11,6 +11,7 @@
@@ -82,12 +82,7 @@ index 90478d729c9fb..54b0e11a1d1c4 100644
  
  #if BUILDFLAG(OS_LEVEL_GEOLOCATION_PERMISSION_SUPPORTED)
      if (features::IsOsLevelGeolocationPermissionSupportEnabled()) {
-@@ -584,11 +589,18 @@ bool LocationBarView::IsInitialized() const {
- }
- 
- int LocationBarView::GetBorderRadius() const {
-   return ComputeBorderRadius(size());
- }
+@@ -589,6 +594,13 @@ int LocationBarView::GetBorderRadius() const {
  
  // static
  int LocationBarView::ComputeBorderRadius(gfx::Size size) {

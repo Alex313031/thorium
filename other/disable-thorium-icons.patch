@@ -2477,10 +2477,10 @@ index da5d3434deac4..56dfb33a91932 100644
        {foreground_color, foreground_disabled_color});
  
 diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/browser/ui/views/location_bar/location_bar_view.cc
-index 54b0e11a1d1c4..0838bca059da0 100644
+index 183f0e4c452d1..dc3e77397d66e 100644
 --- a/chrome/browser/ui/views/location_bar/location_bar_view.cc
 +++ b/chrome/browser/ui/views/location_bar/location_bar_view.cc
-@@ -1722,12 +1722,19 @@ void LocationBarView::RefreshPageActionContainerViewAndIconsVisibility(
+@@ -1724,12 +1724,19 @@ void LocationBarView::RefreshPageActionContainerViewAndIconsVisibility(
  
  void LocationBarView::RefreshClearAllButtonIcon() {
    const bool touch_ui = ui::TouchUiController::Get()->touch_ui();
