@@ -1,3 +1,25 @@
+diff --git a/chrome/browser/bookmarks/bookmark_bar_utils.cc b/chrome/browser/bookmarks/bookmark_bar_utils.cc
+index 38a1b6f2eee90..64d7d3c72e610 100644
+--- a/chrome/browser/bookmarks/bookmark_bar_utils.cc
++++ b/chrome/browser/bookmarks/bookmark_bar_utils.cc
+@@ -54,6 +54,17 @@ void ToggleBookmarkBarWhenVisible(content::BrowserContext* browser_context) {
+ // `IsDefaultValue()` false. Therefore, `IsDefaultValue()` is only true here for
+ // users in the "off by default" / "only show on NTP" transition group.
+ void UpdateBookmarkBarVisibilityPrefOnUserAction(Profile* profile) {
++  // Thorium: nothing to do. Upstream pins a default setting to "only show on
++  // the New Tab Page" here, on any use of the bookmarks bar, to take the user
++  // out of the group whose bar is hidden automatically. That assumes the
++  // default is "only show on the New Tab Page". Thorium's default is "always
++  // show" and it never hides the bar automatically, so the pin would only
++  // change the setting behind the user's back: clicking a bookmark or using
++  // the bar's context menu made an always-shown bar disappear.
++  if ((true)) {
++    return;
++  }
++
+   if (!profile || !profile->GetPrefs()) {
+     return;
+   }
 diff --git a/chrome/browser/ui/bookmarks/bookmark_bar_controller.cc b/chrome/browser/ui/bookmarks/bookmark_bar_controller.cc
 index d92c213973240..122c64b38a47a 100644
 --- a/chrome/browser/ui/bookmarks/bookmark_bar_controller.cc
