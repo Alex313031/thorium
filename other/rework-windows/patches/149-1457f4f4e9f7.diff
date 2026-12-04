@@ -285,10 +285,10 @@ index 0000000000000..5c8ec5186e7be
 +#include <devpkey.h>
 diff --git a/device/bluetooth/bluetooth_low_energy_defs_win.h b/device/bluetooth/bluetooth_low_energy_defs_win.h
 new file mode 100644
-index 0000000000000..32bcc1a979ae3
+index 0000000000000..5666cde976215
 --- /dev/null
 +++ b/device/bluetooth/bluetooth_low_energy_defs_win.h
-@@ -0,0 +1,35 @@
+@@ -0,0 +1,17 @@
 +// Copyright 2014 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -299,44 +299,29 @@ index 0000000000000..32bcc1a979ae3
 +#include <windows.h>
 +#include <cfg.h>
 +#include <devpkey.h>
-+#include <ntverp.h>  // For VER_PRODUCTBUILD
 +#include <setupapi.h>
 +
-+#if VER_PRODUCTBUILD > 9600
-+// bthledef.h is fixed in the Windows 10 SDK and the extra pop then triggers a
-+// warning, so we skip it when VER_PRODUCTBUILD is > 9600 (8.1 SDK)
 +#include <bthledef.h>
-+#else
-+#pragma warning(push)
-+// bthledef.h in the Windows 8.1 SDK is buggy and contains
-+//   #pragma pop
-+// which should be
-+//   #pragma warning(pop)
-+// So, we disable the "unknown pragma" warning, then actually pop, and then pop
-+// our disabling of 4068.
-+#pragma warning(disable: 4068)
-+#include <bthledef.h>
-+#pragma warning(pop)
-+#pragma warning(pop)
-+#endif
-+
 +#include <bluetoothapis.h>
 +#include <bluetoothleapis.h>
 +
 +#endif  // DEVICE_BLUETOOTH_BLUETOOTH_LOW_ENERGY_DEFS_WIN_H_
 diff --git a/device/bluetooth/bluetooth_low_energy_win.cc b/device/bluetooth/bluetooth_low_energy_win.cc
 new file mode 100644
-index 0000000000000000000000000000000000000000..512705e52274203b13513dbb3bfb2d46909e9bed
+index 0000000000000..5157269a7b404
 --- /dev/null
 +++ b/device/bluetooth/bluetooth_low_energy_win.cc
-@@ -0,0 +1,825 @@
+@@ -0,0 +1,824 @@
 +// Copyright 2014 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
 +
 +#include "device/bluetooth/bluetooth_low_energy_win.h"
 +
++#include <algorithm>
++#include <cstddef>
 +#include <memory>
++#include <new>
 +#include <string>
 +#include <utility>
 +#include <vector>
@@ -1001,8 +986,8 @@ index 0000000000000000000000000000000000000000..512705e52274203b13513dbb3bfb2d46
 +HRESULT BluetoothLowEnergyWrapper::ReadCharacteristicsOfAService(
 +    base::FilePath& service_path,
 +    const PBTH_LE_GATT_SERVICE service,
-+    std::unique_ptr<BTH_LE_GATT_CHARACTERISTIC>* out_included_characteristics,
-+    USHORT* out_counts) {
++    std::vector<BTH_LE_GATT_CHARACTERISTIC>* out_included_characteristics) {
++  out_included_characteristics->clear();
 +  base::File file(service_path, base::File::FLAG_OPEN | base::File::FLAG_READ);
 +  if (!file.IsValid())
 +    return HRESULT_FROM_WIN32(ERROR_OPEN_FAILED);
@@ -1014,22 +999,16 @@ index 0000000000000000000000000000000000000000..512705e52274203b13513dbb3bfb2d46
 +  if (hr != HRESULT_FROM_WIN32(ERROR_MORE_DATA))
 +    return hr;
 +
-+  out_included_characteristics->reset(
-+      new BTH_LE_GATT_CHARACTERISTIC[allocated_length]);
++  std::vector<BTH_LE_GATT_CHARACTERISTIC> result(allocated_length);
++  USHORT count = 0;
 +  hr = BluetoothGATTGetCharacteristics(file.GetPlatformFile(), service,
-+                                       allocated_length,
-+                                       out_included_characteristics->get(),
-+                                       out_counts, BLUETOOTH_GATT_FLAG_NONE);
-+  if (SUCCEEDED(hr) && allocated_length != *out_counts) {
-+    LOG(ERROR) << "Retrieved charactersitics is not equal to expected"
-+               << " allocated_length " << allocated_length << " got "
-+               << *out_counts;
-+    hr = HRESULT_FROM_WIN32(ERROR_INVALID_USER_BUFFER);
-+  }
-+
-+  if (FAILED(hr)) {
-+    out_included_characteristics->reset(nullptr);
-+    *out_counts = 0;
++                                       allocated_length, result.data(), &count,
++                                       BLUETOOTH_GATT_FLAG_NONE);
++  if (SUCCEEDED(hr)) {
++    if (count != allocated_length) {
++      return HRESULT_FROM_WIN32(ERROR_INVALID_USER_BUFFER);
++    }
++    *out_included_characteristics = std::move(result);
 +  }
 +  return hr;
 +}
@@ -1037,8 +1016,8 @@ index 0000000000000000000000000000000000000000..512705e52274203b13513dbb3bfb2d46
 +HRESULT BluetoothLowEnergyWrapper::ReadDescriptorsOfACharacteristic(
 +    base::FilePath& service_path,
 +    const PBTH_LE_GATT_CHARACTERISTIC characteristic,
-+    std::unique_ptr<BTH_LE_GATT_DESCRIPTOR>* out_included_descriptors,
-+    USHORT* out_counts) {
++    std::vector<BTH_LE_GATT_DESCRIPTOR>* out_included_descriptors) {
++  out_included_descriptors->clear();
 +  base::File file(service_path, base::File::FLAG_OPEN | base::File::FLAG_READ);
 +  if (!file.IsValid())
 +    return HRESULT_FROM_WIN32(ERROR_OPEN_FAILED);
@@ -1050,20 +1029,16 @@ index 0000000000000000000000000000000000000000..512705e52274203b13513dbb3bfb2d46
 +  if (hr != HRESULT_FROM_WIN32(ERROR_MORE_DATA))
 +    return hr;
 +
-+  out_included_descriptors->reset(new BTH_LE_GATT_DESCRIPTOR[allocated_length]);
-+  hr = BluetoothGATTGetDescriptors(
-+      file.GetPlatformFile(), characteristic, allocated_length,
-+      out_included_descriptors->get(), out_counts, BLUETOOTH_GATT_FLAG_NONE);
-+  if (SUCCEEDED(hr) && allocated_length != *out_counts) {
-+    LOG(ERROR) << "Retrieved descriptors is not equal to expected"
-+               << " allocated_length " << allocated_length << " got "
-+               << *out_counts;
-+    hr = HRESULT_FROM_WIN32(ERROR_INVALID_USER_BUFFER);
-+  }
-+
-+  if (FAILED(hr)) {
-+    out_included_descriptors->reset(nullptr);
-+    *out_counts = 0;
++  std::vector<BTH_LE_GATT_DESCRIPTOR> result(allocated_length);
++  USHORT count = 0;
++  hr = BluetoothGATTGetDescriptors(file.GetPlatformFile(), characteristic,
++                                   allocated_length, result.data(), &count,
++                                   BLUETOOTH_GATT_FLAG_NONE);
++  if (SUCCEEDED(hr)) {
++    if (count != allocated_length) {
++      return HRESULT_FROM_WIN32(ERROR_INVALID_USER_BUFFER);
++    }
++    *out_included_descriptors = std::move(result);
 +  }
 +  return hr;
 +}
@@ -1071,7 +1046,8 @@ index 0000000000000000000000000000000000000000..512705e52274203b13513dbb3bfb2d46
 +HRESULT BluetoothLowEnergyWrapper::ReadCharacteristicValue(
 +    base::FilePath& service_path,
 +    const PBTH_LE_GATT_CHARACTERISTIC characteristic,
-+    std::unique_ptr<BTH_LE_GATT_CHARACTERISTIC_VALUE>* out_value) {
++    std::vector<uint8_t>* out_value) {
++  out_value->clear();
 +  base::File file(service_path, base::File::FLAG_OPEN | base::File::FLAG_READ);
 +  if (!file.IsValid())
 +    return HRESULT_FROM_WIN32(ERROR_OPEN_FAILED);
@@ -1083,22 +1059,27 @@ index 0000000000000000000000000000000000000000..512705e52274203b13513dbb3bfb2d46
 +  if (hr != HRESULT_FROM_WIN32(ERROR_MORE_DATA))
 +    return hr;
 +
-+  out_value->reset(
-+      (PBTH_LE_GATT_CHARACTERISTIC_VALUE)(new UCHAR[allocated_length]));
-+  USHORT out_length = 0;
++  constexpr size_t kHeaderSize =
++      offsetof(BTH_LE_GATT_CHARACTERISTIC_VALUE, Data);
++  if (allocated_length < kHeaderSize) {
++    return HRESULT_FROM_WIN32(ERROR_INVALID_USER_BUFFER);
++  }
++  std::vector<uint8_t> storage(std::max<size_t>(
++      sizeof(BTH_LE_GATT_CHARACTERISTIC_VALUE), allocated_length));
++  auto* value = ::new (storage.data()) BTH_LE_GATT_CHARACTERISTIC_VALUE{};
++  USHORT bytes_read = 0;
 +  hr = BluetoothGATTGetCharacteristicValue(
-+      file.GetPlatformFile(), characteristic, (ULONG)allocated_length,
-+      out_value->get(), &out_length, BLUETOOTH_GATT_FLAG_NONE);
-+  if (SUCCEEDED(hr) && allocated_length != out_length) {
-+    LOG(ERROR) << "Retrieved characteristic value size is not equal to expected"
-+               << " allocated_length " << allocated_length << " got "
-+               << out_length;
-+    hr = HRESULT_FROM_WIN32(ERROR_INVALID_USER_BUFFER);
-+  }
-+
++      file.GetPlatformFile(), characteristic, allocated_length, value,
++      &bytes_read, BLUETOOTH_GATT_FLAG_NONE);
 +  if (FAILED(hr)) {
-+    out_value->reset(nullptr);
++    return hr;
 +  }
++  if (bytes_read != allocated_length ||
++      value->DataSize > bytes_read - kHeaderSize) {
++    return HRESULT_FROM_WIN32(ERROR_INVALID_USER_BUFFER);
++  }
++  const auto bytes = base::span(storage).subspan(kHeaderSize, value->DataSize);
++  out_value->assign(bytes.begin(), bytes.end());
 +  return hr;
 +}
 +
@@ -1157,10 +1138,10 @@ index 0000000000000000000000000000000000000000..512705e52274203b13513dbb3bfb2d46
 +}  // namespace device
 diff --git a/device/bluetooth/bluetooth_low_energy_win.h b/device/bluetooth/bluetooth_low_energy_win.h
 new file mode 100644
-index 0000000000000..f9280a683feb1
+index 0000000000000..36676ba8a7345
 --- /dev/null
 +++ b/device/bluetooth/bluetooth_low_energy_win.h
-@@ -0,0 +1,219 @@
+@@ -0,0 +1,216 @@
 +// Copyright 2014 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -1323,29 +1304,26 @@ index 0000000000000..f9280a683feb1
 +      std::string* error);
 +
 +  // Reads characteristics of |service| with service device path |service_path|.
-+  // The result will be stored in |*out_included_characteristics| and
-+  // |*out_counts|.
++  // The result will be stored in |*out_included_characteristics|.
 +  virtual HRESULT ReadCharacteristicsOfAService(
 +      base::FilePath& service_path,
 +      const PBTH_LE_GATT_SERVICE service,
-+      std::unique_ptr<BTH_LE_GATT_CHARACTERISTIC>* out_included_characteristics,
-+      USHORT* out_counts);
++      std::vector<BTH_LE_GATT_CHARACTERISTIC>* out_included_characteristics);
 +
 +  // Reads included descriptors of |characteristic| in service with service
 +  // device path |service_path|. The result will be stored in
-+  // |*out_included_descriptors| and |*out_counts|.
++  // |*out_included_descriptors|.
 +  virtual HRESULT ReadDescriptorsOfACharacteristic(
 +      base::FilePath& service_path,
 +      const PBTH_LE_GATT_CHARACTERISTIC characteristic,
-+      std::unique_ptr<BTH_LE_GATT_DESCRIPTOR>* out_included_descriptors,
-+      USHORT* out_counts);
++      std::vector<BTH_LE_GATT_DESCRIPTOR>* out_included_descriptors);
 +
 +  // Reads |characteristic| value in service with service device path
 +  // |service_path|. The result will be stored in |*out_value|.
 +  virtual HRESULT ReadCharacteristicValue(
 +      base::FilePath& service_path,
 +      const PBTH_LE_GATT_CHARACTERISTIC characteristic,
-+      std::unique_ptr<BTH_LE_GATT_CHARACTERISTIC_VALUE>* out_value);
++      std::vector<uint8_t>* out_value);
 +
 +  // Writes |characteristic| value in service with service device path
 +  // |service_path| to |*new_value|.
@@ -1382,10 +1360,10 @@ index 0000000000000..f9280a683feb1
 +#endif  // DEVICE_BLUETOOTH_BLUETOOTH_LOW_ENERGY_WIN_H_
 diff --git a/device/bluetooth/bluetooth_low_energy_win_unittest.cc b/device/bluetooth/bluetooth_low_energy_win_unittest.cc
 new file mode 100644
-index 0000000000000..f1fac9633df56
+index 0000000000000..51a5bedac5064
 --- /dev/null
 +++ b/device/bluetooth/bluetooth_low_energy_win_unittest.cc
-@@ -0,0 +1,116 @@
+@@ -0,0 +1,122 @@
 +// Copyright 2014 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -1398,16 +1376,26 @@ index 0000000000000..f1fac9633df56
 +#include <memory>
 +#include <utility>
 +
++#include "base/compiler_specific.h"
++#include "base/containers/span.h"
 +#include "base/strings/stringprintf.h"
 +#include "base/strings/sys_string_conversions.h"
 +#include "testing/gtest/include/gtest/gtest.h"
++#include "third_party/abseil-cpp/absl/strings/str_format.h"
 +
 +namespace {
 +
-+const char kValidDeviceAddress[] = "BC6A29AB5FB0";
++std::unique_ptr<uint8_t[]> CopyPropertyBytes(base::span<const uint8_t> bytes) {
++  auto buffer = std::make_unique<uint8_t[]>(bytes.size());
++  // SAFETY: The destination was allocated with exactly bytes.size() elements.
++  UNSAFE_BUFFERS(base::span(buffer.get(), bytes.size())).copy_from(bytes);
++  return buffer;
++}
++
++constexpr const char* kValidDeviceAddress = "BC6A29AB5FB0";
 +const char kShortDeviceAddress[] = "BC6A29AB5FB";
 +
-+void ExtractValidBluetoothAddress(const char* format) {
++void ExtractValidBluetoothAddress(const absl::FormatSpec<const char*>& format) {
 +  BLUETOOTH_ADDRESS btha;
 +  std::string error;
 +  bool success =
@@ -1424,7 +1412,8 @@ index 0000000000000..f1fac9633df56
 +  EXPECT_EQ(0xb0, btha.rgBytes[0]);
 +}
 +
-+void ExtractInvalidBluetoothAddress(const char* format, const char* address) {
++void ExtractInvalidBluetoothAddress(const absl::FormatSpec<const char*>& format,
++                                    const char* address) {
 +  BLUETOOTH_ADDRESS btha;
 +  std::string error;
 +  bool success =
@@ -1470,44 +1459,39 @@ index 0000000000000..f1fac9633df56
 +TEST_F(BluetoothLowEnergyWinTest, DeviceRegistryPropertyValueAsString) {
 +  std::string test_value = "String used for round trip test.";
 +  std::wstring wide_value = base::SysUTF8ToWide(test_value);
-+  size_t buffer_size = (wide_value.size() + 1) * sizeof(wchar_t);
-+  std::unique_ptr<uint8_t[]> buffer(new uint8_t[buffer_size]);
-+  memcpy(buffer.get(), wide_value.c_str(), buffer_size);
++  wide_value.push_back(L'\0');
++  auto bytes = base::as_byte_span(wide_value);
 +  std::unique_ptr<device::win::DeviceRegistryPropertyValue> value =
 +      device::win::DeviceRegistryPropertyValue::Create(
-+          REG_SZ, std::move(buffer), buffer_size);
++          REG_SZ, CopyPropertyBytes(bytes), bytes.size());
 +  EXPECT_EQ(test_value, value->AsString());
 +}
 +
 +TEST_F(BluetoothLowEnergyWinTest, DeviceRegistryPropertyValueAsDWORD) {
 +  DWORD test_value = 5u;
-+  size_t buffer_size = sizeof(DWORD);
-+  std::unique_ptr<uint8_t[]> buffer(new uint8_t[buffer_size]);
-+  memcpy(buffer.get(), &test_value, buffer_size);
++  auto bytes = base::byte_span_from_ref(test_value);
 +  std::unique_ptr<device::win::DeviceRegistryPropertyValue> value =
 +      device::win::DeviceRegistryPropertyValue::Create(
-+          REG_DWORD, std::move(buffer), buffer_size);
++          REG_DWORD, CopyPropertyBytes(bytes), bytes.size());
 +  EXPECT_EQ(test_value, value->AsDWORD());
 +}
 +
 +TEST_F(BluetoothLowEnergyWinTest, DevicePropertyValueAsUint32) {
 +  uint32_t test_value = 5u;
-+  size_t buffer_size = sizeof(uint32_t);
-+  std::unique_ptr<uint8_t[]> buffer(new uint8_t[buffer_size]);
-+  memcpy(buffer.get(), &test_value, buffer_size);
++  auto bytes = base::byte_span_from_ref(test_value);
 +  std::unique_ptr<device::win::DevicePropertyValue> value(
-+      new device::win::DevicePropertyValue(DEVPROP_TYPE_UINT32,
-+                                           std::move(buffer), buffer_size));
++      new device::win::DevicePropertyValue(
++          DEVPROP_TYPE_UINT32, CopyPropertyBytes(bytes), bytes.size()));
 +  EXPECT_EQ(test_value, value->AsUint32());
 +}
 +
 +}  // namespace device
 diff --git a/device/bluetooth/bluetooth_remote_gatt_characteristic_win.cc b/device/bluetooth/bluetooth_remote_gatt_characteristic_win.cc
 new file mode 100644
-index 0000000000000..d600e91c80cca
+index 0000000000000..bbefcbd1a99f7
 --- /dev/null
 +++ b/device/bluetooth/bluetooth_remote_gatt_characteristic_win.cc
-@@ -0,0 +1,442 @@
+@@ -0,0 +1,432 @@
 +// Copyright 2016 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -1778,12 +1762,11 @@ index 0000000000000..d600e91c80cca
 +}
 +
 +void BluetoothRemoteGattCharacteristicWin::OnGetIncludedDescriptorsCallback(
-+    std::unique_ptr<BTH_LE_GATT_DESCRIPTOR> descriptors,
-+    uint16_t num,
++    std::vector<BTH_LE_GATT_DESCRIPTOR> descriptors,
 +    HRESULT hr) {
 +  DCHECK(ui_task_runner_->RunsTasksInCurrentSequence());
 +
-+  UpdateIncludedDescriptors(descriptors.get(), num);
++  UpdateIncludedDescriptors(descriptors);
 +  if (!characteristic_added_notified_) {
 +    characteristic_added_notified_ = true;
 +    parent_service_->GetWinAdapter()->NotifyGattCharacteristicAdded(this);
@@ -1795,10 +1778,9 @@ index 0000000000000..d600e91c80cca
 +}
 +
 +void BluetoothRemoteGattCharacteristicWin::UpdateIncludedDescriptors(
-+    PBTH_LE_GATT_DESCRIPTOR descriptors,
-+    uint16_t num) {
-+  if (num == 0) {
-+    descriptors_.clear();
++    base::span<const BTH_LE_GATT_DESCRIPTOR> descriptors) {
++  if (descriptors.empty()) {
++    ClearIncludedDescriptors();
 +    return;
 +  }
 +
@@ -1806,9 +1788,10 @@ index 0000000000000..d600e91c80cca
 +  std::vector<std::string> to_be_removed;
 +  for (const auto& d : descriptors_) {
 +    if (!DoesDescriptorExist(
-+            descriptors, num,
-+            static_cast<BluetoothRemoteGattDescriptorWin*>(d.second.get())))
++            descriptors,
++            static_cast<BluetoothRemoteGattDescriptorWin*>(d.second.get()))) {
 +      to_be_removed.push_back(d.second->GetIdentifier());
++    }
 +  }
 +  for (const auto& id : to_be_removed) {
 +    auto iter = descriptors_.find(id);
@@ -1817,19 +1800,15 @@ index 0000000000000..d600e91c80cca
 +  }
 +
 +  // Return if no new descriptors have been added.
-+  if (descriptors_.size() == num)
++  if (descriptors_.size() == descriptors.size()) {
 +    return;
++  }
 +
 +  // Add new descriptors.
-+  for (uint16_t i = 0; i < num; i++) {
-+    if (!IsDescriptorDiscovered(descriptors[i].DescriptorUuid,
-+                                descriptors[i].AttributeHandle)) {
-+      PBTH_LE_GATT_DESCRIPTOR win_descriptor_info =
-+          new BTH_LE_GATT_DESCRIPTOR();
-+      *win_descriptor_info = descriptors[i];
-+      BluetoothRemoteGattDescriptorWin* descriptor =
-+          new BluetoothRemoteGattDescriptorWin(this, win_descriptor_info,
-+                                               ui_task_runner_);
++  for (const auto& info : descriptors) {
++    if (!IsDescriptorDiscovered(info.DescriptorUuid, info.AttributeHandle)) {
++      auto* descriptor = new BluetoothRemoteGattDescriptorWin(
++          this, new BTH_LE_GATT_DESCRIPTOR(info), ui_task_runner_);
 +      AddDescriptor(base::WrapUnique(descriptor));
 +    }
 +  }
@@ -1852,15 +1831,14 @@ index 0000000000000..d600e91c80cca
 +}
 +
 +bool BluetoothRemoteGattCharacteristicWin::DoesDescriptorExist(
-+    PBTH_LE_GATT_DESCRIPTOR descriptors,
-+    uint16_t num,
++    base::span<const BTH_LE_GATT_DESCRIPTOR> descriptors,
 +    BluetoothRemoteGattDescriptorWin* descriptor) {
-+  for (uint16_t i = 0; i < num; i++) {
++  for (const auto& info : descriptors) {
 +    BluetoothUUID uuid =
 +        BluetoothTaskManagerWin::BluetoothLowEnergyUuidToBluetoothUuid(
-+            descriptors[i].DescriptorUuid);
++            info.DescriptorUuid);
 +    if (descriptor->GetUUID() == uuid &&
-+        descriptor->GetAttributeHandle() == descriptors[i].AttributeHandle) {
++        descriptor->GetAttributeHandle() == info.AttributeHandle) {
 +      return true;
 +    }
 +  }
@@ -1868,9 +1846,8 @@ index 0000000000000..d600e91c80cca
 +}
 +
 +void BluetoothRemoteGattCharacteristicWin::
-+    OnReadRemoteCharacteristicValueCallback(
-+        std::unique_ptr<BTH_LE_GATT_CHARACTERISTIC_VALUE> value,
-+        HRESULT hr) {
++    OnReadRemoteCharacteristicValueCallback(std::vector<uint8_t> value,
++                                            HRESULT hr) {
 +  DCHECK(ui_task_runner_->RunsTasksInCurrentSequence());
 +  characteristic_value_read_or_write_in_progress_ = false;
 +
@@ -1878,10 +1855,7 @@ index 0000000000000..d600e91c80cca
 +  if (FAILED(hr)) {
 +    std::move(callback).Run(HRESULTToGattErrorCode(hr), std::vector<uint8_t>());
 +  } else {
-+    characteristic_value_.clear();
-+    for (ULONG i = 0; i < value->DataSize; i++)
-+      characteristic_value_.push_back(value->Data[i]);
-+
++    characteristic_value_ = std::move(value);
 +    std::move(callback).Run(std::nullopt, characteristic_value_);
 +  }
 +}
@@ -1946,16 +1920,16 @@ index 0000000000000..d600e91c80cca
 +void BluetoothRemoteGattCharacteristicWin::ClearIncludedDescriptors() {
 +  // Explicitly reset to null to ensure that calling GetDescriptor() on the
 +  // removed descriptor in GattDescriptorRemoved() returns null.
-+  std::exchange(descriptors_, {});
++  auto removed = std::exchange(descriptors_, {});
 +}
 +
 +}  // namespace device.
 diff --git a/device/bluetooth/bluetooth_remote_gatt_characteristic_win.h b/device/bluetooth/bluetooth_remote_gatt_characteristic_win.h
 new file mode 100644
-index 0000000000000..767488cbd360c
+index 0000000000000..73e9fd3fe5a1e
 --- /dev/null
 +++ b/device/bluetooth/bluetooth_remote_gatt_characteristic_win.h
-@@ -0,0 +1,144 @@
+@@ -0,0 +1,143 @@
 +// Copyright 2016 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -1968,6 +1942,7 @@ index 0000000000000..767488cbd360c
 +#include <utility>
 +#include <vector>
 +
++#include "base/containers/span.h"
 +#include "base/memory/raw_ptr.h"
 +#include "base/memory/weak_ptr.h"
 +#include "base/task/sequenced_task_runner.h"
@@ -2033,11 +2008,10 @@ index 0000000000000..767488cbd360c
 +
 + private:
 +  void OnGetIncludedDescriptorsCallback(
-+      std::unique_ptr<BTH_LE_GATT_DESCRIPTOR> descriptors,
-+      uint16_t num,
++      std::vector<BTH_LE_GATT_DESCRIPTOR> descriptors,
 +      HRESULT hr);
-+  void UpdateIncludedDescriptors(PBTH_LE_GATT_DESCRIPTOR descriptors,
-+                                 uint16_t num);
++  void UpdateIncludedDescriptors(
++      base::span<const BTH_LE_GATT_DESCRIPTOR> descriptors);
 +
 +  // Checks if the descriptor with |uuid| and |attribute_handle| has already
 +  // been discovered as included descriptor.
@@ -2045,14 +2019,13 @@ index 0000000000000..767488cbd360c
 +                              uint16_t attribute_handle);
 +
 +  // Checks if |descriptor| still exists in this characteristic according to
-+  // newly discovered |num| of |descriptors|.
-+  static bool DoesDescriptorExist(PBTH_LE_GATT_DESCRIPTOR descriptors,
-+                                  uint16_t num,
-+                                  BluetoothRemoteGattDescriptorWin* descriptor);
++  // newly discovered |descriptors|.
++  static bool DoesDescriptorExist(
++      base::span<const BTH_LE_GATT_DESCRIPTOR> descriptors,
++      BluetoothRemoteGattDescriptorWin* descriptor);
 +
-+  void OnReadRemoteCharacteristicValueCallback(
-+      std::unique_ptr<BTH_LE_GATT_CHARACTERISTIC_VALUE> value,
-+      HRESULT hr);
++  void OnReadRemoteCharacteristicValueCallback(std::vector<uint8_t> value,
++                                               HRESULT hr);
 +  void OnWriteRemoteCharacteristicValueCallback(HRESULT hr);
 +  BluetoothGattService::GattErrorCode HRESULTToGattErrorCode(HRESULT hr);
 +  void OnGattCharacteristicValueChanged(
@@ -2286,10 +2259,10 @@ index 0000000000000..18a82cff7e47c
 +#endif  // DEVICE_BLUETOOTH_BLUETOOTH_REMOTE_GATT_DESCRIPTOR_WIN_H_
 diff --git a/device/bluetooth/bluetooth_remote_gatt_service_win.cc b/device/bluetooth/bluetooth_remote_gatt_service_win.cc
 new file mode 100644
-index 0000000000000..f96f45b9f12df
+index 0000000000000..51445574412d5
 --- /dev/null
 +++ b/device/bluetooth/bluetooth_remote_gatt_service_win.cc
-@@ -0,0 +1,245 @@
+@@ -0,0 +1,239 @@
 +// Copyright 2016 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -2398,15 +2371,14 @@ index 0000000000000..f96f45b9f12df
 +}
 +
 +void BluetoothRemoteGattServiceWin::OnGetIncludedCharacteristics(
-+    std::unique_ptr<BTH_LE_GATT_CHARACTERISTIC> characteristics,
-+    uint16_t num,
++    std::vector<BTH_LE_GATT_CHARACTERISTIC> characteristics,
 +    HRESULT hr) {
 +  DCHECK(ui_task_runner_->RunsTasksInCurrentSequence());
 +
 +  if (--discovery_pending_count_ != 0)
 +    return;
 +
-+  UpdateIncludedCharacteristics(characteristics.get(), num);
++  UpdateIncludedCharacteristics(characteristics);
 +  SetDiscoveryComplete(characteristics_.size() ==
 +                       discovery_completed_included_characteristics_.size());
 +
@@ -2424,9 +2396,8 @@ index 0000000000000..f96f45b9f12df
 +}
 +
 +void BluetoothRemoteGattServiceWin::UpdateIncludedCharacteristics(
-+    PBTH_LE_GATT_CHARACTERISTIC characteristics,
-+    uint16_t num) {
-+  if (num == 0) {
++    base::span<const BTH_LE_GATT_CHARACTERISTIC> characteristics) {
++  if (characteristics.empty()) {
 +    if (!characteristics_.empty()) {
 +      ClearIncludedCharacteristics();
 +      adapter_->NotifyGattServiceChanged(this);
@@ -2438,9 +2409,8 @@ index 0000000000000..f96f45b9f12df
 +  std::vector<std::string> to_be_removed;
 +  for (const auto& c : characteristics_) {
 +    if (!DoesCharacteristicExist(
-+            characteristics, num,
-+            static_cast<BluetoothRemoteGattCharacteristicWin*>(
-+                c.second.get()))) {
++            characteristics, static_cast<BluetoothRemoteGattCharacteristicWin*>(
++                                 c.second.get()))) {
 +      to_be_removed.push_back(c.second->GetIdentifier());
 +    }
 +  }
@@ -2455,17 +2425,16 @@ index 0000000000000..f96f45b9f12df
 +  }
 +
 +  // Return if no new characteristics have been added.
-+  if (characteristics_.size() == num)
++  if (characteristics_.size() == characteristics.size()) {
 +    return;
++  }
 +
 +  // Add new characteristics.
-+  for (uint16_t i = 0; i < num; i++) {
-+    if (!IsCharacteristicDiscovered(characteristics[i].CharacteristicUuid,
-+                                    characteristics[i].AttributeHandle)) {
-+      PBTH_LE_GATT_CHARACTERISTIC info = new BTH_LE_GATT_CHARACTERISTIC();
-+      *info = characteristics[i];
++  for (const auto& info : characteristics) {
++    if (!IsCharacteristicDiscovered(info.CharacteristicUuid,
++                                    info.AttributeHandle)) {
 +      AddCharacteristic(std::make_unique<BluetoothRemoteGattCharacteristicWin>(
-+          this, info, ui_task_runner_));
++          this, new BTH_LE_GATT_CHARACTERISTIC(info), ui_task_runner_));
 +    }
 +  }
 +}
@@ -2495,16 +2464,14 @@ index 0000000000000..f96f45b9f12df
 +}
 +
 +bool BluetoothRemoteGattServiceWin::DoesCharacteristicExist(
-+    PBTH_LE_GATT_CHARACTERISTIC characteristics,
-+    uint16_t num,
++    base::span<const BTH_LE_GATT_CHARACTERISTIC> characteristics,
 +    BluetoothRemoteGattCharacteristicWin* characteristic) {
-+  for (uint16_t i = 0; i < num; i++) {
++  for (const auto& info : characteristics) {
 +    BluetoothUUID uuid =
 +        BluetoothTaskManagerWin::BluetoothLowEnergyUuidToBluetoothUuid(
-+            characteristics[i].CharacteristicUuid);
++            info.CharacteristicUuid);
 +    if (characteristic->GetUUID() == uuid &&
-+        characteristic->GetAttributeHandle() ==
-+            characteristics[i].AttributeHandle) {
++        characteristic->GetAttributeHandle() == info.AttributeHandle) {
 +      return true;
 +    }
 +  }
@@ -2531,16 +2498,16 @@ index 0000000000000..f96f45b9f12df
 +  // Explicitly reset to null to ensure that calling GetCharacteristics() in
 +  // GattCharacteristicRemoved() will return an empty collection.
 +  // Note: `characteristics_.clear();` would not guarantee this.
-+  std::exchange(characteristics_, {});
++  auto removed = std::exchange(characteristics_, {});
 +}
 +
 +}  // namespace device.
 diff --git a/device/bluetooth/bluetooth_remote_gatt_service_win.h b/device/bluetooth/bluetooth_remote_gatt_service_win.h
 new file mode 100644
-index 0000000000000..446a5af500699
+index 0000000000000..d0e5263e42182
 --- /dev/null
 +++ b/device/bluetooth/bluetooth_remote_gatt_service_win.h
-@@ -0,0 +1,122 @@
+@@ -0,0 +1,120 @@
 +// Copyright 2016 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -2553,6 +2520,7 @@ index 0000000000000..446a5af500699
 +#include <string>
 +#include <vector>
 +
++#include "base/containers/span.h"
 +#include "base/files/file.h"
 +#include "base/memory/raw_ptr.h"
 +#include "base/memory/weak_ptr.h"
@@ -2607,12 +2575,10 @@ index 0000000000000..446a5af500699
 +
 + private:
 +  void OnGetIncludedCharacteristics(
-+      std::unique_ptr<BTH_LE_GATT_CHARACTERISTIC> characteristics,
-+      uint16_t num,
++      std::vector<BTH_LE_GATT_CHARACTERISTIC> characteristics,
 +      HRESULT hr);
 +  void UpdateIncludedCharacteristics(
-+      PBTH_LE_GATT_CHARACTERISTIC characteristics,
-+      uint16_t num);
++      base::span<const BTH_LE_GATT_CHARACTERISTIC> characteristics);
 +
 +  // Sends GattServiceDiscoveryComplete notification if necessary.
 +  void NotifyGattServiceDiscoveryCompleteIfNecessary();
@@ -2623,10 +2589,9 @@ index 0000000000000..446a5af500699
 +                                  uint16_t attribute_handle);
 +
 +  // Checks if |characteristic| still exists in this service according to newly
-+  // retreived |num| of included |characteristics|.
++  // retrieved |characteristics|.
 +  static bool DoesCharacteristicExist(
-+      PBTH_LE_GATT_CHARACTERISTIC characteristics,
-+      uint16_t num,
++      base::span<const BTH_LE_GATT_CHARACTERISTIC> characteristics,
 +      BluetoothRemoteGattCharacteristicWin* characteristic);
 +
 +  void RemoveIncludedCharacteristic(std::string identifier);
@@ -2664,7 +2629,7 @@ index 0000000000000..446a5af500699
 +}  // namespace device.
 +#endif  // DEVICE_BLUETOOTH_BLUETOOTH_REMOTE_GATT_SERVICE_WIN_H_
 diff --git a/device/bluetooth/bluetooth_task_manager_win.cc b/device/bluetooth/bluetooth_task_manager_win.cc
-index 01db2b88998b1c9941c1e98b56f856a760a5a45c..e5b8061cf46caeef143d07bf6226c6193dafcae3 100644
+index 01db2b88998b1..f62cef2b5933b 100644
 --- a/device/bluetooth/bluetooth_task_manager_win.cc
 +++ b/device/bluetooth/bluetooth_task_manager_win.cc
 @@ -8,16 +8,20 @@
@@ -2803,12 +2768,10 @@ index 01db2b88998b1c9941c1e98b56f856a760a5a45c..e5b8061cf46caeef143d07bf6226c619
  
  BluetoothTaskManagerWin::BluetoothTaskManagerWin(
      std::unique_ptr<win::BluetoothClassicWrapper> classic_wrapper,
-@@ -135,6 +231,28 @@
-     scoped_refptr<base::SequencedTaskRunner> ui_task_runner) {
-   return new BluetoothTaskManagerWin(std::move(classic_wrapper),
+@@ -137,6 +233,28 @@ BluetoothTaskManagerWin::CreateForTesting(
                                       std::move(ui_task_runner));
-+}
-+
+ }
+
 +// static
 +BluetoothUUID BluetoothTaskManagerWin::BluetoothLowEnergyUuidToBluetoothUuid(
 +    const BTH_LE_UUID& bth_le_uuid) {
@@ -2829,9 +2792,11 @@ index 01db2b88998b1c9941c1e98b56f856a760a5a45c..e5b8061cf46caeef143d07bf6226c619
 +        bth_le_uuid.Value.LongUuid.Data4[6],
 +        bth_le_uuid.Value.LongUuid.Data4[7]));
 +  }
- }
- 
++}
++
  void BluetoothTaskManagerWin::AddObserver(Observer* observer) {
+   DCHECK(observer);
+   DCHECK(ui_task_runner_->RunsTasksInCurrentSequence());
 @@ -373,8 +491,9 @@
      int timeout_multiplier,
      bool search_cached_devices_only,
@@ -2904,10 +2869,10 @@ index 01db2b88998b1c9941c1e98b56f856a760a5a45c..e5b8061cf46caeef143d07bf6226c619
      }
    }
    return true;
-@@ -552,4 +709,318 @@
+@@ -552,4 +709,313 @@ int BluetoothTaskManagerWin::DiscoverClassicDeviceServicesWorker(
    return ERROR_SUCCESS;
  }
- 
+
 +bool BluetoothTaskManagerWin::DiscoverLowEnergyDeviceServices(
 +    const base::FilePath& device_path,
 +    std::vector<std::unique_ptr<ServiceRecordState>>* service_record_states) {
@@ -3009,47 +2974,42 @@ index 01db2b88998b1c9941c1e98b56f856a760a5a45c..e5b8061cf46caeef143d07bf6226c619
 +    uint16_t attribute_handle,
 +    GetGattIncludedCharacteristicsCallback callback) {
 +  HRESULT hr = S_OK;
-+  std::unique_ptr<BTH_LE_GATT_CHARACTERISTIC> win_characteristics_info;
-+  uint16_t number_of_charateristics = 0;
++  std::vector<BTH_LE_GATT_CHARACTERISTIC> win_characteristics_info;
 +
 +  BTH_LE_GATT_SERVICE win_service;
 +  if (BluetoothUUIDToWinBLEUUID(uuid, &(win_service.ServiceUuid))) {
 +    win_service.AttributeHandle = attribute_handle;
 +    hr = le_wrapper_->ReadCharacteristicsOfAService(service_path, &win_service,
-+                                                    &win_characteristics_info,
-+                                                    &number_of_charateristics);
++                                                    &win_characteristics_info);
 +  } else {
 +    hr = HRESULT_FROM_WIN32(ERROR_INVALID_PARAMETER);
 +  }
 +
 +  ui_task_runner_->PostTask(
-+      FROM_HERE,
-+      base::BindOnce(std::move(callback), std::move(win_characteristics_info),
-+                     number_of_charateristics, hr));
++      FROM_HERE, base::BindOnce(std::move(callback),
++                                std::move(win_characteristics_info), hr));
 +}
 +
 +void BluetoothTaskManagerWin::GetGattIncludedDescriptors(
 +    base::FilePath service_path,
 +    BTH_LE_GATT_CHARACTERISTIC characteristic,
 +    GetGattIncludedDescriptorsCallback callback) {
-+  std::unique_ptr<BTH_LE_GATT_DESCRIPTOR> win_descriptors_info;
-+  uint16_t number_of_descriptors = 0;
++  std::vector<BTH_LE_GATT_DESCRIPTOR> win_descriptors_info;
 +
 +  HRESULT hr = le_wrapper_->ReadDescriptorsOfACharacteristic(
 +      service_path, (PBTH_LE_GATT_CHARACTERISTIC)(&characteristic),
-+      &win_descriptors_info, &number_of_descriptors);
++      &win_descriptors_info);
 +
 +  ui_task_runner_->PostTask(
 +      FROM_HERE,
-+      base::BindOnce(std::move(callback), std::move(win_descriptors_info),
-+                     number_of_descriptors, hr));
++      base::BindOnce(std::move(callback), std::move(win_descriptors_info), hr));
 +}
 +
 +void BluetoothTaskManagerWin::ReadGattCharacteristicValue(
 +    base::FilePath service_path,
 +    BTH_LE_GATT_CHARACTERISTIC characteristic,
 +    ReadGattCharacteristicValueCallback callback) {
-+  std::unique_ptr<BTH_LE_GATT_CHARACTERISTIC_VALUE> win_characteristic_value;
++  std::vector<uint8_t> win_characteristic_value;
 +  HRESULT hr = le_wrapper_->ReadCharacteristicValue(
 +      service_path, (PBTH_LE_GATT_CHARACTERISTIC)(&characteristic),
 +      &win_characteristic_value);
@@ -3224,7 +3184,7 @@ index 01db2b88998b1c9941c1e98b56f856a760a5a45c..e5b8061cf46caeef143d07bf6226c619
 +
  }  // namespace device
 diff --git a/device/bluetooth/bluetooth_task_manager_win.h b/device/bluetooth/bluetooth_task_manager_win.h
-index 18d6f68014db4..4c9042539c0ad 100644
+index c3f54fdb6f819..39d5849b8fd2e 100644
 --- a/device/bluetooth/bluetooth_task_manager_win.h
 +++ b/device/bluetooth/bluetooth_task_manager_win.h
 @@ -18,6 +18,7 @@
@@ -3276,16 +3236,16 @@ index 18d6f68014db4..4c9042539c0ad 100644
 @@ -132,6 +142,71 @@ class DEVICE_BLUETOOTH_EXPORT BluetoothTaskManagerWin
    void PostStartDiscoveryTask();
    void PostStopDiscoveryTask();
- 
+
 +  // Callbacks of asynchronous operations of GATT service.
 +  using HResultCallback = base::OnceCallback<void(HRESULT)>;
-+  using GetGattIncludedCharacteristicsCallback = base::OnceCallback<
-+      void(std::unique_ptr<BTH_LE_GATT_CHARACTERISTIC>, uint16_t, HRESULT)>;
-+  using GetGattIncludedDescriptorsCallback = base::OnceCallback<
-+      void(std::unique_ptr<BTH_LE_GATT_DESCRIPTOR>, uint16_t, HRESULT)>;
-+  using ReadGattCharacteristicValueCallback =
-+      base::OnceCallback<void(std::unique_ptr<BTH_LE_GATT_CHARACTERISTIC_VALUE>,
++  using GetGattIncludedCharacteristicsCallback =
++      base::OnceCallback<void(std::vector<BTH_LE_GATT_CHARACTERISTIC>,
 +                              HRESULT)>;
++  using GetGattIncludedDescriptorsCallback =
++      base::OnceCallback<void(std::vector<BTH_LE_GATT_DESCRIPTOR>, HRESULT)>;
++  using ReadGattCharacteristicValueCallback =
++      base::OnceCallback<void(std::vector<uint8_t>, HRESULT)>;
 +  using GattCharacteristicValueChangedCallback =
 +      base::RepeatingCallback<void(std::unique_ptr<std::vector<uint8_t>>)>;
 +  using GattEventRegistrationCallback =

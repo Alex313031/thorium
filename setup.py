@@ -295,7 +295,11 @@ def base_copy_plan(
 
 
 def profile_copy_plan(
-    profile: str, thorium_root: Path, chromium_src: Path
+    profile: str,
+    thorium_root: Path,
+    chromium_src: Path,
+    *,
+    include_linux_wrapper: bool = sys.platform.startswith("linux"),
 ) -> ProfilePlan:
     text_resources = chromium_src / "ui" / "webui" / "resources" / "text"
     version_destination = text_resources / "thorium_version.txt"
@@ -354,7 +358,7 @@ def profile_copy_plan(
                 version_destination,
             )
         ]
-        if sys.platform.startswith("linux"):
+        if include_linux_wrapper:
             files.append(
                 (
                     thorium_root / "other" / "thor_ver_linux" / wrapper_name,

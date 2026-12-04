@@ -319,7 +319,8 @@ diff --git a/ui/shell_dialogs/execute_select_file_win.cc b/ui/shell_dialogs/exec
 +++ b/ui/shell_dialogs/execute_select_file_win.cc
 @@ -42,7 +42,7 @@
  #include <Windows.h>
- #include <Commdlg.h>
+-#include <Commdlg.h>
++#include <commdlg.h>
  
 -#include <tuple>
 +#include <string_view>

@@ -32,10 +32,10 @@ index 7a8ca38171318..96586c853aa80 100644
  }  // namespace gfx
 diff --git a/ui/gfx/platform_font_win.cc b/ui/gfx/platform_font_win.cc
 new file mode 100644
-index 0000000000000..598046f65a714
+index 0000000000000..eecdf319bfc07
 --- /dev/null
 +++ b/ui/gfx/platform_font_win.cc
-@@ -0,0 +1,685 @@
+@@ -0,0 +1,686 @@
 +// Copyright (c) 2012 The Chromium Authors. All rights reserved.
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -51,6 +51,7 @@ index 0000000000000..598046f65a714
 +#include <wrl/client.h>
 +
 +#include <algorithm>
++#include <string_view>
 +#include <utility>
 +
 +#include "base/containers/flat_map.h"
@@ -78,6 +79,10 @@ index 0000000000000..598046f65a714
 +#include "ui/gfx/win/scoped_set_map_mode.h"
 +
 +namespace {
++
++std::wstring_view FaceName(const LOGFONT& font) {
++  return {font.lfFaceName, std::ranges::find(font.lfFaceName, L'\0')};
++}
 +
 +// Sets style properties on |font_info| based on |font_style|.
 +void SetLogFontStyle(int font_style, LOGFONT* font_info) {
@@ -133,8 +138,7 @@ index 0000000000000..598046f65a714
 +  if (SUCCEEDED(hr)) {
 +    hr = font_collection->GetFontFromFontFace(font_face.Get(), dwrite_font);
 +    if (SUCCEEDED(hr)) {
-+      wcscpy_s(font_info->lfFaceName, std::size(font_info->lfFaceName),
-+               converted_font.lfFaceName);
++      base::wcslcpy(font_info->lfFaceName, FaceName(converted_font));
 +    }
 +  }
 +  return hr;
@@ -197,13 +201,11 @@ index 0000000000000..598046f65a714
 +      return E_FAIL;
 +    }
 +
-+    if (wcsncmp(font_info->lfFaceName, metrics.lfMessageFont.lfFaceName,
-+                std::size(font_info->lfFaceName))) {
++    if (FaceName(*font_info) != FaceName(metrics.lfMessageFont)) {
 +      // First try the GDI compat route to get a matching DirectWrite font. If
 +      // that succeeds we are good. If not find a matching font from the font
 +      // collection.
-+      wcscpy_s(font_info->lfFaceName, std::size(font_info->lfFaceName),
-+               metrics.lfMessageFont.lfFaceName);
++      base::wcslcpy(font_info->lfFaceName, FaceName(metrics.lfMessageFont));
 +      hr = FindDirectWriteFontForLOGFONT(factory, font_info, dwrite_font);
 +      if (SUCCEEDED(hr))
 +        return hr;
@@ -262,8 +264,7 @@ index 0000000000000..598046f65a714
 +
 +  std::wstring font_name;
 +  gfx::GetFamilyNameFromDirectWriteFont(*dwrite_font, &font_name);
-+  wcscpy_s(font_info->lfFaceName, std::size(font_info->lfFaceName),
-+           font_name.c_str());
++  base::wcslcpy(font_info->lfFaceName, font_name);
 +  return hr;
 +}
 +

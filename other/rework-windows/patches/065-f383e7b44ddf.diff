@@ -240,12 +240,17 @@ index 4d1a80ecf2916..f4a58fd4ad337 100644
      // specify exceptions based on driver_vendor==<SwANGLE> for some
      // blocklist rules.
 diff --git a/gpu/config/gpu_util.cc b/gpu/config/gpu_util.cc
-index f05a45cc53196f66cfca38058460e0ddf63ab392..5858018a4a29885b1fef01cd0c9f66d1a6218192 100644
+index f05a45cc53196..53caf72a53b7a 100644
 --- a/gpu/config/gpu_util.cc
 +++ b/gpu/config/gpu_util.cc
-@@ -630,7 +630,8 @@
+@@ -628,9 +628,12 @@ GpuFeatureInfo ComputeGpuFeatureInfo(const GPUInfo& gpu_info,
+
+     use_software_gl = gl::IsSoftwareGLImplementation(*requested_impl);
      if (use_software_gl) {
-       std::string use_angle =
+-      std::string use_angle =
++      const std::string use_gl =
++          command_line->GetSwitchValueASCII(switches::kUseGL);
++      const std::string use_angle =
            command_line->GetSwitchValueASCII(switches::kUseANGLE);
 -      if (use_angle == gl::kANGLEImplementationSwiftShaderForWebGLName ||
 +      if (use_gl == gl::kGLImplementationSwiftShaderForWebGLName ||

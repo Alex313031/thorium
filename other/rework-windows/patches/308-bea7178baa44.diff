@@ -14,21 +14,21 @@ index d8025efae6e47..e2932190581a3 100644
      if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_PIN, L"msctf.dll",
          &module)) {
 diff --git a/ui/base/l10n/l10n_util.cc b/ui/base/l10n/l10n_util.cc
-index fdfc14ef542f6..3be0c694b8407 100644
+index f5a68518b1295..24fa02ed5219c 100644
 --- a/ui/base/l10n/l10n_util.cc
 +++ b/ui/base/l10n/l10n_util.cc
-@@ -28,6 +28,7 @@
- #include "base/strings/string_util.h"
- #include "base/strings/sys_string_conversions.h"
- #include "base/strings/utf_string_conversions.h"
+@@ -63,12 +63,34 @@
+
+ #if BUILDFLAG(IS_WIN)
+ #include "base/logging.h"
 +#include "base/win/windows_version.h"
- #include "build/build_config.h"
- #include "third_party/icu/source/common/unicode/rbbi.h"
- #include "third_party/icu/source/common/unicode/uloc.h"
-@@ -51,6 +52,23 @@
+ #include "ui/base/l10n/l10n_util_win.h"
+ #endif  // BUILDFLAG(IS_WIN)
+
  namespace l10n_util {
  namespace {
- 
+
++#if BUILDFLAG(IS_WIN)
 +bool IsFontPresent(const wchar_t* font_name) {
 +  HFONT hfont = CreateFont(12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 +                           font_name);
@@ -36,27 +36,34 @@ index fdfc14ef542f6..3be0c694b8407 100644
 +    return false;
 +  HDC dc = GetDC(0);
 +  HGDIOBJ oldFont = static_cast<HFONT>(SelectObject(dc, hfont));
-+  WCHAR actual_font_name[LF_FACESIZE];
++  WCHAR actual_font_name[LF_FACESIZE] = {};
 +  int size_ret = GetTextFace(dc, LF_FACESIZE, actual_font_name);
 +  SelectObject(dc, oldFont);
 +  DeleteObject(hfont);
 +  ReleaseDC(0, dc);
 +  // We don't have to worry about East Asian fonts with locale-dependent
 +  // names here.
-+  return (size_ret != 0) && wcscmp(font_name, actual_font_name) == 0;
++  return size_ret > 0 &&
++         std::wstring_view(actual_font_name,
++                           std::ranges::find(actual_font_name, L'\0')) == font_name;
 +}
++#endif  // BUILDFLAG(IS_WIN)
 +
  using ::base::i18n::GetKnownLanguageTag;
  using ::base::i18n::GetLanguageTagFromString;
  using ::base::i18n::IcuLocaleConverter;
-@@ -118,3 +118,10 @@ bool IsResourceBundleLocale(const LanguageTag& locale) {
-+  // Block Amharic on Windows XP unless 'Abyssinica SIL' font is present.
-+  // On Win XP, no Ethiopic/Amahric font is availabel out of box. We hard-coded
-+  // 'Abyssinica SIL' in the resource bundle to use in the UI. Check
-+  // for its presence to determine whether or not to support Amharic UI on XP.
-+  if (!(base::win::GetVersion() >= base::win::Version::VISTA ||
-+      !base::EqualsCaseInsensitiveASCII(locale.tag_string(), "am") ||
-+      IsFontPresent(L"Abyssinica SIL")))return false;
+@@ -78,6 +100,14 @@ using ::ui_l10n::GetAcceptLanguageMatcher;
+ using ::ui_l10n::GetAcceptLanguageTags;
+
+ bool IsResourceBundleLocale(const LanguageTag& locale) {
++#if BUILDFLAG(IS_WIN)
++  // Windows XP needs an installed Ethiopic font for the Amharic UI.
++  if (base::win::GetVersion() < base::win::Version::VISTA &&
++      base::EqualsCaseInsensitiveASCII(locale.tag_string(), "am") &&
++      !IsFontPresent(L"Abyssinica SIL")) {
++    return false;
++  }
++#endif
    return ui::ResourceBundle::LocaleDataPakExists(
        locale, ui::ResourceBundle::Gender::kDefault);
  }

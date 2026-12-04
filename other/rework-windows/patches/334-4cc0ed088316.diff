@@ -1,11 +1,12 @@
 diff --git a/services/device/wake_lock/power_save_blocker/power_save_blocker_win.cc b/services/device/wake_lock/power_save_blocker/power_save_blocker_win.cc
-index 82921bdaa33166e128dedb8d230f2375a972aa72..af0c326a4a65ac37758f03fc8e5a578547f3846d 100644
+index 82921bdaa3316..1ff6e82edc8c2 100644
 --- a/services/device/wake_lock/power_save_blocker/power_save_blocker_win.cc
 +++ b/services/device/wake_lock/power_save_blocker/power_save_blocker_win.cc
-@@ -18,15 +18,34 @@
+@@ -18,15 +18,32 @@
  namespace device {
  namespace {
- 
+
+-int g_blocker_count[2];
 +struct PowerRequestFunctions {
 +  decltype(&::PowerCreateRequest) create;
 +  decltype(&::PowerSetRequest) set;
@@ -25,9 +26,7 @@ index 82921bdaa33166e128dedb8d230f2375a972aa72..af0c326a4a65ac37758f03fc8e5a5785
 +  }();
 +  return api;
 +}
-+
- int g_blocker_count[2];
- 
+
  HANDLE CreatePowerRequest(POWER_REQUEST_TYPE type,
                            const std::string& description) {
 -  if (type == PowerRequestExecutionRequired &&
@@ -55,10 +54,10 @@ index 82921bdaa33166e128dedb8d230f2375a972aa72..af0c326a4a65ac37758f03fc8e5a5785
      return handle.release();
  
    // Something went wrong.
-@@ -53,12 +72,7 @@
+@@ -53,36 +70,26 @@ void DeletePowerRequest(POWER_REQUEST_TYPE type, HANDLE handle) {
      return;
    }
- 
+
 -  if (type == PowerRequestExecutionRequired &&
 -      base::win::GetVersion() < base::win::Version::WIN8) {
 -    return;
@@ -68,7 +67,46 @@ index 82921bdaa33166e128dedb8d230f2375a972aa72..af0c326a4a65ac37758f03fc8e5a5785
 +  BOOL success = GetPowerRequestFunctions().clear(request_handle.Get(), type);
    DCHECK(success);
  }
- 
+
+ void ApplySimpleBlock(mojom::WakeLockType type, int delta) {
+-  g_blocker_count[(int)type] += delta;
+-  DCHECK_GE(g_blocker_count[(int)type], 0);
+-
+-  if (g_blocker_count[(int)type] > 1)
+-    return;
+-
+-  DWORD this_flag = 0;
+-  if (type == mojom::WakeLockType::kPreventAppSuspension)
+-    this_flag |= ES_SYSTEM_REQUIRED;
+-  else
+-    this_flag |= ES_DISPLAY_REQUIRED;
+-
+-  DCHECK(this_flag);
+-
+-  static DWORD flags = ES_CONTINUOUS;
+-  if (!g_blocker_count[(int)type])
+-    flags &= ~this_flag;
+-  else
+-    flags |= this_flag;
+-
++  static int system_requests = 0;
++  static int display_requests = 0;
++  int& count = type == mojom::WakeLockType::kPreventAppSuspension
++                   ? system_requests
++                   : display_requests;
++  count += delta;
++  DCHECK_GE(count, 0);
++
++  EXECUTION_STATE flags = ES_CONTINUOUS;
++  if (system_requests > 0) {
++    flags |= ES_SYSTEM_REQUIRED;
++  }
++  if (display_requests > 0) {
++    flags |= ES_DISPLAY_REQUIRED;
++  }
+   SetThreadExecutionState(flags);
+ }
+
 @@ -149,10 +163,9 @@
        type_ == mojom::WakeLockType::kPreventDisplaySleepAllowDimming)
      return PowerRequestDisplayRequired;

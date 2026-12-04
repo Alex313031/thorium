@@ -580,30 +580,28 @@ index 61837d0dbf7a6..f0a69e6d11adf 100644
  
    base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
 diff --git a/ui/gl/vsync_provider_win.cc b/ui/gl/vsync_provider_win.cc
-index b969118f66a33cd6a23ad6967c1e764c367e77c4..e9766ebb944530a461b7c4bddf3125b1f1cdd497 100644
+index b969118f66a33..1a7fe5981cdfd 100644
 --- a/ui/gl/vsync_provider_win.cc
 +++ b/ui/gl/vsync_provider_win.cc
-@@ -9,10 +9,15 @@
+@@ -9,11 +9,16 @@
  #include "base/numerics/safe_conversions.h"
  #include "base/time/time.h"
  #include "base/trace_event/trace_event.h"
 +#include "base/win/windows_version.h"
  #include "ui/display/win/display_config_helper.h"
  #include "ui/gfx/native_ui_types.h"
- 
+
  namespace gl {
-+
+
 +namespace {
 +bool g_use_dwm_vsync;
 +}  // namespace
- 
++
  namespace {
- 
-@@ -25,11 +30,13 @@
-   base::TimeTicks timebase;
-   base::TimeDelta interval;
- 
-+  bool dwm_active = false;
+
+ // Returns a timebase (TimeTicks) & interval (TimeDelta) pair representing last
+@@ -27,9 +32,10 @@ std::pair<base::TimeTicks, base::TimeDelta> TryGetVSyncParamsFromDwmCompInfo() {
+
    // Query the DWM timing info first if available. This will provide the most
    // precise values.
 -  DWM_TIMING_INFO timing_info;
@@ -616,7 +614,7 @@ index b969118f66a33cd6a23ad6967c1e764c367e77c4..e9766ebb944530a461b7c4bddf3125b1
    // DwmGetCompositionTimingInfo returns qpcVBlank & qpcRefreshPeriod as type
    // QPC_TIME, which is defined as ULONGLONG. In Chromium time, such as
    // base::TimeDelta, is stored as type LONGLONG. In normal operating conditions
-@@ -42,44 +49,47 @@
+@@ -42,44 +48,45 @@ std::pair<base::TimeTicks, base::TimeDelta> TryGetVSyncParamsFromDwmCompInfo() {
    // back to another interval querying method.
    if (result == S_OK && timing_info.qpcVBlank <= LLONG_MAX &&
        timing_info.qpcRefreshPeriod <= LLONG_MAX) {
@@ -625,8 +623,6 @@ index b969118f66a33cd6a23ad6967c1e764c367e77c4..e9766ebb944530a461b7c4bddf3125b1
 -    base::TimeDelta rate_interval;
 -    if (timing_info.rateRefresh.uiDenominator > 0 &&
 -        timing_info.rateRefresh.uiNumerator > 0) {
-+      dwm_active = true;
-+
 +      // Calculate an interval value using the rateRefresh numerator and
 +      // denominator.
 +      base::TimeDelta rate_interval;
@@ -648,7 +644,12 @@ index b969118f66a33cd6a23ad6967c1e764c367e77c4..e9766ebb944530a461b7c4bddf3125b1
 -      // Check for interval values that are impossibly low. A 29 microsecond
 -      // interval was seen (from a qpcRefreshPeriod of 60).
 -      if (interval < base::Milliseconds(1)) {
-+      }
+-        interval = rate_interval;
+       }
+-      // Check for the qpcRefreshPeriod interval being improbably small
+-      // compared to the rateRefresh calculated interval, as another
+-      // attempt at detecting driver bugs.
+-      if (!rate_interval.is_zero() && interval < rate_interval / 2) {
 +
 +      if (base::TimeTicks::IsHighResolution()) {
 +        // qpcRefreshPeriod is very accurate but noisy, and must be used with
@@ -678,12 +679,6 @@ index b969118f66a33cd6a23ad6967c1e764c367e77c4..e9766ebb944530a461b7c4bddf3125b1
 +        // scheduling becomes offset from the hardware vsync.
          interval = rate_interval;
        }
--      // Check for the qpcRefreshPeriod interval being improbably small
--      // compared to the rateRefresh calculated interval, as another
--      // attempt at detecting driver bugs.
--      if (!rate_interval.is_zero() && interval < rate_interval / 2) {
--        interval = rate_interval;
--      }
 -    } else {
 -      // If FrameTime is not high resolution, we do not want to translate
 -      // the QPC value provided by DWM into the low-resolution timebase,
@@ -695,22 +690,21 @@ index b969118f66a33cd6a23ad6967c1e764c367e77c4..e9766ebb944530a461b7c4bddf3125b1
 -      interval = rate_interval;
      }
    }
- 
-@@ -158,9 +168,12 @@
+
+@@ -158,9 +165,12 @@ void VSyncProviderWin::InitializeOneOff() {
    if (initialized)
      return;
    initialized = true;
--
++  g_use_dwm_vsync = (base::win::GetVersion() >= base::win::Version::WIN7);
+
 -  // Prewarm sandbox
 -  ::LoadLibrary(L"dwmapi.dll");
-+  g_use_dwm_vsync = (base::win::GetVersion() >= base::win::Version::WIN7);
-+
 +  if (g_use_dwm_vsync) {
 +    // Prewarm sandbox
 +    ::LoadLibrary(L"dwmapi.dll");
 +  }
  }
- 
+
  void VSyncProviderWin::GetVSyncParameters(UpdateVSyncCallback callback) {
 diff --git a/ui/views/win/hwnd_message_handler.cc b/ui/views/win/hwnd_message_handler.cc
 index 4f9ad05241a7b..3c67457a6421c 100644

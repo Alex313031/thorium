@@ -1,17 +1,3 @@
-diff --git a/content/web_test/browser/web_test_content_browser_client.cc b/content/web_test/browser/web_test_content_browser_client.cc
-index 48a07780e6146..6acf2daab8315 100644
---- a/content/web_test/browser/web_test_content_browser_client.cc
-+++ b/content/web_test/browser/web_test_content_browser_client.cc
-@@ -404,6 +404,9 @@ void WebTestContentBrowserClient::AppendExtraCommandLineSwitches(
-       switches::kEnableFontAntialiasing,
-       switches::kAlwaysUseComplexText,
-       switches::kStableReleaseMode,
-+#if BUILDFLAG(IS_WIN)
-+    switches::kRegisterFontFiles,
-+#endif
-   };
- 
-   command_line->CopySwitchesFrom(*base::CommandLine::ForCurrentProcess(),
 diff --git a/third_party/blink/public/web/win/web_font_rendering.h b/third_party/blink/public/web/win/web_font_rendering.h
 index 3addef2393409..cbcc4b4b3692d 100644
 --- a/third_party/blink/public/web/win/web_font_rendering.h

@@ -1,5 +1,5 @@
 diff --git a/chrome/installer/util/shell_util.cc b/chrome/installer/util/shell_util.cc
-index f3745e8f22775..4954787482f38 100644
+index e488a0ff53e3d..d18c45c032fbd 100644
 --- a/chrome/installer/util/shell_util.cc
 +++ b/chrome/installer/util/shell_util.cc
 @@ -790,6 +790,57 @@ bool QuickIsChromeRegisteredForMode(
@@ -60,10 +60,10 @@ index f3745e8f22775..4954787482f38 100644
  // Returns true if the current install's |chrome_exe| has been registered with
  // |suffix|.
  // |confirmation_level| is the level of verification desired as described in
-@@ -1048,6 +1091,70 @@ ShellUtil::DefaultState ProbeCurrentDefaultHandlers(
+@@ -1126,6 +1177,70 @@ ShellUtil::DefaultState ProbeCurrentDefaultHandlers(
                                 : ShellUtil::IS_DEFAULT;
  }
- 
+
 +// Probe using IApplicationAssociationRegistration::QueryAppIsDefault (Vista and
 +// Windows 7); see ProbeProtocolHandlers.
 +ShellUtil::DefaultState ProbeAppIsDefaultHandlers(
@@ -83,7 +83,7 @@ index f3745e8f22775..4954787482f38 100644
 +  // and system levels.
 +  const int current_install_mode_index =
 +      install_static::InstallDetails::Get().install_mode_index();
-+  std::wstring other_app_names[install_static::NUM_INSTALL_MODES * 2];
++  std::array<std::wstring, install_static::NUM_INSTALL_MODES * 2> other_app_names;
 +  for (int mode_index = 0; mode_index < install_static::NUM_INSTALL_MODES;
 +       ++mode_index) {
 +    if (mode_index == current_install_mode_index)

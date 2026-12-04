@@ -152,7 +152,9 @@ def replay(tree, profile, stage):
     run_translations(tree, stage, paths, inputs)
     outputs = {("all", p): sha(stage / p) for p in paths if sha(stage / p) != states[p][2]}
     for simd in setup.SIMD_PROFILES:
-        for source, destination in setup.profile_copy_plan(simd, ROOT, stage).copies.files:
+        # The shared manifest also covers trees prepared under WSL.
+        plan = setup.profile_copy_plan(simd, ROOT, stage, include_linux_wrapper=True)
+        for source, destination in plan.copies.files:
             p = destination.relative_to(stage).as_posix()
             if p in states:
                 outputs[simd, p] = sha(source)

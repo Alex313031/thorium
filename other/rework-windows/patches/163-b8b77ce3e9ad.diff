@@ -96,22 +96,30 @@ index 0294d1d96f55501e4fdec36ec85b3546e9e0b9f5..c80ed603d6f81360eae01272563242b7
    adapter_win_->AdapterStateChanged(state);
 diff --git a/device/bluetooth/bluetooth_low_energy_win_fake.cc b/device/bluetooth/bluetooth_low_energy_win_fake.cc
 new file mode 100644
-index 0000000000000..1ebdf3039f152
+index 0000000000000..a9aa02f5c2c40
 --- /dev/null
 +++ b/device/bluetooth/bluetooth_low_energy_win_fake.cc
-@@ -0,0 +1,625 @@
+@@ -0,0 +1,610 @@
 +// Copyright 2016 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
 +
 +#include "device/bluetooth/bluetooth_low_energy_win_fake.h"
 +
++#include <algorithm>
++#include <cstddef>
 +#include <memory>
++#include <new>
 +#include <string>
 +#include <utility>
 +#include <vector>
 +
++#include "base/check.h"
++#include "base/compiler_specific.h"
++#include "base/containers/span.h"
 +#include "base/memory/ptr_util.h"
++#include "base/numerics/checked_math.h"
++#include "base/numerics/safe_conversions.h"
 +#include "base/strings/stringprintf.h"
 +#include "device/bluetooth/bluetooth_low_energy_defs_win.h"
 +
@@ -208,8 +216,8 @@ index 0000000000000..1ebdf3039f152
 +HRESULT BluetoothLowEnergyWrapperFake::ReadCharacteristicsOfAService(
 +    base::FilePath& service_path,
 +    const PBTH_LE_GATT_SERVICE service,
-+    std::unique_ptr<BTH_LE_GATT_CHARACTERISTIC>* out_included_characteristics,
-+    USHORT* out_counts) {
++    std::vector<BTH_LE_GATT_CHARACTERISTIC>* out_included_characteristics) {
++  out_included_characteristics->clear();
 +  std::wstring device_address =
 +      ExtractDeviceAddressFromDevicePath(service_path.value());
 +  BLEDevice* target_device = GetSimulatedBLEDevice(
@@ -223,51 +231,36 @@ index 0000000000000..1ebdf3039f152
 +  if (target_service == nullptr)
 +    return HRESULT_FROM_WIN32(ERROR_NOT_FOUND);
 +
-+  std::size_t number_of_included_characteristic =
-+      target_service->included_characteristics.size();
-+  if (number_of_included_characteristic) {
-+    *out_counts = (USHORT)number_of_included_characteristic;
-+    out_included_characteristics->reset(
-+        new BTH_LE_GATT_CHARACTERISTIC[number_of_included_characteristic]);
-+    std::size_t i = 0;
-+    for (const auto& cha : target_service->included_characteristics) {
-+      out_included_characteristics->get()[i] =
-+          *(cha.second->characteristic_info);
-+      i++;
-+    }
-+    return S_OK;
++  if (target_service->included_characteristics.empty()) {
++    return HRESULT_FROM_WIN32(ERROR_NO_MORE_ITEMS);
 +  }
-+  return HRESULT_FROM_WIN32(ERROR_NO_MORE_ITEMS);
++  for (const auto& entry : target_service->included_characteristics) {
++    out_included_characteristics->push_back(*entry.second->characteristic_info);
++  }
++  return S_OK;
 +}
 +
 +HRESULT BluetoothLowEnergyWrapperFake::ReadDescriptorsOfACharacteristic(
 +    base::FilePath& service_path,
 +    const PBTH_LE_GATT_CHARACTERISTIC characteristic,
-+    std::unique_ptr<BTH_LE_GATT_DESCRIPTOR>* out_included_descriptors,
-+    USHORT* out_counts) {
++    std::vector<BTH_LE_GATT_DESCRIPTOR>* out_included_descriptors) {
++  out_included_descriptors->clear();
 +  GattCharacteristic* target_characteristic =
 +      GetSimulatedGattCharacteristic(service_path, characteristic);
 +  if (target_characteristic == nullptr)
 +    return HRESULT_FROM_WIN32(ERROR_NOT_FOUND);
 +
-+  std::size_t number_of_included_descriptors =
-+      target_characteristic->included_descriptors.size();
-+  PBTH_LE_GATT_DESCRIPTOR win_descriptors_info =
-+      new BTH_LE_GATT_DESCRIPTOR[number_of_included_descriptors];
-+  *out_counts = USHORT(number_of_included_descriptors);
-+  std::size_t i = 0;
-+  for (const auto& d : target_characteristic->included_descriptors) {
-+    win_descriptors_info[i] = *(d.second->descriptor_info);
-+    i++;
++  for (const auto& entry : target_characteristic->included_descriptors) {
++    out_included_descriptors->push_back(*entry.second->descriptor_info);
 +  }
-+  out_included_descriptors->reset(win_descriptors_info);
 +  return S_OK;
 +}
 +
 +HRESULT BluetoothLowEnergyWrapperFake::ReadCharacteristicValue(
 +    base::FilePath& service_path,
 +    const PBTH_LE_GATT_CHARACTERISTIC characteristic,
-+    std::unique_ptr<BTH_LE_GATT_CHARACTERISTIC_VALUE>* out_value) {
++    std::vector<uint8_t>* out_value) {
++  out_value->clear();
 +  GattCharacteristic* target_characteristic =
 +      GetSimulatedGattCharacteristic(service_path, characteristic);
 +  if (target_characteristic == nullptr)
@@ -281,13 +274,7 @@ index 0000000000000..1ebdf3039f152
 +    return hr;
 +  }
 +
-+  PBTH_LE_GATT_CHARACTERISTIC_VALUE ret_value =
-+      (PBTH_LE_GATT_CHARACTERISTIC_VALUE)(
-+          new UCHAR[sizeof(ULONG) + target_characteristic->value->DataSize]);
-+  ret_value->DataSize = target_characteristic->value->DataSize;
-+  for (ULONG i = 0; i < ret_value->DataSize; i++)
-+    ret_value->Data[i] = target_characteristic->value->Data[i];
-+  out_value->reset(ret_value);
++  *out_value = target_characteristic->value;
 +  if (observer_)
 +    observer_->OnReadGattCharacteristicValue();
 +  return S_OK;
@@ -318,15 +305,12 @@ index 0000000000000..1ebdf3039f152
 +    return hr;
 +  }
 +
-+  PBTH_LE_GATT_CHARACTERISTIC_VALUE win_value =
-+      (PBTH_LE_GATT_CHARACTERISTIC_VALUE)(
-+          new UCHAR[new_value->DataSize + sizeof(ULONG)]);
-+  for (ULONG i = 0; i < new_value->DataSize; i++)
-+    win_value->Data[i] = new_value->Data[i];
-+  win_value->DataSize = new_value->DataSize;
-+  target_characteristic->value.reset(win_value);
++  // SAFETY: WriteGattCharacteristicValue allocates the native header and
++  // DataSize bytes before calling the wrapper, including for an empty write.
++  auto bytes = UNSAFE_BUFFERS(base::span(new_value->Data, new_value->DataSize));
++  target_characteristic->value.assign(bytes.begin(), bytes.end());
 +  if (observer_)
-+    observer_->OnWriteGattCharacteristicValue(win_value);
++    observer_->OnWriteGattCharacteristicValue(new_value);
 +  return S_OK;
 +}
 +
@@ -348,9 +332,14 @@ index 0000000000000..1ebdf3039f152
 +
 +  PBLUETOOTH_GATT_VALUE_CHANGED_EVENT_REGISTRATION parameter =
 +      (PBLUETOOTH_GATT_VALUE_CHANGED_EVENT_REGISTRATION)event_parameter;
-+  for (USHORT i = 0; i < parameter->NumCharacteristics; i++) {
-+    GattCharacteristic* target_characteristic = GetSimulatedGattCharacteristic(
-+        service_path, &parameter->Characteristics[i]);
++  // SAFETY: The registration supplied by the caller contains NumCharacteristics
++  // entries in its trailing Characteristics array, as required by Win32.
++  auto entries = UNSAFE_BUFFERS(base::span(
++      static_cast<PBTH_LE_GATT_CHARACTERISTIC>(parameter->Characteristics),
++      parameter->NumCharacteristics));
++  for (auto& characteristic : entries) {
++    GattCharacteristic* target_characteristic =
++        GetSimulatedGattCharacteristic(service_path, &characteristic);
 +    CHECK(target_characteristic);
 +
 +    // Return error simulated by SimulateGattCharacteristicSetNotifyError.
@@ -505,12 +494,6 @@ index 0000000000000..1ebdf3039f152
 +  parent_service->included_characteristics[std::to_string(
 +      win_characteristic->characteristic_info->AttributeHandle)] =
 +      base::WrapUnique(win_characteristic);
-+  // Set default empty value.
-+  PBTH_LE_GATT_CHARACTERISTIC_VALUE win_value =
-+      (PBTH_LE_GATT_CHARACTERISTIC_VALUE)(
-+          new UCHAR[sizeof(BTH_LE_GATT_CHARACTERISTIC_VALUE)]);
-+  win_value->DataSize = 0;
-+  win_characteristic->value.reset(win_value);
 +  return win_characteristic;
 +}
 +
@@ -541,13 +524,7 @@ index 0000000000000..1ebdf3039f152
 +    target_characteristic = remembered_characteristic_;
 +  CHECK(target_characteristic);
 +
-+  PBTH_LE_GATT_CHARACTERISTIC_VALUE win_value =
-+      (PBTH_LE_GATT_CHARACTERISTIC_VALUE)(
-+          new UCHAR[value.size() + sizeof(ULONG)]);
-+  win_value->DataSize = (ULONG)value.size();
-+  for (std::size_t i = 0; i < value.size(); i++)
-+    win_value->Data[i] = value[i];
-+  target_characteristic->value.reset(win_value);
++  target_characteristic->value = value;
 +}
 +
 +void BluetoothLowEnergyWrapperFake::
@@ -557,6 +534,15 @@ index 0000000000000..1ebdf3039f152
 +  if (target_characteristic == nullptr)
 +    target_characteristic = remembered_characteristic_;
 +  CHECK(target_characteristic);
++  const auto& value = target_characteristic->value;
++  constexpr size_t kHeaderSize =
++      offsetof(BTH_LE_GATT_CHARACTERISTIC_VALUE, Data);
++  const size_t size = base::CheckAdd(kHeaderSize, value.size()).ValueOrDie();
++  std::vector<uint8_t> storage(
++      std::max(sizeof(BTH_LE_GATT_CHARACTERISTIC_VALUE), size));
++  auto* native = ::new (storage.data()) BTH_LE_GATT_CHARACTERISTIC_VALUE{};
++  native->DataSize = base::checked_cast<ULONG>(value.size());
++  base::span(storage).subspan(kHeaderSize, value.size()).copy_from(value);
 +  for (auto* observer : target_characteristic->observers) {
 +    GattCharacteristicObserverTable::const_iterator it =
 +        gatt_characteristic_observers_.find(observer);
@@ -565,9 +551,8 @@ index 0000000000000..1ebdf3039f152
 +      BLUETOOTH_GATT_VALUE_CHANGED_EVENT event;
 +      event.ChangedAttributeHandle =
 +          target_characteristic->characteristic_info->AttributeHandle;
-+      event.CharacteristicValueDataSize =
-+          target_characteristic->value->DataSize + sizeof(ULONG);
-+      event.CharacteristicValue = target_characteristic->value.get();
++      event.CharacteristicValueDataSize = size;
++      event.CharacteristicValue = native;
 +      it->second->callback(CharacteristicValueChangedEvent, &event,
 +                           it->second->context);
 +    }
@@ -727,10 +712,10 @@ index 0000000000000..1ebdf3039f152
 +}  // namespace device::win
 diff --git a/device/bluetooth/bluetooth_low_energy_win_fake.h b/device/bluetooth/bluetooth_low_energy_win_fake.h
 new file mode 100644
-index 0000000000000..072fa7abaeea6
+index 0000000000000..573e9c17cf6d2
 --- /dev/null
 +++ b/device/bluetooth/bluetooth_low_energy_win_fake.h
-@@ -0,0 +1,239 @@
+@@ -0,0 +1,238 @@
 +// Copyright 2016 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -795,7 +780,7 @@ index 0000000000000..072fa7abaeea6
 +  GattCharacteristic();
 +  ~GattCharacteristic();
 +  std::unique_ptr<BTH_LE_GATT_CHARACTERISTIC> characteristic_info;
-+  std::unique_ptr<BTH_LE_GATT_CHARACTERISTIC_VALUE> value;
++  std::vector<uint8_t> value;
 +  GattDescriptorsMap included_descriptors;
 +  std::vector<HRESULT> read_errors;
 +  std::vector<HRESULT> write_errors;
@@ -849,17 +834,16 @@ index 0000000000000..072fa7abaeea6
 +  HRESULT ReadCharacteristicsOfAService(
 +      base::FilePath& service_path,
 +      const PBTH_LE_GATT_SERVICE service,
-+      std::unique_ptr<BTH_LE_GATT_CHARACTERISTIC>* out_included_characteristics,
-+      USHORT* out_counts) override;
++      std::vector<BTH_LE_GATT_CHARACTERISTIC>* out_included_characteristics)
++      override;
 +  HRESULT ReadDescriptorsOfACharacteristic(
 +      base::FilePath& service_path,
 +      const PBTH_LE_GATT_CHARACTERISTIC characteristic,
-+      std::unique_ptr<BTH_LE_GATT_DESCRIPTOR>* out_included_descriptors,
-+      USHORT* out_counts) override;
++      std::vector<BTH_LE_GATT_DESCRIPTOR>* out_included_descriptors) override;
 +  HRESULT ReadCharacteristicValue(
 +      base::FilePath& service_path,
 +      const PBTH_LE_GATT_CHARACTERISTIC characteristic,
-+      std::unique_ptr<BTH_LE_GATT_CHARACTERISTIC_VALUE>* out_value) override;
++      std::vector<uint8_t>* out_value) override;
 +  HRESULT WriteCharacteristicValue(
 +      base::FilePath& service_path,
 +      const PBTH_LE_GATT_CHARACTERISTIC characteristic,

@@ -26,10 +26,10 @@ index 75070cd98a76b..e683ccc1d34ac 100644
        "//ui/aura",
 diff --git a/ui/views/corewm/cursor_height_provider_win.cc b/ui/views/corewm/cursor_height_provider_win.cc
 new file mode 100644
-index 0000000000000..aed9fdce181db
+index 0000000000000..069a4f4cd6876
 --- /dev/null
 +++ b/ui/views/corewm/cursor_height_provider_win.cc
-@@ -0,0 +1,178 @@
+@@ -0,0 +1,127 @@
 +// Copyright 2014 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -42,65 +42,31 @@ index 0000000000000..aed9fdce181db
 +
 +#include <algorithm>
 +#include <map>
-+#include <memory>
++#include <vector>
 +
-+#include "base/numerics/safe_conversions.h"
++#include "base/containers/span.h"
++#include "base/numerics/checked_math.h"
++#include "base/win/scoped_gdi_object.h"
 +#include "base/win/scoped_hdc.h"
 +
 +namespace {
-+using PixelData = std::unique_ptr<uint32_t[]>;
 +using HeightStorage = std::map<HCURSOR, int>;
 +
-+const uint32_t kBitsPeruint32 = sizeof(uint32_t) * 8;
-+// All bits are 1 for transparent portion of monochromatic mask.
-+constexpr uint32_t kTransparentMask = 0xffffffff;
 +// This is height of default pointer arrow in Windows 7.
 +constexpr int kDefaultHeight = 20;
-+// Masks are monochromatic.
-+constexpr size_t kNumberOfColors = 2;
-+const size_t kHeaderAndPalette =
-+    sizeof(BITMAPINFOHEADER) + kNumberOfColors * sizeof(RGBQUAD);
-+
 +HeightStorage* cached_heights = nullptr;
 +
-+// Extracts the pixel data of provided bitmap
-+PixelData GetBitmapData(HBITMAP handle, const BITMAPINFO& info, HDC hdc) {
-+  PixelData data;
-+  // Masks are monochromatic.
-+  DCHECK_EQ(info.bmiHeader.biBitCount, 1);
-+  if (info.bmiHeader.biBitCount != 1)
-+    return data;
-+
-+  // When getting pixel data palette is appended to memory pointed by
-+  // BITMAPINFO passed so allocate additional memory to store additional data.
-+  auto header = std::make_unique<char[]>(kHeaderAndPalette);
-+  memcpy(header.get(), &(info.bmiHeader), sizeof(info.bmiHeader));
-+
-+  data = std::make_unique<uint32_t[]>(info.bmiHeader.biSizeImage /
-+                                      sizeof(uint32_t));
-+
-+  int result = GetDIBits(
-+      hdc, handle, 0, static_cast<UINT>(info.bmiHeader.biHeight), data.get(),
-+      reinterpret_cast<BITMAPINFO*>(header.get()), DIB_RGB_COLORS);
-+
-+  if (result == 0)
-+    data.reset();
-+
-+  return data;
-+}
-+
-+// Checks if the specifed row is transparent in provided bitmap.
-+bool IsRowTransparent(const PixelData& data,
-+                      const uint32_t row_size,
-+                      const uint32_t last_byte_mask,
-+                      const uint32_t y) {
-+  // Set the padding bits to 1 to make mask matching easier.
-+  *(data.get() + (y + 1) * row_size - 1) |= last_byte_mask;
-+  for (uint32_t i = y * row_size; i < (y + 1) * row_size; ++i) {
-+    if (*(data.get() + i) != kTransparentMask)
-+      return false;
++// A 1-bpp DIB stores the leftmost pixel in the high bit of each byte.
++bool IsRowTransparent(base::span<const uint8_t> row,
++                      size_t width,
++                      uint8_t transparent) {
++  const size_t full_bytes = width / 8;
++  if (!std::ranges::all_of(row.first(full_bytes),
++                           [transparent](uint8_t b) { return b == transparent; })) {
++    return false;
 +  }
-+  return true;
++  const size_t bits = width % 8;
++  return !bits || ((row[full_bytes] ^ transparent) >> (8 - bits)) == 0;
 +}
 +
 +// Gets the vertical offset between specified cursor's hotpoint and its bottom.
@@ -111,70 +77,53 @@ index 0000000000000..aed9fdce181db
 +int CalculateCursorHeight(HCURSOR cursor_handle) {
 +  base::win::ScopedGetDC hdc(nullptr);
 +
-+  ICONINFO icon = {0};
-+  GetIconInfo(cursor_handle, &icon);
-+
-+  BITMAPINFO bitmap_info = {};
-+  bitmap_info.bmiHeader.biSize = sizeof(bitmap_info.bmiHeader);
-+  if (GetDIBits(hdc, icon.hbmMask, 0, 0, nullptr, &bitmap_info,
-+                DIB_RGB_COLORS) == 0)
++  ICONINFO icon{};
++  if (!GetIconInfo(cursor_handle, &icon))
 +    return kDefaultHeight;
++  base::win::ScopedGDIObject<HBITMAP> mask(icon.hbmMask);
++  base::win::ScopedGDIObject<HBITMAP> color(icon.hbmColor);
 +
-+  // Rows are padded to full DWORDs. OR with this mask will set them to 1
-+  // to simplify matching with |transparent_mask|.
-+  uint32_t last_byte_mask = 0xFFFFFFFF;
-+  const auto width = static_cast<uint32_t>(bitmap_info.bmiHeader.biWidth);
-+  const unsigned char bits_to_shift =
-+      sizeof(last_byte_mask) * 8 - (width % kBitsPeruint32);
-+  if (bits_to_shift != kBitsPeruint32)
-+    last_byte_mask = (last_byte_mask << bits_to_shift);
-+  else
-+    last_byte_mask = 0;
-+
-+  const uint32_t row_size = (width + kBitsPeruint32 - 1) / kBitsPeruint32;
-+  PixelData data(GetBitmapData(icon.hbmMask, bitmap_info, hdc));
-+  if (data == nullptr)
++  // BITMAPINFO includes the first of the two palette entries for a 1-bpp DIB.
++  struct {
++    BITMAPINFO info;
++    RGBQUAD second_color;
++  } bitmap{};
++  auto& header = bitmap.info.bmiHeader;
++  header.biSize = sizeof(header);
++  if (!GetDIBits(hdc, mask.get(), 0, 0, nullptr, &bitmap.info, DIB_RGB_COLORS) ||
++      header.biBitCount != 1 || header.biCompression != BI_RGB ||
++      header.biWidth <= 0 || header.biHeight <= 0) {
 +    return kDefaultHeight;
-+
-+  // There are 2 types of cursors: Ones that cover the area underneath
-+  // completely (i.e. hand cursor) and ones that partially cover
-+  // and partially blend with background (i. e. I-beam cursor).
-+  // These will have either 1 square mask or 2 masks stacked on top
-+  // of each other (xor mask and and mask).
-+  const bool has_xor_mask =
-+      bitmap_info.bmiHeader.biHeight == 2 * bitmap_info.bmiHeader.biWidth;
-+  const auto height = static_cast<uint32_t>(bitmap_info.bmiHeader.biHeight);
-+  const uint32_t cursor_height = has_xor_mask ? height / 2 : height;
-+  uint32_t xor_offset;
-+  if (has_xor_mask) {
-+    for (xor_offset = 0; xor_offset < cursor_height; ++xor_offset) {
-+      const uint32_t row_start = row_size * xor_offset;
-+      const uint32_t row_boundary = row_start + row_size;
-+      for (uint32_t i = row_start; i < row_boundary; ++i)
-+        data.get()[i] = ~(data.get()[i]);
-+      if (!IsRowTransparent(data, row_size, last_byte_mask, xor_offset)) {
-+        break;
-+      }
-+    }
-+  } else {
-+    xor_offset = cursor_height;
 +  }
 +
-+  uint32_t and_offset;
++  const size_t width = static_cast<size_t>(header.biWidth);
++  const UINT height = static_cast<UINT>(header.biHeight);
++  const size_t stride = ((width + 31) / 32) * sizeof(DWORD);
++  const bool has_xor_mask = !color.get();
++  if ((has_xor_mask && height % 2 != 0) ||
++      !base::CheckMul(stride, height).AssignIfValid(&header.biSizeImage)) {
++    return kDefaultHeight;
++  }
++  std::vector<uint8_t> data(header.biSizeImage);
++  if (GetDIBits(hdc, mask.get(), 0, height, data.data(), &bitmap.info,
++                DIB_RGB_COLORS) != header.biHeight) {
++    return kDefaultHeight;
++  }
 +
-+  for (and_offset = has_xor_mask ? cursor_height : 0; and_offset < height;
-+       ++and_offset) {
-+    if (!IsRowTransparent(data, row_size, last_byte_mask, and_offset)) {
++  // The bottom-up monochrome DIB starts with XOR rows followed by AND rows.
++  // A transparent pixel has XOR = 0 and AND = 1. Color cursors have only AND.
++  const UINT cursor_height = has_xor_mask ? height / 2 : height;
++  UINT offset = 0;
++  for (; offset < cursor_height; ++offset) {
++    const auto rows = base::span(data);
++    if (has_xor_mask &&
++        !IsRowTransparent(rows.subspan(offset * stride, stride), width, 0)) {
 +      break;
 +    }
++    const UINT and_row = has_xor_mask ? cursor_height + offset : offset;
++    if (!IsRowTransparent(rows.subspan(and_row * stride, stride), width, 0xff))
++      break;
 +  }
-+  if (has_xor_mask) {
-+    and_offset -= cursor_height;
-+  }
-+  const uint32_t offset = std::min(xor_offset, and_offset);
-+
-+  DeleteObject(icon.hbmColor);
-+  DeleteObject(icon.hbmMask);
 +
 +  // Apparently it's possible for the calculation here to underflow, and thus
 +  // result in a negative value, maybe if the hotspot is below any visible

@@ -64,10 +64,10 @@ index 61d1e9b662430..1a2a40db4dae5 100644
  }
 diff --git a/ui/base/ime/win/imm32_manager.cc b/ui/base/ime/win/imm32_manager.cc
 new file mode 100644
-index 0000000000000..af0e4318d606e
+index 0000000000000..eb858b5013f0f
 --- /dev/null
 +++ b/ui/base/ime/win/imm32_manager.cc
-@@ -0,0 +1,487 @@
+@@ -0,0 +1,497 @@
 +// Copyright 2013 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -76,9 +76,12 @@ index 0000000000000..af0e4318d606e
 +
 +#include <stdint.h>
 +
-+#include <memory>
++#include <algorithm>
 +#include <string>
++#include <string_view>
++#include <vector>
 +
++#include "base/strings/string_number_conversions.h"
 +#include "base/strings/string_util.h"
 +#include "base/strings/utf_string_conversions.h"
 +#include "third_party/skia/include/core/SkColor.h"
@@ -96,62 +99,65 @@ index 0000000000000..af0e4318d606e
 +          attribute == ATTR_TARGET_NOTCONVERTED);
 +}
 +
-+// Helper function for IMM32Manager::GetCompositionInfo() method, to get the
-+// target range that's selected by the user in the current composition string.
-+void GetCompositionTargetRange(HIMC imm_context, int* target_start,
-+                               int* target_end) {
-+  int attribute_size = ::ImmGetCompositionString(imm_context, GCS_COMPATTR,
-+                                                 NULL, 0);
-+  if (attribute_size > 0) {
-+    int start = 0;
-+    int end = 0;
-+    std::unique_ptr<char[]> attribute_data(new char[attribute_size]);
-+    if (attribute_data.get()) {
-+      ::ImmGetCompositionString(imm_context, GCS_COMPATTR,
-+                                attribute_data.get(), attribute_size);
-+      for (start = 0; start < attribute_size; ++start) {
-+        if (IsTargetAttribute(attribute_data[start]))
-+          break;
-+      }
-+      for (end = start; end < attribute_size; ++end) {
-+        if (!IsTargetAttribute(attribute_data[end]))
-+          break;
-+      }
-+    }
-+    *target_start = start;
-+    *target_end = end;
++// IMM32 reports byte counts for both the size query and the actual read.
++template <typename T>
++std::vector<T> ReadCompositionArray(HIMC context, DWORD index) {
++  const LONG capacity = ::ImmGetCompositionStringW(context, index, nullptr, 0);
++  if (capacity <= 0 || capacity % sizeof(T) != 0) {
++    return {};
 +  }
++  std::vector<T> result(capacity / sizeof(T));
++  const LONG bytes =
++      ::ImmGetCompositionStringW(context, index, result.data(), capacity);
++  if (bytes <= 0 || bytes > capacity || bytes % sizeof(T) != 0) {
++    return {};
++  }
++  result.resize(bytes / sizeof(T));
++  return result;
 +}
 +
-+// Helper function for IMM32Manager::GetCompositionInfo() method, to get
-+// underlines information of the current composition string.
-+void GetImeTextSpans(HIMC imm_context,
++void GetCompositionTargetRange(HIMC context,
++                               int text_length,
++                               int* target_start,
++                               int* target_end) {
++  const auto attributes = ReadCompositionArray<char>(context, GCS_COMPATTR);
++  if (attributes.empty()) {
++    return;
++  }
++  const int count = std::min(text_length, static_cast<int>(attributes.size()));
++  int start = 0;
++  while (start < count && !IsTargetAttribute(attributes[start])) {
++    ++start;
++  }
++  int end = start;
++  while (end < count && IsTargetAttribute(attributes[end])) {
++    ++end;
++  }
++  *target_start = start;
++  *target_end = end;
++}
++
++void GetImeTextSpans(HIMC context,
++                     size_t text_length,
 +                     int target_start,
 +                     int target_end,
 +                     ui::ImeTextSpans* ime_text_spans) {
-+  int clause_size = ::ImmGetCompositionString(imm_context, GCS_COMPCLAUSE,
-+                                              NULL, 0);
-+  int clause_length = clause_size / sizeof(uint32_t);
-+  if (clause_length) {
-+    std::unique_ptr<uint32_t[]> clause_data(new uint32_t[clause_length]);
-+    if (clause_data.get()) {
-+      ::ImmGetCompositionString(imm_context, GCS_COMPCLAUSE,
-+                                clause_data.get(), clause_size);
-+      for (int i = 0; i < clause_length - 1; ++i) {
-+        ui::ImeTextSpan ime_text_span;
-+        ime_text_span.start_offset = clause_data[i];
-+        ime_text_span.end_offset = clause_data[i + 1];
-+        ime_text_span.thickness = ui::ImeTextSpan::Thickness::kThin;
-+        ime_text_span.background_color = SK_ColorTRANSPARENT;
-+
-+        // Use thick underline for the target clause.
-+        if (ime_text_span.start_offset >= static_cast<uint32_t>(target_start) &&
-+            ime_text_span.end_offset <= static_cast<uint32_t>(target_end)) {
-+          ime_text_span.thickness = ui::ImeTextSpan::Thickness::kThick;
-+        }
-+        ime_text_spans->push_back(ime_text_span);
-+      }
-+    }
++  const auto clauses = ReadCompositionArray<uint32_t>(context, GCS_COMPCLAUSE);
++  if (clauses.size() < 2 || clauses.back() > text_length ||
++      !std::ranges::is_sorted(clauses)) {
++    return;
++  }
++  for (size_t i = 1; i < clauses.size(); ++i) {
++    ui::ImeTextSpan span;
++    span.start_offset = clauses[i - 1];
++    span.end_offset = clauses[i];
++    const bool is_target =
++        span.start_offset >= static_cast<uint32_t>(target_start) &&
++        span.end_offset <= static_cast<uint32_t>(target_end);
++    span.thickness = is_target ? ui::ImeTextSpan::Thickness::kThick
++                               : ui::ImeTextSpan::Thickness::kThin;
++    span.background_color = SK_ColorTRANSPARENT;
++    ime_text_spans->push_back(span);
 +  }
 +}
 +
@@ -177,11 +183,15 @@ index 0000000000000..af0e4318d606e
 +  // keyboard layout is installed. And the language from GetKeyboardLayoutName
 +  // indicates the language of the keyboard layout itself.
 +  // See crbug.com/344834.
-+  WCHAR keyboard_layout[KL_NAMELENGTH];
-+  if (::GetKeyboardLayoutNameW(keyboard_layout)) {
-+    input_language_id_ =
-+        static_cast<LANGID>(
-+            wcstol(&keyboard_layout[KL_NAMELENGTH >> 1], nullptr, 16));
++  wchar_t keyboard_layout[KL_NAMELENGTH] = {};
++  uint32_t language_id;
++  // The low four hex digits of the eight-digit KLID identify the language.
++  if (::GetKeyboardLayoutNameW(keyboard_layout) &&
++      base::HexStringToUInt(
++          base::WideToUTF8(
++              std::wstring_view(keyboard_layout, KL_NAMELENGTH - 1).substr(4)),
++          &language_id)) {
++    input_language_id_ = static_cast<LANGID>(language_id);
 +  } else {
 +    input_language_id_ = 0x0409;  // Fallback to en-US.
 +  }
@@ -350,7 +360,7 @@ index 0000000000000..af0e4318d606e
 +  int target_start = length;
 +  int target_end = length;
 +  if (lparam & GCS_COMPATTR)
-+    GetCompositionTargetRange(imm_context, &target_start, &target_end);
++    GetCompositionTargetRange(imm_context, length, &target_start, &target_end);
 +
 +  // Retrieve the selection range information. If CS_NOMOVECARET is specified,
 +  // that means the cursor should not be moved, then we just place the caret at
@@ -369,7 +379,7 @@ index 0000000000000..af0e4318d606e
 +
 +  // Retrieve the clause segmentations and convert them to ime_text_spans.
 +  if (lparam & GCS_COMPCLAUSE) {
-+    GetImeTextSpans(imm_context, target_start, target_end,
++    GetImeTextSpans(imm_context, length, target_start, target_end,
 +                    &composition->ime_text_spans);
 +  }
 +

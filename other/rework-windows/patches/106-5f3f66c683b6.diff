@@ -1,8 +1,8 @@
 diff --git a/third_party/libxml/src/threads.c b/third_party/libxml/src/threads.c
-index 4a087562a1eec..6177eeac58f6d 100644
+index c4fe93ae840ce..a9935acbbc6dd 100644
 --- a/third_party/libxml/src/threads.c
 +++ b/third_party/libxml/src/threads.c
-@@ -385,7 +385,7 @@ static int xmlParserInitialized = 0;
+@@ -347,7 +347,7 @@ static int xmlParserInitialized = 0;
  #ifdef HAVE_POSIX_THREADS
  static pthread_once_t onceControl = PTHREAD_ONCE_INIT;
  #elif defined HAVE_WIN32_THREADS
@@ -11,10 +11,16 @@ index 4a087562a1eec..6177eeac58f6d 100644
  #else
  static int onceControl = 0;
  #endif
-@@ -422,6 +422,29 @@ xmlInitParserWinWrapper(INIT_ONCE *initOnce ATTRIBUTE_UNUSED,
+@@ -381,11 +381,26 @@ xmlInitParserInternal(void) {
  }
- #endif
  
+ #if defined(HAVE_WIN32_THREADS)
+-static BOOL WINAPI
+-xmlInitParserWinWrapper(INIT_ONCE *initOnce ATTRIBUTE_UNUSED,
+-                        void *parameter ATTRIBUTE_UNUSED,
+-                        void **context ATTRIBUTE_UNUSED) {
+-    xmlInitParserInternal();
+-    return(TRUE);
 +static int fake_pthread_once(volatile long *once_control,
 +                             void (*init_routine)(void)) {
 +    // Try for a fast path first. Note: this should be an acquire semantics read
@@ -36,12 +42,9 @@ index 4a087562a1eec..6177eeac58f6d 100644
 +        }
 +    }
 +    return 0;
-+}
-+
- /**
-  * Initialization function for the XML parser.
-  *
-@@ -439,7 +462,7 @@ xmlInitParser(void) {
+ }
+ #endif
+@@ -405,7 +420,7 @@ xmlInitParser(void) {
  #ifdef HAVE_POSIX_THREADS
      pthread_once(&onceControl, xmlInitParserInternal);
  #elif defined(HAVE_WIN32_THREADS)
@@ -50,3 +53,15 @@ index 4a087562a1eec..6177eeac58f6d 100644
  #else
      if (onceControl == 0) {
          xmlInitParserInternal();
+@@ -491,11 +506,6 @@ xmlCleanupParser(void) {
+         pthread_once_t tmp = PTHREAD_ONCE_INIT;
+         memcpy(&onceControl, &tmp, sizeof(tmp));
+     }
+-#elif defined(HAVE_WIN32_THREADS)
+-    {
+-        INIT_ONCE tmp = INIT_ONCE_STATIC_INIT;
+-        memcpy(&onceControl, &tmp, sizeof(tmp));
+-    }
+ #else
+     onceControl = 0;
+ #endif

@@ -207,21 +207,23 @@ index f9280a683feb1..74d9449ee4e27 100644
    // this machine. In case of error, returns false and sets |error| with an
    // error message describing the problem.
 diff --git a/device/bluetooth/bluetooth_low_energy_win_fake.cc b/device/bluetooth/bluetooth_low_energy_win_fake.cc
-index 1ebdf3039f152..b3b50e52658ed 100644
+index a9aa02f5c2c40..f35754d8fd3cc 100644
 --- a/device/bluetooth/bluetooth_low_energy_win_fake.cc
 +++ b/device/bluetooth/bluetooth_low_energy_win_fake.cc
-@@ -5,15 +5,18 @@
- #include "device/bluetooth/bluetooth_low_energy_win_fake.h"
- 
+@@ -8,9 +8,6 @@
+ #include <cstddef>
  #include <memory>
+ #include <new>
 -#include <string>
 -#include <utility>
 -#include <vector>
- 
- #include "base/memory/ptr_util.h"
+
+ #include "base/check.h"
+ #include "base/compiler_specific.h"
+@@ -21,7 +18,13 @@
  #include "base/strings/stringprintf.h"
  #include "device/bluetooth/bluetooth_low_energy_defs_win.h"
- 
+
 -namespace device::win {
 +namespace {
 +const char kPlatformNotSupported[] =
@@ -230,10 +232,10 @@ index 1ebdf3039f152..b3b50e52658ed 100644
 +
 +namespace device {
 +namespace win {
- 
+
  BLEDevice::BLEDevice() {}
  BLEDevice::~BLEDevice() {}
-@@ -34,9 +37,18 @@ BluetoothLowEnergyWrapperFake::BluetoothLowEnergyWrapperFake()
+@@ -34,9 +38,18 @@ BluetoothLowEnergyWrapperFake::BluetoothLowEnergyWrapperFake()
      : observer_(nullptr) {}
  BluetoothLowEnergyWrapperFake::~BluetoothLowEnergyWrapperFake() {}
  
@@ -252,7 +254,7 @@ index 1ebdf3039f152..b3b50e52658ed 100644
    for (auto& device : simulated_devices_) {
      if (device.second->marked_as_deleted)
        continue;
-@@ -51,6 +63,11 @@ bool BluetoothLowEnergyWrapperFake::
+@@ -59,6 +71,11 @@ bool BluetoothLowEnergyWrapperFake::
      EnumerateKnownBluetoothLowEnergyGattServiceDevices(
          std::vector<std::unique_ptr<BluetoothLowEnergyDeviceInfo>>* devices,
          std::string* error) {
@@ -264,7 +266,7 @@ index 1ebdf3039f152..b3b50e52658ed 100644
    for (auto& device : simulated_devices_) {
      for (auto& service : device.second->primary_services) {
        auto device_info = std::make_unique<BluetoothLowEnergyDeviceInfo>();
-@@ -69,6 +86,11 @@ bool BluetoothLowEnergyWrapperFake::EnumerateKnownBluetoothLowEnergyServices(
+@@ -77,6 +94,11 @@ bool BluetoothLowEnergyWrapperFake::EnumerateKnownBluetoothLowEnergyServices(
      const base::FilePath& device_path,
      std::vector<std::unique_ptr<BluetoothLowEnergyServiceInfo>>* services,
      std::string* error) {
@@ -276,7 +278,7 @@ index 1ebdf3039f152..b3b50e52658ed 100644
    std::wstring device_address =
        ExtractDeviceAddressFromDevicePath(device_path.value());
    std::vector<std::string> service_attribute_handles =
-@@ -622,4 +644,5 @@ std::string BluetoothLowEnergyWrapperFake::BluetoothAddressToCanonicalString(
+@@ -622,4 +645,5 @@ std::string BluetoothLowEnergyWrapperFake::BluetoothAddressToCanonicalString(
    return result;
  }
  

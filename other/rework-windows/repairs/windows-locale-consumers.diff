@@ -412,7 +412,7 @@ diff --git a/chrome/installer/mini_installer/mini_installer.cc b/chrome/installe
    TASKDIALOGCONFIG& page = state->result_page;
    page.cbSize = sizeof(page);
    page.hwndParent = state->dialog;
-@@ -979,9 +985,33 @@
+@@ -979,9 +985,40 @@
    dialog.pfCallback = TaskDialogCallbackProc;
    dialog.lpCallbackData = reinterpret_cast<LONG_PTR>(&state);
  
@@ -429,13 +429,20 @@ diff --git a/chrome/installer/mini_installer/mini_installer.cc b/chrome/installe
 +    if (answer != IDYES) {
 +      return ProcessExitResult(answer == IDNO ? INSTALL_CANCELLED : GENERIC_ERROR);
 +    }
-+    state.install_result = WMainImpl(module, configuration, state.should_launch_browser);
++    state.install_result =
++        WMainImpl(module, configuration, /*suppress_post_install_launch=*/true);
 +    SetInstallResultText(&state);
 +    const bool success = state.install_result.IsSuccess();
-+    const int closed = ::MessageBoxW(nullptr, state.result_message.c_str(),
-+                                     state.result_title.c_str(),
-+                                     MB_OK | (success ? MB_ICONINFORMATION : MB_ICONERROR));
-+    if (success && state.should_launch_browser && closed == IDOK) {
++    const bool offer_launch = success && state.can_launch_browser &&
++                              !state.launch_button_text.empty();
++    if (offer_launch) {
++      state.result_message.append(L"\n\n").append(state.launch_button_text);
++    }
++    const UINT buttons = offer_launch ? MB_OKCANCEL : MB_OK;
++    const int choice = ::MessageBoxW(
++        nullptr, state.result_message.c_str(), state.result_title.c_str(),
++        buttons | (success ? MB_ICONINFORMATION : MB_ICONERROR));
++    if (offer_launch && choice == IDOK) {
 +      LaunchInstalledBrowser(configuration);
 +    }
 +    return state.install_result;
@@ -1242,18 +1249,43 @@ diff --git a/ui/views/corewm/tooltip_win.cc b/ui/views/corewm/tooltip_win.cc
  #include "ui/base/l10n/l10n_util_win.h"
  #include "ui/display/display.h"
  #include "ui/display/screen.h"
-@@ -17,7 +16,6 @@
+@@ -17,13 +16,11 @@
  #include "ui/gfx/geometry/rect.h"
  #include "ui/gfx/system_fonts_win.h"
  #include "ui/views/corewm/cursor_height_provider_win.h"
 -#include "ui/strings/grit/app_locale_settings.h"
- 
+
  namespace views::corewm {
- 
-@@ -154,43 +152,13 @@
+
+ TooltipWin::TooltipWin(HWND parent)
+-    : parent_hwnd_(parent), tooltip_hwnd_(nullptr), showing_(false) {
+-  memset(&toolinfo_, 0, sizeof(toolinfo_));
++    : parent_hwnd_(parent), tooltip_hwnd_(nullptr), toolinfo_{}, showing_(false) {
+   toolinfo_.cbSize = sizeof(toolinfo_);
+   toolinfo_.uFlags = TTF_IDISHWND | TTF_TRACK | TTF_ABSOLUTE;
+   toolinfo_.uId = reinterpret_cast<UINT_PTR>(parent_hwnd_);
+@@ -130,11 +127,12 @@ void TooltipWin::PositionTooltip() {
+       new_height = logfont->lfHeight > 0 ? 1 : -1;
+     logfont->lfHeight = new_height;
+     if (!font_adjustment.font_family_override.empty()) {
+-      auto result = wcscpy_s(logfont->lfFaceName,
+-                             font_adjustment.font_family_override.c_str());
+-      DCHECK_EQ(0, result) << "Font name "
+-                           << font_adjustment.font_family_override
+-                           << " cannot be copied into LOGFONT structure.";
++      const auto copied = base::wcslcpy(logfont->lfFaceName,
++                                        font_adjustment.font_family_override);
++      if (copied >= std::size(logfont->lfFaceName)) {
++        logfont->lfFaceName[0] = L'\0';
++        DLOG(ERROR) << "Font family name is too long for LOGFONT.";
++      }
+     }
+   }
+
+@@ -154,43 +152,13 @@ HFONT AdjustExistingSystemFont(HFONT existing_font,
    return ::CreateFontIndirect(&logfont);
  }
- 
+
 -bool NeedOverrideDefaultUIFont(std::wstring* override_font_family,
 -                               double* font_size_scaler) {
 -  // This is rather simple-minded to deal with the UI font size
@@ -1286,7 +1318,7 @@ diff --git a/ui/views/corewm/tooltip_win.cc b/ui/views/corewm/tooltip_win.cc
  void TooltipWin::MaybeOverrideFont() {
    gfx::win::FontAdjustment font_adjustment;
    const HFONT old_font = GetWindowFont(tooltip_hwnd_);
- 
+
    // Determine if we need to override the font.
    if ((!override_font_.get() || override_font_.get() != old_font) &&
 -      NeedOverrideDefaultUIFont(

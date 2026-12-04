@@ -224,8 +224,8 @@ def apply(source_tree, thorium_root, ordinary, conditions, write):
     states = load_states(directory, "sse2" in conditions)
     with (directory / "previous-outputs.tsv").open(encoding="utf-8", newline="") as stream:
         previous_outputs = {(row["path"], row["sha256"]) for row in csv.DictReader(stream, delimiter="\t")}
-    # setup.py subsequently synchronizes translated GRDs and copies the SIMD
-    # profile's version label. Accept those verified outputs on a second run.
+    # setup.py subsequently synchronizes GRDs and copies the profile's version
+    # label and, on Linux hosts, its wrapper. Accept those outputs on a rerun.
     with (directory / "setup-outputs.tsv").open(encoding="utf-8", newline="") as stream:
         prepared = {row["path"]: row["sha256"] for row in csv.DictReader(stream, delimiter="\t")
                     if row["profile"] == "all" or row["profile"] in conditions}

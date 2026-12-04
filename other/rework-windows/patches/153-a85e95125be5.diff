@@ -158,50 +158,116 @@ index 126171d17a20b..92281eeb537d3 100644
    Microsoft::WRL::ComPtr<IDWriteFontCollection> collection_;
    Microsoft::WRL::ComPtr<IDWriteFactory> factory_;
 diff --git a/content/web_test/browser/web_test_browser_main_platform_support_win.cc b/content/web_test/browser/web_test_browser_main_platform_support_win.cc
-index 2411722336c7b..a300e31d07a95 100644
+index e5e1cb212cfb2..fb3babce83998 100644
 --- a/content/web_test/browser/web_test_browser_main_platform_support_win.cc
 +++ b/content/web_test/browser/web_test_browser_main_platform_support_win.cc
-@@ -17,7 +17,6 @@
+@@ -13,31 +13,12 @@
+ #include <string>
+
+ #include "base/command_line.h"
+-#include "base/files/file_path.h"
  #include "base/logging.h"
- #include "base/path_service.h"
+-#include "base/path_service.h"
  #include "base/strings/utf_string_conversions.h"
 -#include "content/browser/renderer_host/dwrite_font_proxy_impl_win.h"
  #include "content/shell/common/shell_switches.h"
- #include "ui/gfx/win/direct_write.h"
- 
-@@ -33,7 +32,11 @@ void SetupFonts() {
-   base::FilePath font_path =
-       base_path.Append(FILE_PATH_LITERAL("/test_fonts/Ahem.ttf"));
- 
+-#include "ui/gfx/win/direct_write.h"
+
+ namespace content {
+
+-namespace {
+-
+-void SetupFonts() {
+-  // Load Ahem font. Ahem.ttf is copied to the build directory by
+-  // //third_party/test_fonts .
+-  base::FilePath base_path;
+-  base::PathService::Get(base::DIR_MODULE, &base_path);
+-  base::FilePath font_path =
+-      base_path.Append(FILE_PATH_LITERAL("/test_fonts/Ahem.ttf"));
+-
 -  DWriteFontProxyImpl::SideLoadFontForTesting(font_path);
-+  const char kRegisterFontFiles[] = "register-font-files";
-+  // DirectWrite sandbox registration.
-+  base::CommandLine& command_line = *base::CommandLine::ForCurrentProcess();
-+  command_line.AppendSwitchASCII(kRegisterFontFiles,
-+                                 base::WideToUTF8(font_path.value()));
+-}
+-
+-}  // namespace
+-
+ bool WebTestBrowserCheckLayoutSystemDeps() {
+   const base::CommandLine& command_line =
+       *base::CommandLine::ForCurrentProcess();
+@@ -78,8 +59,6 @@ bool WebTestBrowserCheckLayoutSystemDeps() {
+   return errors.empty();
  }
- 
- }  // namespace
+
+-void WebTestBrowserPlatformInitialize() {
+-  SetupFonts();
+-}
++void WebTestBrowserPlatformInitialize() {}
+
+ }  // namespace content
 diff --git a/content/web_test/renderer/web_test_content_renderer_client.cc b/content/web_test/renderer/web_test_content_renderer_client.cc
-index 963fa8ffaaffd..47fd95cd1f99d 100644
+index db144ca341842..c4dc00519d80d 100644
 --- a/content/web_test/renderer/web_test_content_renderer_client.cc
 +++ b/content/web_test/renderer/web_test_content_renderer_client.cc
-@@ -109,6 +109,18 @@ void WebTestContentRendererClient::RenderThreadStarted() {
-   // platforms set up fonts as part of WebTestBrowserMainRunner in the
-   // browser process, via WebTestBrowserPlatformInitialize().
-   skia::InitializeSkFontMgrForTest();
+@@ -37,6 +37,13 @@
+
+ #if BUILDFLAG(IS_FUCHSIA) || BUILDFLAG(IS_APPLE)
+ #include "skia/ext/test_fonts.h"
 +#elif BUILDFLAG(IS_WIN)
-+  // DirectWrite only has access to %WINDIR%\Fonts by default. For developer
-+  // side-loading, support kRegisterFontFiles to allow access to additional
-+  // fonts. The browser process sets these files and punches a hole in the
-+  // sandbox for the renderer to load them here.
-+  {
-+    sk_sp<SkFontMgr> fontmgr = SkFontMgr_New_DirectWrite();
-+    for (const auto& file : switches::GetSideloadFontFiles()) {
-+      sk_sp<SkTypeface> typeface = fontmgr->makeFromFile(file.c_str());
-+      blink::WebFontRendering::AddSideloadedFontForTesting(std::move(typeface));
-+    }
-+  }
++#include "base/check.h"
++#include "content/shell/grit/shell_resources.h"
++#include "third_party/blink/public/web/win/web_font_rendering.h"
++#include "third_party/skia/include/core/SkData.h"
++#include "third_party/skia/include/ports/SkTypeface_fontations.h"
++#include "ui/base/resource/resource_bundle.h"
  #endif
+
+ namespace content {
+@@ -110,6 +117,17 @@ WebTestContentRendererClient::~WebTestContentRendererClient() {
+ void WebTestContentRendererClient::RenderThreadStarted() {
+   ShellContentRendererClient::RenderThreadStarted();
+
++#if BUILDFLAG(IS_WIN)
++  // The shell resource bundle is available when the render thread starts.
++  const auto ahem = ui::ResourceBundle::GetSharedInstance().GetRawDataResource(
++      IDR_CONTENT_SHELL_AHEM_FONT);
++  CHECK(!ahem.empty());
++  auto typeface = SkTypeface_Make_Fontations(
++      SkData::MakeWithCopy(ahem.data(), ahem.size()), SkFontArguments());
++  CHECK(typeface);
++  blink::WebFontRendering::AddSideloadedFontForTesting(std::move(typeface));
++#endif
++
+   test_runner_ = std::make_unique<TestRunner>();
  }
- 
+
+diff --git a/content/shell/shell_resources.grd b/content/shell/shell_resources.grd
+index f2337e84dacc9..722517226280d 100644
+--- a/content/shell/shell_resources.grd
++++ b/content/shell/shell_resources.grd
+@@ -11,6 +11,9 @@
+     <includes>
+       <include name="IDR_CONTENT_SHELL_BROKEN_CANVAS" file="resources/brokenCanvas.png" type="BINDATA" />
+       <include name="IDR_CONTENT_SHELL_DEVTOOLS_DISCOVERY_PAGE" file="resources/shell_devtools_discovery_page.html" type="BINDATA" />
++      <if expr="is_win">
++        <include name="IDR_CONTENT_SHELL_AHEM_FONT" file="../../third_party/test_fonts/test_fonts/Ahem.ttf" type="BINDATA" />
++      </if>
+     </includes>
+   </release>
+ </grit>
+diff --git a/content/web_test/BUILD.gn b/content/web_test/BUILD.gn
+index 4c7895db99898..639adb02c659f 100644
+--- a/content/web_test/BUILD.gn
++++ b/content/web_test/BUILD.gn
+@@ -377,6 +377,13 @@ static_library("web_test_renderer") {
+     "//third_party/blink/renderer/core/web_test",
+   ]
+
++  if (is_win) {
++    deps += [
++      "//content/shell:resources",
++      "//ui/base",
++    ]
++  }
++
+   if (enable_printing || enable_printing_tests) {
+     deps += [ "//printing" ]
+   }

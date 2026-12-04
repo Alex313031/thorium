@@ -108,18 +108,27 @@ index d0dc85a..868dc90 100644
  
  if (!is_win) {
 diff --git a/chrome/installer/util/shell_util.cc b/chrome/installer/util/shell_util.cc
-index 845df94..c19093d 100644
+index 832115c85baef..0b389810d3427 100644
 --- a/chrome/installer/util/shell_util.cc
 +++ b/chrome/installer/util/shell_util.cc
-@@ -24,6 +24,7 @@
+@@ -18,20 +18,25 @@
+ #include <wrl/client.h>
+
+ #include <algorithm>
++#include <array>
+ #include <iterator>
+ #include <limits>
+ #include <memory>
  #include <string>
  #include <utility>
- 
+
 +#include "base/base64.h"
  #include "base/command_line.h"
  #include "base/compiler_specific.h"
  #include "base/containers/span.h"
-@@ -32,6 +33,8 @@
++#include "base/numerics/byte_conversions.h"
+ #include "base/files/file_enumerator.h"
+ #include "base/files/file_path.h"
  #include "base/files/file_util.h"
  #include "base/functional/bind.h"
  #include "base/logging.h"
@@ -151,10 +160,10 @@ index 845df94..c19093d 100644
  const wchar_t kRegProgId[] = L"ProgId";
  
  const wchar_t kFilePathSeparator[] = L"\\";
-@@ -1590,6 +1598,218 @@ bool DeleteFileExtensionsForProgId(const std::wstring& prog_id) {
+@@ -1589,6 +1599,215 @@ bool DeleteFileExtensionsForProgId(const std::wstring& prog_id) {
    return ShellUtil::DeleteApplicationClass(prog_id);
  }
- 
+
 +std::wstring GetSID() {
 +  std::wstring result;
 +  std::optional<base::win::AccessToken> current_process =
@@ -203,50 +212,49 @@ index 845df94..c19093d 100644
 +  if (!data_section_header)
 +    return result;
 +
-+  base::span<const uint8_t> data_section(
-+      reinterpret_cast<const uint8_t*>(
-+          shell32_image.RVAToAddr(data_section_header->VirtualAddress)),
-+      data_section_header->SizeOfRawData);
-+  static constexpr std::wstring_view kSaltSubstring(
-+      L"User Choice set via Windows User Experience");
-+  base::span<const uint8_t> subsalt_span(
-+      reinterpret_cast<const uint8_t*>(kSaltSubstring.data()),
-+      kSaltSubstring.size() * sizeof(decltype(kSaltSubstring)::value_type));
-+  auto salt_start = std::ranges::search(data_section, subsalt_span).begin();
-+  if (salt_start == data_section.end())
++  const DWORD rva = data_section_header->VirtualAddress;
++  const DWORD image_size = shell32_image.GetNTHeaders()->OptionalHeader.SizeOfImage;
++  if (rva >= image_size) {
 +    return result;
-+
-+  static constexpr wchar_t kBracket = L'}';
-+  base::span<const uint8_t> bracket_span(
-+      reinterpret_cast<const uint8_t*>(&kBracket), sizeof(kBracket));
-+  // The salt string is currently not expected to be longer than 256 bytes.
-+  // It could be shorter, and so the bracket helps find the end of the string.
-+  auto salt_end_limited = salt_start + 256;
-+  auto salt_end =
-+      std::search(salt_start + subsalt_span.size(), salt_end_limited,
-+                  bracket_span.begin(), bracket_span.end());
-+  if (salt_end == salt_end_limited)
++  }
++  const DWORD section_size = std::min({data_section_header->SizeOfRawData,
++                                       data_section_header->Misc.VirtualSize,
++                                       image_size - rva});
++  // SAFETY: shell32 is a loaded system image. The range is within this
++  // section's mapped extent and the image's SizeOfImage.
++  const auto section = UNSAFE_BUFFERS(base::span(
++      static_cast<const uint8_t*>(shell32_image.RVAToAddr(rva)), section_size));
++  constexpr std::wstring_view kSaltSubstring = L"User Choice set via Windows User Experience";
++  const auto prefix = base::as_byte_span(kSaltSubstring);
++  auto match = std::ranges::search(section, prefix);
++  if (match.empty()) {
 +    return result;
-+
-+  const size_t string_size = salt_end - salt_start + sizeof(kBracket);
-+  result.assign(reinterpret_cast<const wchar_t*>(&*salt_start),
-+                string_size / sizeof(wchar_t));
++  }
++  auto tail = section.subspan(static_cast<size_t>(match.begin() - section.begin()));
++  tail = tail.first(std::min<size_t>(tail.size(), 256));
++  constexpr wchar_t kBracket = L'}';
++  auto suffix = tail.subspan(prefix.size());
++  auto end = std::ranges::search(suffix, base::byte_span_from_ref(kBracket));
++  if (end.empty()) {
++    return result;
++  }
++  const size_t size = prefix.size() + static_cast<size_t>(end.end() - suffix.begin());
++  if (size % sizeof(wchar_t) != 0) {
++    return result;
++  }
++  result.resize(size / sizeof(wchar_t));
++  base::as_writable_byte_span(result).copy_from(tail.first(size));
 +  return result;
 +}
 +
 +std::array<uint32_t, 4> ComputeHash(base::span<const uint8_t> input) {
 +  const size_t items = input.size() / sizeof(uint32_t);
 +  const size_t items_block_aligned = items - (items & 1);
-+  base::span<const uint32_t> input_32(
-+      reinterpret_cast<const uint32_t*>(input.data()), items_block_aligned);
-+
-+struct MD5Digest {
-+  std::array<uint8_t, 16> a;
-+};
-+  MD5Digest md5_digest;
-+  MD5(input.data(), input.size(), md5_digest.a.data());
-+  uint32_t md5[2];
-+  memcpy(md5, md5_digest.a.data(), sizeof(md5));
++  std::array<uint8_t, MD5_DIGEST_LENGTH> digest;
++  MD5(input.data(), input.size(), digest.data());
++  const uint32_t md5[] = {
++      base::U32FromLittleEndian(base::span(digest).first<4>()),
++      base::U32FromLittleEndian(base::span(digest).subspan<4, 4>())};
 +
 +  std::array<uint32_t, 4> result{};
 +
@@ -254,20 +262,21 @@ index 845df94..c19093d 100644
 +  const uint32_t md5_1 = (md5[1] | 1) + 0x13DB0000;
 +  const uint32_t md5_2 = md5[0] | 1;
 +  const uint32_t md5_3 = md5[1] | 1;
-+  size_t length = input_32.size();
 +  uint32_t part_1 = 0;
 +  uint32_t part_2 = 0;
-+  for (size_t pos = 0; pos < length; ++pos) {
++  for (size_t pos = 0; pos < items_block_aligned; ++pos) {
++    const uint32_t word = base::U32FromLittleEndian(
++        input.subspan(pos * sizeof(uint32_t)).first<4>());
 +    if (pos & 1) {
 +      const uint32_t prev_part_1 = part_1;
-+      part_1 = input_32[pos] + prev_part_1;
++      part_1 = word + prev_part_1;
 +      part_1 = part_1 * md5_1 - 0x3CE8EC25 * (part_1 >> 16);
 +      part_1 = 0x59C3AF2D * part_1 - 0x2232E0F1 * (part_1 >> 16);
 +      result[0] = 0x1EC90001 * part_1 + 0x35BD1EC9 * (part_1 >> 16);
 +      result[1] = result[0] + prev_part_1 + result[1];
 +
 +      const uint32_t prev_part_2 = part_2;
-+      part_2 = input_32[pos] + prev_part_2;
++      part_2 = word + prev_part_2;
 +      part_2 = md5_3 * part_2;
 +      part_2 = 0x16F50000 * part_2 + 0xA27416F5 * (part_2 >> 16);
 +      part_2 = 0x96FF0000 * part_2 + 0xD38396FF * (part_2 >> 16);
@@ -275,11 +284,11 @@ index 845df94..c19093d 100644
 +      result[2] = 0x9F690000 * part_2 + 0xBFA49F69 * (part_2 >> 16);
 +      result[3] = result[2] + prev_part_2 + result[3];
 +    } else {
-+      part_1 = input_32[pos] + result[0];
++      part_1 = word + result[0];
 +      part_1 = part_1 * md5_0 - 0x10FA9605 * (part_1 >> 16);
 +      part_1 = 0x79F8A395 * part_1 + 0x689B6B9F * (part_1 >> 16);
 +      part_1 = 0xEA970001 * part_1 - 0x3C101569 * (part_1 >> 16);
-+      part_2 = md5_2 * (input_32[pos] + result[2]);
++      part_2 = md5_2 * (word + result[2]);
 +      part_2 = 0xB1110000 * part_2 + 0xCF98B111 * (part_2 >> 16);
 +      part_2 = 0x5B9F0000 * part_2 + 0x87085B9F * (part_2 >> 16);
 +      part_2 = 0xB96D0000 * part_2 + 0x12CEB96D * (part_2 >> 16);
@@ -297,13 +306,10 @@ index 845df94..c19093d 100644
 +                                   const std::wstring& salt) {
 +  std::wstring hash_input = base::ToLowerASCII(
 +      base::StrCat({extension, sid, prog_id, datetime, salt}));
-+  base::span<const uint8_t> hash_input_span(
-+      reinterpret_cast<const uint8_t*>(hash_input.c_str()),
-+      sizeof(decltype(hash_input)::value_type) * (hash_input.size() + 1));
-+  std::array<uint32_t, 4> result = ComputeHash(hash_input_span);
++  hash_input.push_back(L'\0');
++  std::array<uint32_t, 4> result = ComputeHash(base::as_byte_span(hash_input));
 +  uint32_t input[] = {result[0] ^ result[2], result[1] ^ result[3]};
-+  return base::UTF8ToWide(base::Base64Encode(
-+      base::span<uint8_t>(reinterpret_cast<uint8_t*>(input), sizeof(input))));
++  return base::UTF8ToWide(base::Base64Encode(base::as_byte_span(input)));
 +}
 +
 +bool IsUserChoiceHashValid(const base::win::RegKey& user_choice_reg_key,
@@ -368,7 +374,7 @@ index 845df94..c19093d 100644
 +}
 +
  }  // namespace
- 
+
  const wchar_t* ShellUtil::kRegAppProtocolHandlers = L"\\AppProtocolHandlers";
 @@ -2092,6 +2312,79 @@ bool ShellUtil::MakeChromeDefault(int shell_change,
    return ret;

@@ -1,11 +1,16 @@
 diff --git a/base/win/dllmain.cc b/base/win/dllmain.cc
-index 2ccae666da4ed..f1bb5adc15362 100644
+index 2ccae666da4ed..1dfe230d39fbd 100644
 --- a/base/win/dllmain.cc
 +++ b/base/win/dllmain.cc
-@@ -7,6 +7,1291 @@
+@@ -7,6 +7,1321 @@
  #include "base/compiler_specific.h"
  #include "base/win/win_util.h"
- 
+
++#include <algorithm>
++#include <cstddef>
++#include <limits>
++#include <span>
++
 +#pragma comment(lib, "ntdll.lib")
 +
 +#ifdef __cplusplus
@@ -260,7 +265,7 @@ index 2ccae666da4ed..f1bb5adc15362 100644
 +
 +#endif
 +
-+#define FLS_MAXIMUM_AVAILABLE 128   // winnt
++constexpr ULONG kLegacyPebFlsSlots = 128;
 +#define TLS_MINIMUM_AVAILABLE 64    // winnt
 +#define TLS_EXPANSION_SLOTS   1024
 +
@@ -459,7 +464,7 @@ index 2ccae666da4ed..f1bb5adc15362 100644
 +    PEBTEB_POINTER(PPVOID) FlsCallback;
 +    PEBTEB_STRUCT(LIST_ENTRY) FlsListHead;
 +    PEBTEB_POINTER(PVOID) FlsBitmap;
-+    ULONG FlsBitmapBits[FLS_MAXIMUM_AVAILABLE / (sizeof(ULONG) * 8)];
++    ULONG FlsBitmapBits[kLegacyPebFlsSlots / (sizeof(ULONG) * 8)];
 +    ULONG FlsHighIndex;
 +} PEBTEB_STRUCT(PEB), * PEBTEB_STRUCT(PPEB);
 +
@@ -1003,7 +1008,8 @@ index 2ccae666da4ed..f1bb5adc15362 100644
 +
 +    while (Next != Head) {
 +
-+        Entry = CONTAINING_RECORD(Next, LDR_DATA_TABLE_ENTRY, InLoadOrderLinks);
++        static_assert(offsetof(LDR_DATA_TABLE_ENTRY, InLoadOrderLinks) == 0);
++        Entry = reinterpret_cast<PLDR_DATA_TABLE_ENTRY>(Next);
 +        Next = Next->Flink;
 +
 +        TlsImage = (PIMAGE_TLS_DIRECTORY)RtlImageDirectoryEntryToData(
@@ -1037,8 +1043,6 @@ index 2ccae666da4ed..f1bb5adc15362 100644
 +    IN PTEB Teb
 +    )
 +{
-+    PVOID *TlsVector;
-+    HANDLE ProcessHeap;
 +    PIMAGE_TLS_DIRECTORY TlsImage;
 +    ULONG TlsSize;
 +
@@ -1053,46 +1057,43 @@ index 2ccae666da4ed..f1bb5adc15362 100644
 +                           &TlsSize);
 +
 +
-+        if (!Teb)Teb = NtCurrentTeb();
-+        ProcessHeap = Teb->ProcessEnvironmentBlock->ProcessHeap;
++    if (!Teb)
++        Teb = NtCurrentTeb();
++    const size_t count = LdrpNumberOfTlsEntries;
++    if (!TlsImage || !TlsImage->AddressOfIndex || count == 0 ||
++        count > (std::numeric_limits<size_t>::max)() / sizeof(PVOID) ||
++        *reinterpret_cast<const ULONG*>(TlsImage->AddressOfIndex) != count - 1 ||
++        TlsImage->EndAddressOfRawData < TlsImage->StartAddressOfRawData ||
++        (count > 1 && !Teb->ThreadLocalStoragePointer)) {
++        return STATUS_INVALID_PARAMETER;
++    }
 +
-+        TlsVector = (PVOID *)RtlAllocateHeap(ProcessHeap,0,sizeof(PVOID)*LdrpNumberOfTlsEntries);
++    HANDLE heap = Teb->ProcessEnvironmentBlock->ProcessHeap;
++    auto* vector = static_cast<PVOID*>(RtlAllocateHeap(heap, 0, count * sizeof(PVOID)));
++    if (!vector)
++        return STATUS_NO_MEMORY;
++    const size_t bytes = TlsImage->EndAddressOfRawData - TlsImage->StartAddressOfRawData;
++    PVOID block = RtlAllocateHeap(heap, 0, bytes);
++    if (!block) {
++        RtlFreeHeap(heap, 0, vector);
++        return STATUS_NO_MEMORY;
++    }
 +
-+        if (!TlsVector) {
-+            return STATUS_NO_MEMORY;
-+        }
-+        //
-+        // NOTICE-2002/03/14-ELi
-+        // Zero out the new array of pointers, LdrpFreeTls frees the pointers
-+        // if the pointers are non-NULL
-+        //
-+        RtlZeroMemory( TlsVector, sizeof(PVOID)*LdrpNumberOfTlsEntries );
-+
-+            TlsVector[*(PLONG)TlsImage->AddressOfIndex] = RtlAllocateHeap(
-+                                                        ProcessHeap,
-+                                                        0,
-+                                                        TlsImage->EndAddressOfRawData - TlsImage->StartAddressOfRawData
-+                                                        );
-+            if (!TlsVector[*(PLONG)TlsImage->AddressOfIndex] ) {
-+                return STATUS_NO_MEMORY;
-+            }
-+
-+            //
-+            // Do the TLS Callouts
-+            //
-+
-+            RtlCopyMemory (
-+                TlsVector[*(PLONG)TlsImage->AddressOfIndex],
-+                (PVOID)TlsImage->StartAddressOfRawData,
-+                TlsImage->EndAddressOfRawData - TlsImage->StartAddressOfRawData
-+            );
-+            RtlCopyMemory(
-+                TlsVector,
-+                (PVOID)Teb->ThreadLocalStoragePointer,
-+                sizeof(PVOID) * (LdrpNumberOfTlsEntries - 1)
-+                );
-+
-+        Teb->ThreadLocalStoragePointer = TlsVector;
++    // The loader assigned the last slot to this image. The preceding slots
++    // are the thread's existing vector; the new vector has exactly count slots.
++    std::span slots(vector, count);
++    if (count > 1) {
++        std::span old_slots(static_cast<PVOID*>(Teb->ThreadLocalStoragePointer), count - 1);
++        std::ranges::copy(old_slots, slots.begin());
++    }
++    if (bytes) {
++        // The loaded image provides the TLS template and the heap block has the same size.
++        std::span source(reinterpret_cast<const unsigned char*>(TlsImage->StartAddressOfRawData), bytes);
++        std::span destination(static_cast<unsigned char*>(block), bytes);
++        std::ranges::copy(source, destination.begin());
++    }
++    slots.back() = block;
++    Teb->ThreadLocalStoragePointer = vector;
 +    return STATUS_SUCCESS;
 +}
 +
@@ -1121,7 +1122,16 @@ index 2ccae666da4ed..f1bb5adc15362 100644
 +            if ( CallBackArray ) {
 +                while (*CallBackArray) {
 +
-+                    InitRoutine = *CallBackArray++;
++                    InitRoutine = *CallBackArray;
++                    // SAFETY: the loaded module supplies a null-terminated TLS
++                    // callback array, and the loop tested the current entry.
++#if defined(__clang__)
++#pragma clang unsafe_buffer_usage begin
++#endif
++                    ++CallBackArray;
++#if defined(__clang__)
++#pragma clang unsafe_buffer_usage end
++#endif
 +
 +                    LdrpCallInitRoutine(InitRoutine,
 +                                        DllBase,
@@ -1146,46 +1156,66 @@ index 2ccae666da4ed..f1bb5adc15362 100644
 +
 +    do {
 +
-+        RtlFreeHeap(RtlProcessHeap(), 0, buffer);
++        if (buffer)
++            RtlFreeHeap(RtlProcessHeap(), 0, buffer);
 +        buffer = nullptr;
 +
 +        if (len) {
++            if (len > (std::numeric_limits<ULONG>::max)() / 2)
++                return nullptr;
 +            len *= 2;
-+            buffer = RtlAllocateHeap(RtlProcessHeap(), 0, len);
++            buffer = RtlAllocateHeap(RtlProcessHeap(), HEAP_ZERO_MEMORY, len);
 +            if (!buffer)
 +                return nullptr;
 +        }
 +
-+        status = NtQuerySystemInformation(SystemInformationClass, buffer, len, &len);
-+        if (NT_SUCCESS(status))
-+            break;
-+    } while (status == STATUS_INFO_LENGTH_MISMATCH);
++        const ULONG capacity = len;
++        status = NtQuerySystemInformation(SystemInformationClass, buffer, capacity, &len);
++        if (NT_SUCCESS(status) && buffer && len <= capacity) {
++            if (ReturnLength)
++                *ReturnLength = len ? len : capacity;
++            return buffer;
++        }
++    } while (status == STATUS_INFO_LENGTH_MISMATCH && len);
 +
-+    if (ReturnLength)
-+        *ReturnLength = len;
-+    return buffer;
++    if (buffer)
++        RtlFreeHeap(RtlProcessHeap(), 0, buffer);
++    return nullptr;
 +}
 +
 +VOID TlsFixInAllThread(PVOID DllBase)
 +{
 +
 +    auto pid = NtCurrentTeb()->ClientId.UniqueProcess;
-+    auto p_system_process_info = PSYSTEM_PROCESS_INFORMATION(TlsQuerySystemInformation(SystemProcessInformation, nullptr));
-+    if (!p_system_process_info) {
++    DWORD size = 0;
++    auto* buffer = static_cast<unsigned char*>(
++        TlsQuerySystemInformation(SystemProcessInformation, &size));
++    if (!buffer) {
 +        return;
 +    }
 +
-+    auto p_process_info = p_system_process_info;
-+    while (true) {
++    // The query length is bounded by the capacity of the zeroed allocation.
++    std::span remaining(buffer, size);
++    while (remaining.size() >= sizeof(SYSTEM_PROCESS_INFORMATION)) {
++        auto* p_process_info = reinterpret_cast<PSYSTEM_PROCESS_INFORMATION>(remaining.data());
++        const size_t next = p_process_info->NextEntryOffset;
++        const size_t record_size = next ? next : remaining.size();
++        if (record_size < sizeof(*p_process_info) || record_size > remaining.size() ||
++            (next && next % alignof(SYSTEM_PROCESS_INFORMATION) != 0))
++            break;
 +        if (p_process_info->UniqueProcessId == pid) {
 +            OBJECT_ATTRIBUTES oa{};
 +            InitializeObjectAttributes(&oa, nullptr, 0, nullptr, nullptr);
 +            THREAD_BASIC_INFORMATION tbi{};
 +            NTSTATUS status = 0;
-+            PSYSTEM_THREAD_INFORMATION ThreadInfo = (PSYSTEM_THREAD_INFORMATION)(p_process_info + 1);
-+            for (ULONG i = 0; i < p_process_info->NumberOfThreads; ++i) {
++            const auto payload = remaining.first(record_size).subspan(sizeof(*p_process_info));
++            if (p_process_info->NumberOfThreads > payload.size() / sizeof(SYSTEM_THREAD_INFORMATION))
++                break;
++            std::span threads(reinterpret_cast<PSYSTEM_THREAD_INFORMATION>(payload.data()),
++                              p_process_info->NumberOfThreads);
++            for (auto& thread : threads) {
 +                HANDLE hThread = nullptr;
-+                status = NtOpenThread(&hThread, THREAD_QUERY_INFORMATION, &oa, &ThreadInfo[i].ClientId);
++                status = NtOpenThread(&hThread, THREAD_QUERY_INFORMATION, &oa, &thread.ClientId);
 +
 +                if (NT_SUCCESS(status)) {
 +                    status = NtQueryInformationThread(hThread, ThreadBasicInformation, &tbi, sizeof(tbi), nullptr);
@@ -1200,12 +1230,12 @@ index 2ccae666da4ed..f1bb5adc15362 100644
 +            break;
 +        }
 +
-+        if (!p_process_info->NextEntryOffset)
++        if (!next)
 +            break;
-+        p_process_info = PSYSTEM_PROCESS_INFORMATION(LPSTR(p_process_info) + p_process_info->NextEntryOffset);
++        remaining = remaining.subspan(next);
 +    }
 +
-+    RtlFreeHeap(RtlProcessHeap(), 0, p_system_process_info);
++    RtlFreeHeap(RtlProcessHeap(), 0, buffer);
 +}
 +
 +static void TLSInit_DllMain_ThreadAttach(PVOID DllBase)
@@ -1295,13 +1325,18 @@ index 2ccae666da4ed..f1bb5adc15362 100644
  NOINLINE static void CrashOnProcessDetach() {
    *static_cast<volatile int*>(nullptr) = 0x356;
 diff --git a/third_party/swiftshader/src/Vulkan/main.cpp b/third_party/swiftshader/src/Vulkan/main.cpp
-index 2179eab70..edbbcc658 100644
+index 2179eab70973e..9d568b126f64f 100644
 --- a/third_party/swiftshader/src/Vulkan/main.cpp
 +++ b/third_party/swiftshader/src/Vulkan/main.cpp
-@@ -18,6 +18,1291 @@
+@@ -18,6 +18,1321 @@
  #	include "resource.h"
  #	include <windows.h>
- 
+
++#include <algorithm>
++#include <cstddef>
++#include <limits>
++#include <span>
++
 +#pragma comment(lib, "ntdll.lib")
 +
 +#ifdef __cplusplus
@@ -1556,7 +1591,7 @@ index 2179eab70..edbbcc658 100644
 +
 +#endif
 +
-+#define FLS_MAXIMUM_AVAILABLE 128   // winnt
++constexpr ULONG kLegacyPebFlsSlots = 128;
 +#define TLS_MINIMUM_AVAILABLE 64    // winnt
 +#define TLS_EXPANSION_SLOTS   1024
 +
@@ -1755,7 +1790,7 @@ index 2179eab70..edbbcc658 100644
 +    PEBTEB_POINTER(PPVOID) FlsCallback;
 +    PEBTEB_STRUCT(LIST_ENTRY) FlsListHead;
 +    PEBTEB_POINTER(PVOID) FlsBitmap;
-+    ULONG FlsBitmapBits[FLS_MAXIMUM_AVAILABLE / (sizeof(ULONG) * 8)];
++    ULONG FlsBitmapBits[kLegacyPebFlsSlots / (sizeof(ULONG) * 8)];
 +    ULONG FlsHighIndex;
 +} PEBTEB_STRUCT(PEB), * PEBTEB_STRUCT(PPEB);
 +
@@ -2299,7 +2334,8 @@ index 2179eab70..edbbcc658 100644
 +
 +    while (Next != Head) {
 +
-+        Entry = CONTAINING_RECORD(Next, LDR_DATA_TABLE_ENTRY, InLoadOrderLinks);
++        static_assert(offsetof(LDR_DATA_TABLE_ENTRY, InLoadOrderLinks) == 0);
++        Entry = reinterpret_cast<PLDR_DATA_TABLE_ENTRY>(Next);
 +        Next = Next->Flink;
 +
 +        TlsImage = (PIMAGE_TLS_DIRECTORY)RtlImageDirectoryEntryToData(
@@ -2333,8 +2369,6 @@ index 2179eab70..edbbcc658 100644
 +    IN PTEB Teb
 +    )
 +{
-+    PVOID *TlsVector;
-+    HANDLE ProcessHeap;
 +    PIMAGE_TLS_DIRECTORY TlsImage;
 +    ULONG TlsSize;
 +
@@ -2349,46 +2383,43 @@ index 2179eab70..edbbcc658 100644
 +                           &TlsSize);
 +
 +
-+        if (!Teb)Teb = NtCurrentTeb();
-+        ProcessHeap = Teb->ProcessEnvironmentBlock->ProcessHeap;
++    if (!Teb)
++        Teb = NtCurrentTeb();
++    const size_t count = LdrpNumberOfTlsEntries;
++    if (!TlsImage || !TlsImage->AddressOfIndex || count == 0 ||
++        count > (std::numeric_limits<size_t>::max)() / sizeof(PVOID) ||
++        *reinterpret_cast<const ULONG*>(TlsImage->AddressOfIndex) != count - 1 ||
++        TlsImage->EndAddressOfRawData < TlsImage->StartAddressOfRawData ||
++        (count > 1 && !Teb->ThreadLocalStoragePointer)) {
++        return STATUS_INVALID_PARAMETER;
++    }
 +
-+        TlsVector = (PVOID *)RtlAllocateHeap(ProcessHeap,0,sizeof(PVOID)*LdrpNumberOfTlsEntries);
++    HANDLE heap = Teb->ProcessEnvironmentBlock->ProcessHeap;
++    auto* vector = static_cast<PVOID*>(RtlAllocateHeap(heap, 0, count * sizeof(PVOID)));
++    if (!vector)
++        return STATUS_NO_MEMORY;
++    const size_t bytes = TlsImage->EndAddressOfRawData - TlsImage->StartAddressOfRawData;
++    PVOID block = RtlAllocateHeap(heap, 0, bytes);
++    if (!block) {
++        RtlFreeHeap(heap, 0, vector);
++        return STATUS_NO_MEMORY;
++    }
 +
-+        if (!TlsVector) {
-+            return STATUS_NO_MEMORY;
-+        }
-+        //
-+        // NOTICE-2002/03/14-ELi
-+        // Zero out the new array of pointers, LdrpFreeTls frees the pointers
-+        // if the pointers are non-NULL
-+        //
-+        RtlZeroMemory( TlsVector, sizeof(PVOID)*LdrpNumberOfTlsEntries );
-+
-+            TlsVector[*(PLONG)TlsImage->AddressOfIndex] = RtlAllocateHeap(
-+                                                        ProcessHeap,
-+                                                        0,
-+                                                        TlsImage->EndAddressOfRawData - TlsImage->StartAddressOfRawData
-+                                                        );
-+            if (!TlsVector[*(PLONG)TlsImage->AddressOfIndex] ) {
-+                return STATUS_NO_MEMORY;
-+            }
-+
-+            //
-+            // Do the TLS Callouts
-+            //
-+
-+            RtlCopyMemory (
-+                TlsVector[*(PLONG)TlsImage->AddressOfIndex],
-+                (PVOID)TlsImage->StartAddressOfRawData,
-+                TlsImage->EndAddressOfRawData - TlsImage->StartAddressOfRawData
-+            );
-+            RtlCopyMemory(
-+                TlsVector,
-+                (PVOID)Teb->ThreadLocalStoragePointer,
-+                sizeof(PVOID) * (LdrpNumberOfTlsEntries - 1)
-+                );
-+
-+        Teb->ThreadLocalStoragePointer = TlsVector;
++    // The loader assigned the last slot to this image. The preceding slots
++    // are the thread's existing vector; the new vector has exactly count slots.
++    std::span slots(vector, count);
++    if (count > 1) {
++        std::span old_slots(static_cast<PVOID*>(Teb->ThreadLocalStoragePointer), count - 1);
++        std::ranges::copy(old_slots, slots.begin());
++    }
++    if (bytes) {
++        // The loaded image provides the TLS template and the heap block has the same size.
++        std::span source(reinterpret_cast<const unsigned char*>(TlsImage->StartAddressOfRawData), bytes);
++        std::span destination(static_cast<unsigned char*>(block), bytes);
++        std::ranges::copy(source, destination.begin());
++    }
++    slots.back() = block;
++    Teb->ThreadLocalStoragePointer = vector;
 +    return STATUS_SUCCESS;
 +}
 +
@@ -2417,7 +2448,16 @@ index 2179eab70..edbbcc658 100644
 +            if ( CallBackArray ) {
 +                while (*CallBackArray) {
 +
-+                    InitRoutine = *CallBackArray++;
++                    InitRoutine = *CallBackArray;
++                    // SAFETY: the loaded module supplies a null-terminated TLS
++                    // callback array, and the loop tested the current entry.
++#if defined(__clang__)
++#pragma clang unsafe_buffer_usage begin
++#endif
++                    ++CallBackArray;
++#if defined(__clang__)
++#pragma clang unsafe_buffer_usage end
++#endif
 +
 +                    LdrpCallInitRoutine(InitRoutine,
 +                                        DllBase,
@@ -2442,46 +2482,66 @@ index 2179eab70..edbbcc658 100644
 +
 +    do {
 +
-+        RtlFreeHeap(RtlProcessHeap(), 0, buffer);
++        if (buffer)
++            RtlFreeHeap(RtlProcessHeap(), 0, buffer);
 +        buffer = nullptr;
 +
 +        if (len) {
++            if (len > (std::numeric_limits<ULONG>::max)() / 2)
++                return nullptr;
 +            len *= 2;
-+            buffer = RtlAllocateHeap(RtlProcessHeap(), 0, len);
++            buffer = RtlAllocateHeap(RtlProcessHeap(), HEAP_ZERO_MEMORY, len);
 +            if (!buffer)
 +                return nullptr;
 +        }
 +
-+        status = NtQuerySystemInformation(SystemInformationClass, buffer, len, &len);
-+        if (NT_SUCCESS(status))
-+            break;
-+    } while (status == STATUS_INFO_LENGTH_MISMATCH);
++        const ULONG capacity = len;
++        status = NtQuerySystemInformation(SystemInformationClass, buffer, capacity, &len);
++        if (NT_SUCCESS(status) && buffer && len <= capacity) {
++            if (ReturnLength)
++                *ReturnLength = len ? len : capacity;
++            return buffer;
++        }
++    } while (status == STATUS_INFO_LENGTH_MISMATCH && len);
 +
-+    if (ReturnLength)
-+        *ReturnLength = len;
-+    return buffer;
++    if (buffer)
++        RtlFreeHeap(RtlProcessHeap(), 0, buffer);
++    return nullptr;
 +}
 +
 +VOID TlsFixInAllThread(PVOID DllBase)
 +{
 +
 +    auto pid = NtCurrentTeb()->ClientId.UniqueProcess;
-+    auto p_system_process_info = PSYSTEM_PROCESS_INFORMATION(TlsQuerySystemInformation(SystemProcessInformation, nullptr));
-+    if (!p_system_process_info) {
++    DWORD size = 0;
++    auto* buffer = static_cast<unsigned char*>(
++        TlsQuerySystemInformation(SystemProcessInformation, &size));
++    if (!buffer) {
 +        return;
 +    }
 +
-+    auto p_process_info = p_system_process_info;
-+    while (true) {
++    // The query length is bounded by the capacity of the zeroed allocation.
++    std::span remaining(buffer, size);
++    while (remaining.size() >= sizeof(SYSTEM_PROCESS_INFORMATION)) {
++        auto* p_process_info = reinterpret_cast<PSYSTEM_PROCESS_INFORMATION>(remaining.data());
++        const size_t next = p_process_info->NextEntryOffset;
++        const size_t record_size = next ? next : remaining.size();
++        if (record_size < sizeof(*p_process_info) || record_size > remaining.size() ||
++            (next && next % alignof(SYSTEM_PROCESS_INFORMATION) != 0))
++            break;
 +        if (p_process_info->UniqueProcessId == pid) {
 +            OBJECT_ATTRIBUTES oa{};
 +            InitializeObjectAttributes(&oa, nullptr, 0, nullptr, nullptr);
 +            THREAD_BASIC_INFORMATION tbi{};
 +            NTSTATUS status = 0;
-+            PSYSTEM_THREAD_INFORMATION ThreadInfo = (PSYSTEM_THREAD_INFORMATION)(p_process_info + 1);
-+            for (ULONG i = 0; i < p_process_info->NumberOfThreads; ++i) {
++            const auto payload = remaining.first(record_size).subspan(sizeof(*p_process_info));
++            if (p_process_info->NumberOfThreads > payload.size() / sizeof(SYSTEM_THREAD_INFORMATION))
++                break;
++            std::span threads(reinterpret_cast<PSYSTEM_THREAD_INFORMATION>(payload.data()),
++                              p_process_info->NumberOfThreads);
++            for (auto& thread : threads) {
 +                HANDLE hThread = nullptr;
-+                status = NtOpenThread(&hThread, THREAD_QUERY_INFORMATION, &oa, &ThreadInfo[i].ClientId);
++                status = NtOpenThread(&hThread, THREAD_QUERY_INFORMATION, &oa, &thread.ClientId);
 +
 +                if (NT_SUCCESS(status)) {
 +                    status = NtQueryInformationThread(hThread, ThreadBasicInformation, &tbi, sizeof(tbi), nullptr);
@@ -2496,12 +2556,12 @@ index 2179eab70..edbbcc658 100644
 +            break;
 +        }
 +
-+        if (!p_process_info->NextEntryOffset)
++        if (!next)
 +            break;
-+        p_process_info = PSYSTEM_PROCESS_INFORMATION(LPSTR(p_process_info) + p_process_info->NextEntryOffset);
++        remaining = remaining.subspan(next);
 +    }
 +
-+    RtlFreeHeap(RtlProcessHeap(), 0, p_system_process_info);
++    RtlFreeHeap(RtlProcessHeap(), 0, buffer);
 +}
 +
 +static void TLSInit_DllMain_ThreadAttach(PVOID DllBase)

@@ -123,10 +123,10 @@ index 8360110d8b195..5e9629d845d2c 100644
  
 diff --git a/content/browser/renderer_host/dwrite_font_lookup_table_builder_win.cc b/content/browser/renderer_host/dwrite_font_lookup_table_builder_win.cc
 new file mode 100644
-index 0000000000000..80fb5b3a1603d
+index 0000000000000..3b87988b05676
 --- /dev/null
 +++ b/content/browser/renderer_host/dwrite_font_lookup_table_builder_win.cc
-@@ -0,0 +1,762 @@
+@@ -0,0 +1,758 @@
 +// Copyright 2019 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -511,8 +511,6 @@ index 0000000000000..80fb5b3a1603d
 +    UMA_HISTOGRAM_BOOLEAN("DirectWrite.Fonts.Proxy.LookupTableDiskCacheHit",
 +                          !update_needed);
 +    if (!update_needed) {
-+      base::TimeDelta duration =
-+          base::TimeTicks::Now() - start_time_table_ready_;
 +      font_table_built_.Set();
 +      PostCallbacks();
 +      return;
@@ -827,9 +825,7 @@ index 0000000000000..80fb5b3a1603d
 +  if (!IsFontUniqueNameTableValid())
 +    return;
 +
-+  base::TimeDelta duration = base::TimeTicks::Now() - start_time_table_build_;
-+
-+  duration = base::TimeTicks::Now() - start_time_table_ready_;
++  const base::TimeDelta duration = base::TimeTicks::Now() - start_time_table_ready_;
 +
 +  // The size is usually tens of kilobytes, ~50kb on a standard Windows 10
 +  // installation, 1MB should be a more than high enough upper limit.

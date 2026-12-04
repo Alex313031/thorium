@@ -1,23 +1,75 @@
 diff --git a/net/base/ip_endpoint.cc b/net/base/ip_endpoint.cc
-index b840a1883ff25..429c355b6db2d 100644
+index 964df2ccc8271..b9a7160588e4b 100644
 --- a/net/base/ip_endpoint.cc
 +++ b/net/base/ip_endpoint.cc
-@@ -91,7 +91,17 @@ base::Value IPEndPoint::ScopeIdToValue(std::optional<uint32_t> scope_id) {
+@@ -32,6 +32,8 @@
+ #include <ntstatus.h>
+ #include <ws2bth.h>
+
++#include "base/files/file_path.h"
++#include "base/path_service.h"
+ #include "net/base/winsock_util.h"  // For kBluetoothAddressSize
+ #elif BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)
+ #include <net/if.h>
+@@ -46,6 +48,29 @@ constexpr std::string_view kValueAddressKey = "address";
+ constexpr std::string_view kValuePortKey = "port";
+ constexpr std::string_view kInterfaceName = "interface_name";
+
++#if BUILDFLAG(IS_WIN)
++FARPROC GetIpHelperFunction(const char* name) {
++  // iphlpapi.dll is delay-loaded. Keep a reference to the system copy for
++  // the lifetime of the cached function pointers.
++  static const HMODULE module = []() -> HMODULE {
++    base::FilePath system_dir;
++    if (!base::PathService::Get(base::DIR_SYSTEM, &system_dir)) {
++      return nullptr;
++    }
++    const base::FilePath path = system_dir.Append(L"iphlpapi.dll");
++    HMODULE handle = ::LoadLibraryExW(path.value().c_str(), nullptr,
++                                      LOAD_LIBRARY_SEARCH_SYSTEM32);
++    if (!handle && ::GetLastError() == ERROR_INVALID_PARAMETER) {
++      // Older systems do not support LOAD_LIBRARY_SEARCH_SYSTEM32.
++      handle = ::LoadLibraryExW(path.value().c_str(), nullptr,
++                                LOAD_WITH_ALTERED_SEARCH_PATH);
++    }
++    return handle;
++  }();
++  return module ? ::GetProcAddress(module, name) : nullptr;
++}
++#endif  // BUILDFLAG(IS_WIN)
++
+ }  // namespace
+
+ IPEndPoint::IndexToNameFunc IPEndPoint::index_to_name_func_for_testing_ =
+@@ -74,7 +99,15 @@ std::optional<uint32_t> IPEndPoint::ScopeIdFromInterfaceName(
+   if (name_to_index_func_for_testing_) {
+     index = name_to_index_func_for_testing_(name.c_str());
+   } else {
++#if BUILDFLAG(IS_WIN)
++    static const auto name_to_index = reinterpret_cast<decltype(&::if_nametoindex)>(
++        GetIpHelperFunction("if_nametoindex"));
++    if (name_to_index) {
++      index = name_to_index(name.c_str());
++    }
++#else
+     index = if_nametoindex(name.c_str());
++#endif
+   }
+
+   return index;
+@@ -93,7 +126,15 @@ base::Value IPEndPoint::ScopeIdToInterfaceNameValue(
      name = index_to_name_func_for_testing_(scope_id.value(),
                                             base::span<char>(buf));
    } else {
--    name = if_indextoname(scope_id.value(), buf);
-+typedef PCHAR (NETIOAPI_API_ *PGNSI)(NET_IFINDEX, PCHAR);
-+
-+   PGNSI pGNSI;
-+
-+   pGNSI = (PGNSI) GetProcAddress(
-+      GetModuleHandleW(L"Iphlpapi.dll"), 
-+      "if_indextoname");
-+   if(NULL != pGNSI)
-+   {
-+    name = pGNSI(scope_id.value(), buf);
-+   }
++#if BUILDFLAG(IS_WIN)
++    static const auto index_to_name = reinterpret_cast<decltype(&::if_indextoname)>(
++        GetIpHelperFunction("if_indextoname"));
++    if (index_to_name) {
++      name = index_to_name(scope_id.value(), buf);
++    }
++#else
+     name = if_indextoname(scope_id.value(), buf);
++#endif
    }
- 
+
    if (!name) {

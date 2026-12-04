@@ -52,7 +52,7 @@ index b5871b814164d..73edb83e7a9a7 100644
    ComPtr<IMMDeviceEnumerator> device_enumerator =
        CreateDeviceEnumeratorInternal(false);
 diff --git a/rlz/win/lib/process_info.cc b/rlz/win/lib/process_info.cc
-index dc85c8420eb8c..8bf09e1fe7ce5 100644
+index 67e5687d51189..d4e73f89e2ae6 100644
 --- a/rlz/win/lib/process_info.cc
 +++ b/rlz/win/lib/process_info.cc
 @@ -25,6 +25,9 @@ HRESULT GetElevationType(PTOKEN_ELEVATION_TYPE elevation) {
@@ -65,10 +65,10 @@ index dc85c8420eb8c..8bf09e1fe7ce5 100644
    HANDLE process_token;
    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &process_token))
      return HRESULT_FROM_WIN32(GetLastError());
-@@ -42,6 +45,39 @@ HRESULT GetElevationType(PTOKEN_ELEVATION_TYPE elevation) {
+@@ -43,6 +46,42 @@ HRESULT GetElevationType(PTOKEN_ELEVATION_TYPE elevation) {
    return S_OK;
  }
- 
+
 +// based on http://msdn2.microsoft.com/en-us/library/aa376389.aspx
 +bool GetUserGroup(long* group) {
 +  if (!group)
@@ -80,31 +80,34 @@ index dc85c8420eb8c..8bf09e1fe7ce5 100644
 +  // (eg. If a user is a member of both the admin group and
 +  // the power user group, it is more useful to list the user
 +  // as an admin)
-+  DWORD user_groups[] =  {DOMAIN_ALIAS_RID_ADMINS,
-+                          DOMAIN_ALIAS_RID_POWER_USERS};
++  constexpr DWORD user_groups[] = {DOMAIN_ALIAS_RID_ADMINS,
++                                   DOMAIN_ALIAS_RID_POWER_USERS};
 +  SID_IDENTIFIER_AUTHORITY nt_authority = {SECURITY_NT_AUTHORITY};
 +
-+  for (size_t i = 0; i < sizeof(user_groups)/sizeof(user_groups[0]) && *group == 0; ++i) {
++  for (DWORD user_group : user_groups) {
 +    PSID current_group;
 +    if (AllocateAndInitializeSid(&nt_authority, 2,
 +                                 SECURITY_BUILTIN_DOMAIN_RID,
-+                                 user_groups[i], 0, 0, 0, 0,
++                                 user_group, 0, 0, 0, 0,
 +                                 0, 0, &current_group)) {
 +      BOOL current_level;
 +      if (CheckTokenMembership(NULL, current_group, &current_level) &&
 +          current_level) {
-+        *group = user_groups[i];
++        *group = user_group;
 +      }
 +
 +      FreeSid(current_group);
++      if (*group != 0) {
++        break;
++      }
 +    }
 +  }
 +
 +  return group != 0;
 +}
  }  //anonymous
- 
- 
+
+
 @@ -63,7 +99,7 @@ bool ProcessInfo::HasAdminRights() {
    if (!evaluated) {
      if (IsRunningAsSystem()) {

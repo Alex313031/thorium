@@ -12,11 +12,12 @@ index cd3e953277b733d7e16a0882b5a03cc88304e26a..af622e7cdc8310421d5c0d385c2209b7
  
    const sk_sp<SkTypeface> typeface_;
 diff --git a/third_party/blink/renderer/platform/fonts/win/font_cache_skia_win.cc b/third_party/blink/renderer/platform/fonts/win/font_cache_skia_win.cc
-index 4e660c2f32773ac471d74a91fe69dcca8d0b3d30..6275ccdf6861a5706b4583a621bd39808d36846e 100644
+index 4e660c2f32773ac471d74a91fe69dcca8d0b3d30..d638d8a17c78d9b874c5394023a7957b861526ee 100644
 --- a/third_party/blink/renderer/platform/fonts/win/font_cache_skia_win.cc
 +++ b/third_party/blink/renderer/platform/fonts/win/font_cache_skia_win.cc
-@@ -44,6 +44,8 @@
+@@ -44,6 +44,9 @@
  #include "base/metrics/histogram_functions.h"
++#include "base/task/sequenced_task_runner.h"
  #include "base/trace_event/trace_event.h"
  #include "skia/ext/font_utils.h"
 +#include "third_party/blink/public/common/thread_safe_browser_interface_broker_proxy.h"
@@ -24,7 +25,7 @@ index 4e660c2f32773ac471d74a91fe69dcca8d0b3d30..6275ccdf6861a5706b4583a621bd3980
  #include "third_party/blink/public/platform/web_font_prewarmer.h"
  #include "third_party/blink/renderer/platform/fonts/bitmap_glyphs_block_list.h"
  #include "third_party/blink/renderer/platform/fonts/font_cache.h"
-@@ -208,6 +210,13 @@
+@@ -208,6 +211,14 @@
    status_font_height_ = EnsureMinimumFontHeightIfNeeded(font_height);
  }
  
@@ -32,13 +33,14 @@ index 4e660c2f32773ac471d74a91fe69dcca8d0b3d30..6275ccdf6861a5706b4583a621bd3980
 +  if (service_)
 +    return;
 +  Platform::Current()->GetBrowserInterfaceBroker()->GetInterface(
-+      service_.BindNewPipeAndPassReceiver());
++      service_.BindNewPipeAndPassReceiver(
++          base::SequencedTaskRunner::GetCurrentDefault()));
 +}
 +
  // TODO(https://crbug.com/976737): This function is deprecated and only intended
  // to run in parallel with the API based OOP font fallback calls to compare the
  // results and track them in UMA for a while until we decide to remove this
-@@ -286,18 +295,75 @@
+@@ -286,18 +297,75 @@
        font_description, fallback_priority, codepoint);
    DCHECK(fallback_locale);
  
@@ -91,7 +93,7 @@ index 4e660c2f32773ac471d74a91fe69dcca8d0b3d30..6275ccdf6861a5706b4583a621bd3980
 +      if (!GetOutOfProcessFallbackFamily(
 +              codepoint, font_description.GenericFamily(),
 +              fallback_locale->LocaleForSkFontMgr(), fallback_priority,
-+              service_, &fallback_family, &fallback_style))
++              *service_.get(), &fallback_family, &fallback_style))
 +        return nullptr;
 +
 +      if (fallback_family.empty())
@@ -126,7 +128,7 @@ index 4e660c2f32773ac471d74a91fe69dcca8d0b3d30..6275ccdf6861a5706b4583a621bd3980
    SkString skia_family;
    typeface->getFamilyName(&skia_family);
    if (GdiFontRendering()) {
-@@ -330,6 +396,9 @@
+@@ -330,6 +398,9 @@
      return nullptr;
    }
    return FontDataFromFontPlatformData(data);
@@ -136,7 +138,7 @@ index 4e660c2f32773ac471d74a91fe69dcca8d0b3d30..6275ccdf6861a5706b4583a621bd3980
  }
  
  // Given the desired base font, this will create a SimpleFontData for a specific
-@@ -361,8 +430,11 @@
+@@ -361,8 +432,11 @@
        GetFallbackFamilyNameFromHardcodedChoices(
            font_description, character, fallback_priority_with_emoji_text);
  

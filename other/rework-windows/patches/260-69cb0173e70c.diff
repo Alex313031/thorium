@@ -13,3 +13,21 @@ index 29b9f115f5c74..78b4a09f4f7ab 100644
    if (current_os == "winuwp") {
      # When targeting Windows Runtime, certain compiler/linker flags are
      # necessary.
+diff --git a/third_party/flac/BUILD.gn b/third_party/flac/BUILD.gn
+index ac133dbbf0a34..d63a9716707e2 100644
+--- a/third_party/flac/BUILD.gn
++++ b/third_party/flac/BUILD.gn
+@@ -135,6 +135,13 @@ source_set("flac") {
+       "/wd4334",  # 32-bit shift converted to 64 bits.
+       "/wd4267",  # Converting from size_t to unsigned on 64-bit.
+     ]
++
++    # libFLAC uses the stock UCRT. The SDK 7.1 define is for ATL.
++    # Keep the decoder's 64-bit file-length fallback with the static CRT.
++    cflags_c = [ "/U_USING_V110_SDK71_" ]
++    if (!is_component_build && current_os != "winuwp") {
++      defines += [ "FLAC__USE_FILELENGTHI64" ]
++    }
+   } else {
+     defines += [ "HAVE_INTTYPES_H" ]
+   }

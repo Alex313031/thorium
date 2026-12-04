@@ -144,25 +144,6 @@ index 45bb03e34d06e..03c721899ce7d 100644
  // Get the GL implementation with a given name.
  GL_EXPORT GLImplementationParts
  GetNamedGLImplementation(const std::string& gl_name,
-diff --git a/ui/gl/init/gl_factory.cc b/ui/gl/init/gl_factory.cc
-index 12e100f6f917d..3bd0dfee11903 100644
---- a/ui/gl/init/gl_factory.cc
-+++ b/ui/gl/init/gl_factory.cc
-@@ -65,6 +65,14 @@ GLImplementationParts GetRequestedGLImplementation(
-   std::vector<GLImplementationParts> allowed_impls =
-       GetAllowedGLImplementations();
- 
-+  if (0) {
-+    auto iter = std::ranges::find(
-+        allowed_impls,
-+        GLImplementationParts(kGLImplementationDesktopGLCoreProfile));
-+    if (iter != allowed_impls.end())
-+      allowed_impls.erase(iter);
-+  }
-+
-   // If the passthrough command decoder is enabled, put ANGLE first if allowed
-   if (UsePassthroughCommandDecoder(cmd)) {
-     std::vector<GLImplementationParts> angle_impls = {};
 diff --git a/ui/gl/mojom/gl_implementation.mojom b/ui/gl/mojom/gl_implementation.mojom
 index 52496c6743be4..ac8d96ced8b7a 100644
 --- a/ui/gl/mojom/gl_implementation.mojom

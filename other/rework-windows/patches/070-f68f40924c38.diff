@@ -1,7 +1,17 @@
 diff --git a/ui/gfx/canvas.cc b/ui/gfx/canvas.cc
-index 03748f3a90c72..43939ac0b8aab 100644
+index 20e2e2b4a0919..c2efd44be9546 100644
 --- a/ui/gfx/canvas.cc
 +++ b/ui/gfx/canvas.cc
+@@ -45,9 +45,6 @@ namespace {
+ // The maximum number of entries in the cache.
+ constexpr size_t kMaxStringWidthCacheSize = 32;
+
+-// Maximum string length for which we'll cache the width lookup.
+-constexpr size_t kMaxStringWidthCacheStringLength = 4;
+-
+ Canvas::StringWidthCache& GetStringWidthCache() {
+   static base::NoDestructor<Canvas::StringWidthCache> cache(
+       kMaxStringWidthCacheSize);
 @@ -104,40 +85,8 @@ void Canvas::SizeStringInt(std::u16string_view text,
  // static
  float Canvas::GetStringWidthF(std::u16string_view text,

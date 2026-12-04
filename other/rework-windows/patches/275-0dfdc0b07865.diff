@@ -1,11 +1,14 @@
 diff --git a/net/third_party/quiche/src/quiche/common/quiche_ip_address.cc b/net/third_party/quiche/src/quiche/common/quiche_ip_address.cc
-index 6db0838df..8d042d0cf 100644
+index 342597bfab31b..99b992785428c 100644
 --- a/net/third_party/quiche/src/quiche/common/quiche_ip_address.cc
 +++ b/net/third_party/quiche/src/quiche/common/quiche_ip_address.cc
-@@ -13,6 +13,294 @@
+@@ -16,6 +16,297 @@
  
  namespace quiche {
  
++#if defined(_WIN32)
++namespace {
++
 +// Helper function declarations for inet_ntop/inet_pton.
 +static const char* inet_ntop_v4(const void* src, char* dst, socklen_t size);
 +static const char* inet_ntop_v6(const void* src, char* dst, socklen_t size);
@@ -16,10 +19,7 @@ index 6db0838df..8d042d0cf 100644
 +// ip address). XP doesn't have its own inet_ntop, and
 +// WSAAddressToString requires both IPv6 to be  installed and for Winsock
 +// to be initialized.
-+const char* win32_inet_ntop(int af,
-+                            const void* src,
-+                            char* dst,
-+                            socklen_t size) {
++const char* inet_ntop(int af, const void* src, char* dst, socklen_t size) {
 +  if (!src || !dst) {
 +    return nullptr;
 +  }
@@ -36,7 +36,7 @@ index 6db0838df..8d042d0cf 100644
 +
 +// As above, but for inet_pton. Implements inet_pton for v4 and v6.
 +// Note that our inet_ntop will output normal 'dotted' v4 addresses only.
-+int win32_inet_pton(int af, const char* src, void* dst) {
++int inet_pton(int af, const char* src, void* dst) {
 +  if (!src || !dst) {
 +    return 0;
 +  }
@@ -294,24 +294,9 @@ index 6db0838df..8d042d0cf 100644
 +  return 1;
 +}
 +
++}  // namespace
++#endif  // defined(_WIN32)
++
  QuicheIpAddress QuicheIpAddress::Loopback4() {
    QuicheIpAddress result;
    result.family_ = IpAddressFamily::IP_V4;
-@@ -124,7 +412,7 @@ std::string QuicIpAddress::ToString() const {
- 
-   char buffer[INET6_ADDRSTRLEN] = {0};
-   const char* result =
--      inet_ntop(AddressFamilyToInt(), address_.bytes, buffer, sizeof(buffer));
-+      win32_inet_ntop(AddressFamilyToInt(), address_.bytes, buffer, sizeof(buffer));
-   QUICHE_BUG_IF(quiche_bug_10126_4, result == nullptr)
-       << "Failed to convert an IP address to string";
-   return buffer;
-@@ -179,7 +467,7 @@ bool QuicIpAddress::FromString(std::string str) {
-   for (IpAddressFamily family :
-        {IpAddressFamily::IP_V6, IpAddressFamily::IP_V4}) {
-     int result =
--        inet_pton(ToPlatformAddressFamily(family), str.c_str(), address_.bytes);
-+        win32_inet_pton(ToPlatformAddressFamily(family), str.c_str(), address_.bytes);
-     if (result > 0) {
-       family_ = family;
-       return true;

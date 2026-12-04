@@ -577,18 +577,22 @@ index 681bf59e7cb11..e61a331842a74 100644
  // If the device is a USB device, the format of the returned string is
 diff --git a/media/audio/win/wavein_input_win.cc b/media/audio/win/wavein_input_win.cc
 new file mode 100644
-index 0000000000000..18bf53f96546e
+index 0000000000000..61996368514a4
 --- /dev/null
 +++ b/media/audio/win/wavein_input_win.cc
-@@ -0,0 +1,348 @@
+@@ -0,0 +1,364 @@
 +// Copyright (c) 2012 The Chromium Authors. All rights reserved.
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
 +
 +#include "media/audio/win/wavein_input_win.h"
 +
++#include <algorithm>
++
++#include "base/containers/heap_array.h"
 +#include "base/logging.h"
 +#include "base/notimplemented.h"
++#include "base/numerics/safe_conversions.h"
 +#include "media/audio/audio_device_description.h"
 +#include "media/audio/audio_io.h"
 +#include "media/audio/win/audio_manager_win.h"
@@ -597,6 +601,20 @@ index 0000000000000..18bf53f96546e
 +#include "media/base/audio_sample_types.h"
 +
 +namespace media {
++namespace {
++
++// WinMM returns the same header that was passed to waveInPrepareHeader.
++struct WaveInBuffer : WAVEHDR {
++  explicit WaveInBuffer(size_t sample_count)
++      : WAVEHDR{}, samples(base::HeapArray<int16_t>::Uninit(sample_count)) {
++    lpData = reinterpret_cast<char*>(samples.data());
++    dwBufferLength = base::checked_cast<DWORD>(samples.as_span().size_bytes());
++  }
++
++  base::HeapArray<int16_t> samples;
++};
++
++}  // namespace
 +
 +// Our sound buffers are allocated once and kept in a linked list using the
 +// the WAVEHDR::dwUser variable. The last buffer points to the first buffer.
@@ -670,11 +688,7 @@ index 0000000000000..18bf53f96546e
 +  WAVEHDR* last = NULL;
 +  WAVEHDR* first = NULL;
 +  for (int ix = 0; ix != num_buffers_; ++ix) {
-+    uint32_t sz = sizeof(WAVEHDR) + buffer_size_;
-+    buffer_ =  reinterpret_cast<WAVEHDR*>(new char[sz]);
-+    buffer_->lpData = reinterpret_cast<char*>(buffer_) + sizeof(WAVEHDR);
-+    buffer_->dwBufferLength = buffer_size_;
-+    buffer_->dwBytesRecorded = 0;
++    buffer_ = new WaveInBuffer(buffer_size_ / sizeof(int16_t));
 +    buffer_->dwUser = reinterpret_cast<DWORD_PTR>(last);
 +    buffer_->dwFlags = WHDR_DONE;
 +    buffer_->dwLoops = 0;
@@ -693,7 +707,7 @@ index 0000000000000..18bf53f96546e
 +    WAVEHDR* next = GetNextBuffer(current);
 +    if (current->dwFlags & WHDR_PREPARED)
 +      ::waveInUnprepareHeader(wavein_, current, sizeof(WAVEHDR));
-+    delete[] reinterpret_cast<char*>(current);
++    delete static_cast<WaveInBuffer*>(current);
 +    current = next;
 +  }
 +  buffer_ = NULL;
@@ -883,25 +897,27 @@ index 0000000000000..18bf53f96546e
 +      // TODO(henrika): the |volume| parameter is always set to zero since
 +      // there is currently no support for controlling the microphone volume
 +      // level.
-+      WAVEHDR* buffer = reinterpret_cast<WAVEHDR*>(param1);
-+      const size_t frame_size = obj->audio_bus_->frames() * obj->audio_bus_->channels();
-+      switch (obj->format_.wBitsPerSample / 8) {
-+        case 1:
-+          obj->audio_bus_->FromInterleaved<UnsignedInt8SampleTypeTraits>(
-+              base::span(reinterpret_cast<const uint8_t*>(buffer->lpData), frame_size));
-+          break;
-+        case 2:
-+          obj->audio_bus_->FromInterleaved<SignedInt16SampleTypeTraits>(
-+              base::span(reinterpret_cast<const int16_t*>(buffer->lpData), frame_size));
-+          break;
-+        case 4:
-+          obj->audio_bus_->FromInterleaved<SignedInt32SampleTypeTraits>(
-+              base::span(reinterpret_cast<const int32_t*>(buffer->lpData), frame_size));
-+          break;
-+        default:
-+          NOTREACHED() << "Unsupported bytes per sample encountered: "
-+                       << obj->format_.wBitsPerSample / 8;
-+          obj->audio_bus_->ZeroFrames(obj->audio_bus_->frames());
++      auto* buffer = static_cast<WaveInBuffer*>(reinterpret_cast<WAVEHDR*>(param1));
++      const size_t input_channels = obj->format_.nChannels;
++      auto samples = buffer->samples.as_span();
++      const size_t recorded_samples =
++          std::min(samples.size(), buffer->dwBytesRecorded / sizeof(int16_t));
++      const size_t frames = std::min(recorded_samples / input_channels,
++                                     static_cast<size_t>(obj->audio_bus_->frames()));
++      if (input_channels == static_cast<size_t>(obj->audio_bus_->channels())) {
++        obj->audio_bus_->FromInterleaved<SignedInt16SampleTypeTraits>(
++            samples.first(frames * input_channels), /*zero_remaining_frames=*/true);
++      } else {
++        // WinMM captures at most two channels. Silence the other requested
++        // channels and any frames missing from a short capture packet.
++        obj->audio_bus_->Zero();
++        for (size_t ch = 0; ch < input_channels; ++ch) {
++          auto output = obj->audio_bus_->channel(static_cast<int>(ch));
++          for (size_t frame = 0; frame < frames; ++frame) {
++            output[frame] = SignedInt16SampleTypeTraits::ToFloat(
++                samples[frame * input_channels + ch]);
++          }
++        }
 +      }
 +      obj->callback_->OnData(
 +          obj->audio_bus_.get(), base::TimeTicks::Now(), 0.0, {});

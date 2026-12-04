@@ -1,8 +1,8 @@
 diff --git a/base/win/win_util.cc b/base/win/win_util.cc
-index 54885cef34c3dac7cc4758e993f7f625871a7812..fa4c72367f5d36e0a6dd09bcf4dcace230baa646 100644
+index 54885cef34c3dac7cc4758e993f7f625871a7812..0eb16391fb6aa819505141ad80b39c2d3a21c03d 100644
 --- a/base/win/win_util.cc
 +++ b/base/win/win_util.cc
-@@ -142,37 +142,6 @@
+@@ -142,35 +142,10 @@
    return ::PowerDeterminePlatformRoleEx(POWER_PLATFORM_ROLE_V2);
  }
  
@@ -35,12 +35,14 @@ index 54885cef34c3dac7cc4758e993f7f625871a7812..fa4c72367f5d36e0a6dd09bcf4dcace2
 -                                              "should be available on all "
 -                                              "platforms >= Windows 8.1";
 -  return false;
--}
--
++FARPROC GetShcoreFunctionPointer(const char* name) {
++  static const HMODULE shcore =
++      ::LoadLibraryExW(L"shcore.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
++  return shcore ? ::GetProcAddress(shcore, name) : nullptr;
+ }
+ 
  // Enable V2 per-monitor high-DPI support for the process. This will cause
- // Windows to scale dialogs, comctl32 controls, context menus, and non-client
- // area owned by this process on a per-monitor basis. If per-monitor V2 is not
-@@ -846,40 +815,13 @@
+@@ -846,40 +821,13 @@
  bool SetClsidForPropertyStore(IPropertyStore* property_store,
                                const PROPERTYKEY& property_key,
                                const CLSID& property_clsid_value) {
@@ -87,7 +89,7 @@ index 54885cef34c3dac7cc4758e993f7f625871a7812..fa4c72367f5d36e0a6dd09bcf4dcace2
      return false;
    }
  
-@@ -1126,26 +1068,19 @@
+@@ -1126,26 +1074,19 @@
      }
  
      // USER32 and GDI32 cannot be used if win32k syscalls are disabled.
@@ -127,11 +129,10 @@ index 54885cef34c3dac7cc4758e993f7f625871a7812..fa4c72367f5d36e0a6dd09bcf4dcace2
      }
  
      if (*g_pin_user32_and_gdi32_trial_state !=
-@@ -1222,32 +1157,11 @@
-                                      TABLET_DISABLE_FLICKFALLBACKKEYS));
+@@ -1223,31 +1164,19 @@
  }
  
--bool IsProcessPerMonitorDpiAware() {
+ bool IsProcessPerMonitorDpiAware() {
 -  enum class PerMonitorDpiAware {
 -    UNKNOWN = 0,
 -    PER_MONITOR_DPI_UNAWARE,
@@ -154,8 +155,14 @@ index 54885cef34c3dac7cc4758e993f7f625871a7812..fa4c72367f5d36e0a6dd09bcf4dcace2
 -    }
 -  }
 -  return per_monitor_dpi_aware == PerMonitorDpiAware::PER_MONITOR_DPI_AWARE;
--}
--
++  static const auto get_awareness =
++      reinterpret_cast<decltype(&::GetProcessDpiAwareness)>(
++          GetShcoreFunctionPointer("GetProcessDpiAwareness"));
++  PROCESS_DPI_AWARENESS awareness = PROCESS_DPI_UNAWARE;
++  return get_awareness && SUCCEEDED(get_awareness(nullptr, &awareness)) &&
++         awareness == PROCESS_PER_MONITOR_DPI_AWARE;
+ }
+ 
  void EnableHighDPISupport() {
 +  // Pre-Windows 7 GDI text uses unscaled metrics.
 +  if (GetVersion() < Version::WIN7) {
@@ -164,7 +171,7 @@ index 54885cef34c3dac7cc4758e993f7f625871a7812..fa4c72367f5d36e0a6dd09bcf4dcace2
    if (!IsUser32AndGdi32Available()) {
      return;
    }
-@@ -1257,18 +1171,27 @@
+@@ -1257,18 +1186,23 @@
      return;
    }
  
@@ -180,13 +187,9 @@ index 54885cef34c3dac7cc4758e993f7f625871a7812..fa4c72367f5d36e0a6dd09bcf4dcace2
 -    // failed, try its predecessor.
 -    BOOL is_dpi_aware = ::SetProcessDPIAware();
 -    DCHECK(is_dpi_aware) << "SetProcessDPIAware failed.";
-+  static const auto set_per_monitor_dpi = [] {
-+    HMODULE shcore =
-+        ::LoadLibraryExW(L"shcore.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-+    return shcore ? reinterpret_cast<decltype(&::SetProcessDpiAwareness)>(
-+                        ::GetProcAddress(shcore, "SetProcessDpiAwareness"))
-+                  : nullptr;
-+  }();
++  static const auto set_per_monitor_dpi =
++      reinterpret_cast<decltype(&::SetProcessDpiAwareness)>(
++          GetShcoreFunctionPointer("SetProcessDpiAwareness"));
 +  if (set_per_monitor_dpi) {
 +    const HRESULT hr = set_per_monitor_dpi(PROCESS_PER_MONITOR_DPI_AWARE);
 +    if (SUCCEEDED(hr) || hr == E_ACCESSDENIED) {
@@ -204,7 +207,7 @@ index 54885cef34c3dac7cc4758e993f7f625871a7812..fa4c72367f5d36e0a6dd09bcf4dcace2
    }
  }
  
-@@ -1324,14 +1247,10 @@
+@@ -1324,14 +1258,10 @@
  }
  
  bool GetPointerDevice(HANDLE device, POINTER_DEVICE_INFO& result) {
@@ -223,7 +226,7 @@ index 54885cef34c3dac7cc4758e993f7f625871a7812..fa4c72367f5d36e0a6dd09bcf4dcace2
  }
  
  std::optional<std::vector<POINTER_DEVICE_INFO>> GetPointerDevices() {
-@@ -1345,7 +1264,7 @@
+@@ -1345,7 +1275,7 @@
    }
  
    std::vector<POINTER_DEVICE_INFO> pointer_devices(device_count);
@@ -232,7 +235,7 @@ index 54885cef34c3dac7cc4758e993f7f625871a7812..fa4c72367f5d36e0a6dd09bcf4dcace2
      return std::nullopt;
    }
    return pointer_devices;
-@@ -1353,10 +1272,10 @@
+@@ -1353,10 +1283,10 @@
  
  bool RegisterPointerDeviceNotifications(HWND hwnd,
                                          bool notify_proximity_changes) {

@@ -219,7 +219,7 @@ index aa1b193..fa0dada 100644
    } else {
      input_scopes = GetInputScopes(text_input_type, text_input_mode);
 diff --git a/ui/base/pointer/touch_ui_controller.cc b/ui/base/pointer/touch_ui_controller.cc
-index 47e890c..35a2cb5 100644
+index 47e890c..d32827d 100644
 --- a/ui/base/pointer/touch_ui_controller.cc
 +++ b/ui/base/pointer/touch_ui_controller.cc
 @@ -22,6 +22,7 @@
@@ -230,13 +230,16 @@ index 47e890c..35a2cb5 100644
  #include "ui/gfx/win/singleton_hwnd.h"
  #endif
  
-@@ -191,7 +192,8 @@ TouchUiController* TouchUiController::Get() {
+@@ -191,7 +192,12 @@ TouchUiController* TouchUiController::Get() {
  
  TouchUiController::TouchUiController(TouchUiState touch_ui_state)
      : touch_ui_state_(touch_ui_state) {
--  if (base::CurrentUIThread::IsSet()) {
-+  if (base::CurrentUIThread::IsSet() &&
-+      base::win::GetVersion() >= base::win::Version::WIN10) {
+   if (base::CurrentUIThread::IsSet()) {
++#if BUILDFLAG(IS_WIN)
++    if (base::win::GetVersion() < base::win::Version::WIN10) {
++      return;
++    }
++#endif
  #if BUILDFLAG(USE_BLINK)
      // Pass the work to a separate task to avoid affecting browser startup time.
      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(

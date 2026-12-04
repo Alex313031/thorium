@@ -307,7 +307,7 @@ index cb125923be0cf..29b547951ec9b 100644
  
    void GetSupportedProfilesInternal();
 diff --git a/media/gpu/windows/mf_video_encoder_shared_state.cc b/media/gpu/windows/mf_video_encoder_shared_state.cc
-index aa910c88b44b8..0ff8022fbdc47 100644
+index aa910c88b44b8..d85d7d004030e 100644
 --- a/media/gpu/windows/mf_video_encoder_shared_state.cc
 +++ b/media/gpu/windows/mf_video_encoder_shared_state.cc
 @@ -105,9 +105,10 @@ bool SupportsSharedImageEncoding(
@@ -325,16 +325,16 @@ index aa910c88b44b8..0ff8022fbdc47 100644
  
 @@ -115,8 +116,9 @@ MediaFoundationVideoEncoderSharedState::
      ~MediaFoundationVideoEncoderSharedState() = default;
- 
+
  MediaFoundationVideoEncoderSharedState::MediaFoundationVideoEncoderSharedState(
 -    const gpu::GpuDriverBugWorkarounds& workarounds)
 -    : workarounds_(workarounds) {
 +    const gpu::GpuDriverBugWorkarounds& workarounds,
-+                                   bool compatible_with_win7)
-+    : workarounds_(workarounds), compatible_with_win7_(compatible_with_win7) {
++    bool compatible_with_win7)
++    : compatible_with_win7_(compatible_with_win7), workarounds_(workarounds) {
    GetSupportedProfilesInternal();
  }
- 
+
 @@ -150,7 +152,7 @@ void MediaFoundationVideoEncoderSharedState::GetSupportedProfilesInternal() {
  #endif
  
@@ -345,7 +345,7 @@ index aa910c88b44b8..0ff8022fbdc47 100644
        continue;
      }
 diff --git a/media/gpu/windows/media_foundation_video_encode_accelerator_win.cc b/media/gpu/windows/media_foundation_video_encode_accelerator_win.cc
-index 35a34368389b5..7937335770de5 100644
+index 35a34368389b5..c90372de4f9c0 100644
 --- a/media/gpu/windows/media_foundation_video_encode_accelerator_win.cc
 +++ b/media/gpu/windows/media_foundation_video_encode_accelerator_win.cc
 @@ -36,6 +36,7 @@
@@ -359,12 +359,12 @@ index 35a34368389b5..7937335770de5 100644
 @@ -357,7 +358,10 @@ MediaFoundationVideoEncodeAccelerator::MediaFoundationVideoEncodeAccelerator(
      const gpu::GpuDriverBugWorkarounds& gpu_workarounds,
      CHROME_LUID luid)
-     : task_runner_(base::SingleThreadTaskRunner::GetCurrentDefault()),
--      luid_(luid),
-+// TODO(zijiehe): Respect |compatible_with_win7_| in the implementation. Some
-+// attributes are not supported by Windows 7, setting them will return errors.
-+// See bug: http://crbug.com/777659.
-+      luid_(luid), compatible_with_win7_(gpu_preferences.enable_media_foundation_vea_on_windows7),
+-    : task_runner_(base::SingleThreadTaskRunner::GetCurrentDefault()),
++    // TODO(crbug.com/777659): Handle the remaining unsupported Win7 attributes.
++    : compatible_with_win7_(
++          gpu_preferences.enable_media_foundation_vea_on_windows7),
++      task_runner_(base::SingleThreadTaskRunner::GetCurrentDefault()),
+       luid_(luid),
        gpu_preferences_(gpu_preferences),
        workarounds_(gpu_workarounds) {
    weak_ptr_ = weak_factory_.GetWeakPtr();
@@ -395,12 +395,12 @@ index 35a34368389b5..7937335770de5 100644
      DCHECK(shared_state);
      const auto& max_framerate_and_resolutions =
          shared_state->GetMaxFramerateAndResolutions(activate_hash);
-@@ -1117,21 +1121,23 @@ void MediaFoundationVideoEncodeAccelerator::RequestEncodingParametersChange(
+@@ -1117,21 +1121,21 @@ void MediaFoundationVideoEncodeAccelerator::RequestEncodingParametersChange(
          DVLOG(3) << "framerate is " << framerate;
          DVLOG(3) << "Setting AVEncCommonMaxBitRate to " << var.ulVal;
          hr = codec_api_->SetValue(&CODECAPI_AVEncCommonMaxBitRate, &var);
-+  if (!compatible_with_win7_)
-         if (FAILED(hr)) {
+-        if (FAILED(hr)) {
++        if (!compatible_with_win7_ && FAILED(hr)) {
            NotifyErrorStatus({EncoderStatus::Codes::kSystemAPICallError,
                               "Couldn't set max bitrate" + PrintHr(hr)});
            return;
@@ -415,11 +415,11 @@ index 35a34368389b5..7937335770de5 100644
          DVLOG(3) << "framerate is " << framerate;
          DVLOG(3) << "Setting CODECAPI_AVEncCommonMeanBitRate to " << var.ulVal;
          hr = codec_api_->SetValue(&CODECAPI_AVEncCommonMeanBitRate, &var);
-+  if (!compatible_with_win7_)
-         if (FAILED(hr)) {
+-        if (FAILED(hr)) {
++        if (!compatible_with_win7_ && FAILED(hr)) {
            NotifyErrorStatus({EncoderStatus::Codes::kSystemAPICallError,
                               "Couldn't set mean bitrate" + PrintHr(hr)});
-@@ -1787,7 +1793,13 @@ bool MediaFoundationVideoEncodeAccelerator::SetEncoderModes() {
+@@ -1787,7 +1791,13 @@ bool MediaFoundationVideoEncodeAccelerator::SetEncoderModes() {
        break;
    }
    hr = codec_api_->SetValue(&CODECAPI_AVEncCommonRateControlMode, &var);
@@ -434,7 +434,7 @@ index 35a34368389b5..7937335770de5 100644
  
    // Intel drivers want the layer count to be set explicitly for H.264/HEVC,
    // even if it's one.
-@@ -1800,59 +1812,67 @@ bool MediaFoundationVideoEncodeAccelerator::SetEncoderModes() {
+@@ -1800,59 +1810,67 @@ bool MediaFoundationVideoEncodeAccelerator::SetEncoderModes() {
      DVLOG(3) << "Setting CODECAPI_AVEncVideoTemporalLayerCount to "
               << var.ulVal;
      hr = codec_api_->SetValue(&CODECAPI_AVEncVideoTemporalLayerCount, &var);
@@ -506,7 +506,7 @@ index 35a34368389b5..7937335770de5 100644
    }
  
    var.ulVal = gop_length_;
-@@ -1865,7 +1885,9 @@ bool MediaFoundationVideoEncodeAccelerator::SetEncoderModes() {
+@@ -1865,7 +1883,9 @@ bool MediaFoundationVideoEncodeAccelerator::SetEncoderModes() {
      var.boolVal = low_latency_mode_ ? VARIANT_TRUE : VARIANT_FALSE;
      DVLOG(3) << "Setting CODECAPI_AVLowLatencyMode to " << var.boolVal;
      hr = codec_api_->SetValue(&CODECAPI_AVLowLatencyMode, &var);
@@ -517,7 +517,7 @@ index 35a34368389b5..7937335770de5 100644
    }
  
    // For AV1 screen content encoding, configure scenario to enable AV1
-@@ -2053,6 +2075,7 @@ HRESULT MediaFoundationVideoEncodeAccelerator::ProcessInput(
+@@ -2053,6 +2073,7 @@ HRESULT MediaFoundationVideoEncodeAccelerator::ProcessInput(
        var.ulVal = 1;
        DVLOG(3) << "Setting CODECAPI_AVEncVideoForceKeyFrame to " << var.ulVal;
        hr = codec_api_->SetValue(&CODECAPI_AVEncVideoForceKeyFrame, &var);

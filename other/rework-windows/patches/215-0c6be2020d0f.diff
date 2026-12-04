@@ -1,5 +1,5 @@
 diff --git a/chrome/browser/about_flags.cc b/chrome/browser/about_flags.cc
-index e58b479370c84..e650ff8fc9358 100644
+index 13e88306cc161..9246559f4a771 100644
 --- a/chrome/browser/about_flags.cc
 +++ b/chrome/browser/about_flags.cc
 @@ -299,6 +299,7 @@
@@ -16,7 +16,7 @@ index e58b479370c84..e650ff8fc9358 100644
  #endif
 +#if BUILDFLAG(IS_WIN)
 +  // HDR mode works, but displays everything horribly wrong prior to windows 10.
-+  if (!strcmp("enable-hdr", entry.internal_name) &&
++  if (std::string_view("enable-hdr") == entry.internal_name &&
 +      base::win::GetVersion() < base::win::Version::WIN10) {
 +    return true;
 +  }

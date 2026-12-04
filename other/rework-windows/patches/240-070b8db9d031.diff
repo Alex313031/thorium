@@ -238,8 +238,8 @@ index b4e5ec4c814e4242575de6c9bab642586b5c065e..e557018fb62e9e21d13188f484d0e5fa
      return gCurrentValidContext;
  #endif
  }
-diff --git a/src/common/system_utils.cpp b/src/common/system_utils.cpp
-index fbb7855bbc..7db7caccd3 100644
+diff --git a/third_party/angle/src/common/system_utils.cpp b/third_party/angle/src/common/system_utils.cpp
+index 99fcc10c7626c..3730514ece856 100644
 --- a/third_party/angle/src/common/system_utils.cpp
 +++ b/third_party/angle/src/common/system_utils.cpp
 @@ -14,6 +15,10 @@
@@ -253,7 +253,7 @@ index fbb7855bbc..7db7caccd3 100644
  namespace angle
  {
  std::string GetExecutableName()
-@@ -227,6 +233,25 @@ std::string StripFilenameFromPath(const std::string &path)
+@@ -248,6 +252,25 @@ uint64_t GetCurrentThreadUniqueId()
      }
      return reinterpret_cast<uint64_t>(tlsValue);
  }
@@ -271,7 +271,7 @@ index fbb7855bbc..7db7caccd3 100644
 +    if (ANGLE_UNLIKELY(tlsValue == nullptr))
 +    {
 +        uint64_t threadId = ++globalThreadSerial;
-+        auto result       = TlsSetValue(tlsIndex, reinterpret_cast<void *>(threadId));
++        TlsSetValue(tlsIndex, reinterpret_cast<void *>(threadId));
 +        return threadId;
 +    }
 +    return reinterpret_cast<uint64_t>(tlsValue);

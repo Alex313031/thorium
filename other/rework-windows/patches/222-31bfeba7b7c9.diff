@@ -1,9 +1,18 @@
 diff --git a/base/test/scoped_os_info_override_win.cc b/base/test/scoped_os_info_override_win.cc
-index 0c20775b0736e..8688909dc7c7e 100644
+index ac5db2162b8df..be2eff7d097d3 100644
 --- a/base/test/scoped_os_info_override_win.cc
 +++ b/base/test/scoped_os_info_override_win.cc
-@@ -98,6 +98,54 @@ ScopedOSInfoOverride::UniqueOsInfo ScopedOSInfoOverride::CreateInfoOfType(
- 
+@@ -4,6 +4,8 @@
+
+ #include "base/test/scoped_os_info_override_win.h"
+
++#include "base/strings/string_util.h"
++
+ #include <windows.h>
+
+ #include "base/win/windows_version.h"
+@@ -116,6 +118,54 @@ ScopedOSInfoOverride::UniqueOsInfo ScopedOSInfoOverride::CreateInfoOfType(
+
        os_type = PRODUCT_STANDARD_SERVER;
        break;
 +    case Type::kWin81Pro:
@@ -44,7 +53,7 @@ index 0c20775b0736e..8688909dc7c7e 100644
 +      version_info.dwBuildNumber = 7601;
 +      version_info.wServicePackMajor = 1;
 +      version_info.wServicePackMinor = 0;
-+      wcscpy_s(version_info.szCSDVersion, L"Service Pack 1");
++      base::wcslcpy(version_info.szCSDVersion, L"Service Pack 1");
 +      version_info.wProductType = VER_NT_WORKSTATION;
 +      version_info.wSuiteMask = VER_SUITE_PERSONAL;
 +
@@ -55,7 +64,7 @@ index 0c20775b0736e..8688909dc7c7e 100644
 +      os_type = PRODUCT_PROFESSIONAL;
 +      break;
    }
- 
+
    return UniqueOsInfo(new base::win::OSInfo(version_info, system_info, os_type),
 diff --git a/base/test/scoped_os_info_override_win.h b/base/test/scoped_os_info_override_win.h
 index e9488a3aeaf66..8958da249e95f 100644

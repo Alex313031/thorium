@@ -30,7 +30,7 @@ index c21f8908d16f4..2cd936619d730 100644
  // `response`.
  void LogWmiHotfixResponse(const device_signals::WmiHotfixesResponse& response);
 diff --git a/chrome/services/util_win/av_products.cc b/chrome/services/util_win/av_products.cc
-index 73986b1e0a9a8..d7c49eefc9878 100644
+index fa39714f68f16..99a02c5a1fd70 100644
 --- a/chrome/services/util_win/av_products.cc
 +++ b/chrome/services/util_win/av_products.cc
 @@ -7,6 +7,7 @@
@@ -41,7 +41,15 @@ index 73986b1e0a9a8..d7c49eefc9878 100644
  
  #include <iwscapi.h>
  #include <stddef.h>
-@@ -29,12 +30,30 @@
+@@ -14,6 +15,7 @@
+ #include <wscapi.h>
+
+ #include <algorithm>
++#include <bit>
+ #include <memory>
+ #include <utility>
+
+@@ -29,12 +31,30 @@
  #include "base/win/com_init_util.h"
  #include "base/win/scoped_bstr.h"
  #include "base/win/win_util.h"
@@ -72,7 +80,7 @@ index 73986b1e0a9a8..d7c49eefc9878 100644
  // Filter any part of a product string that looks like it might be a version
  // number. Returns true if the part should be removed from the product name.
  bool ShouldFilterPart(const std::string& str) {
-@@ -202,6 +221,142 @@ internal::ResultCode FillAntiVirusProductsFromWSC(
+@@ -202,6 +222,139 @@ internal::ResultCode FillAntiVirusProductsFromWSC(
    return internal::ResultCode::kSuccess;
  }
  
@@ -142,11 +150,8 @@ index 73986b1e0a9a8..d7c49eefc9878 100644
 +    if (FAILED(hr) || product_state.type() != VT_I4)
 +      return internal::ResultCode::kFailedToGetProductState;
 +
-+    LONG state_val = V_I4(product_state.ptr());
-+    PRODUCT_STATE product_state_struct;
-+    std::copy(reinterpret_cast<const char*>(&state_val),
-+              reinterpret_cast<const char*>(&state_val) + sizeof state_val,
-+              reinterpret_cast<char*>(&product_state_struct));
++    const auto product_state_struct =
++        std::bit_cast<PRODUCT_STATE>(V_I4(product_state.ptr()));
 +    // Map the values from product_state_struct to the proto values.
 +    switch (product_state_struct.security_state) {
 +      case 0:
@@ -215,7 +220,7 @@ index 73986b1e0a9a8..d7c49eefc9878 100644
  void MaybeAddTrusteerEndpointProtection(bool report_full_names,
                                          std::vector<AvProduct>* products) {
    // Trusteer Rapport does not register with WMI or Security Center so do some
-@@ -362,7 +517,13 @@ std::vector<AvProduct> GetAntiVirusProducts(bool report_full_names) {
+@@ -362,7 +515,13 @@ std::vector<AvProduct> GetAntiVirusProducts(bool report_full_names) {
    if (os_info->version_type() == base::win::SUITE_SERVER) {
      result = internal::ResultCode::kWSCNotAvailable;
    } else {
@@ -295,10 +300,18 @@ index 3d1ed62273606..5daab91f1539a 100644
    virtual WmiHotfixesResponse GetInstalledHotfixes() = 0;
  };
 diff --git a/components/device_signals/core/system_signals/win/wmi_client_impl.cc b/components/device_signals/core/system_signals/win/wmi_client_impl.cc
-index 736f467ca05ba..7970f5116a32b 100644
+index 86e30a35ee270..c6c5d6463c530 100644
 --- a/components/device_signals/core/system_signals/win/wmi_client_impl.cc
 +++ b/components/device_signals/core/system_signals/win/wmi_client_impl.cc
-@@ -57,6 +57,96 @@ WmiClientImpl::WmiClientImpl(RunWmiQueryCallback run_query_callback)
+@@ -9,6 +9,7 @@
+ #include <wrl/client.h>
+
+ #include <algorithm>
++#include <bit>
+ #include <optional>
+
+ #include "base/check.h"
+@@ -57,6 +58,93 @@ WmiClientImpl::WmiClientImpl(RunWmiQueryCallback run_query_callback)
  
  WmiClientImpl::~WmiClientImpl() = default;
  
@@ -344,11 +357,8 @@ index 736f467ca05ba..7970f5116a32b 100644
 +      continue;
 +    }
 +
-+    LONG state_val = V_I4(product_state.ptr());
-+    internal::PRODUCT_STATE product_state_struct;
-+    std::copy(reinterpret_cast<const char*>(&state_val),
-+              reinterpret_cast<const char*>(&state_val) + sizeof state_val,
-+              reinterpret_cast<char*>(&product_state_struct));
++    const auto product_state_struct =
++        std::bit_cast<internal::PRODUCT_STATE>(V_I4(product_state.ptr()));
 +    // Map the values from product_state_struct to the av struct values.
 +    AvProduct av_product;
 +    switch (product_state_struct.security_state) {
