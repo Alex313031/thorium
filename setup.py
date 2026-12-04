@@ -166,7 +166,8 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
     )
     parser.add_argument(
         "--windows-legacy", action="store_true",
-        help="apply the pinned REWORK series for Windows x86/x64 after Thorium's patches",
+        help="apply Windows x86/x64 REWORK patches and link the prebuilt winwrap libraries "
+             "(THORIUM_WINWRAP_DIR overrides their location)",
     )
     parser.set_defaults(profile="default")
     return parser.parse_args(argv)
@@ -258,13 +259,23 @@ def read_art(path: Path) -> None:
 
 
 def base_copy_plan(
-    thorium_root: Path, chromium_src: Path, profile: str
+    thorium_root: Path, chromium_src: Path, profile: str, windows_legacy: bool = False
 ) -> CopyPlan:
     output = chromium_src / "out" / "thorium"
     files = [
         (pak_source(thorium_root, profile), output / "pak"),
         (thor_ver_source(thorium_root, profile), output / "thor_ver"),
     ]
+    if windows_legacy:
+        configured = os.environ.get("THORIUM_WINWRAP_DIR")
+        prebuilt = (
+            environment_path(configured) if configured
+            else chromium_src.parent / "win" / "winwrap" / "45c855e" / "8254f4cd2f"
+        )
+        destination = chromium_src / "third_party" / "winwrap"
+        for arch in ("x86", "x64"):
+            library = Path(arch) / "winwrap.lib"
+            files.append((prebuilt / library, destination / library))
     pak_metadata = chromium_src / "third_party" / "pak"
     files.extend(
         (thorium_root / "pak_src" / filename, pak_metadata / filename)
@@ -671,7 +682,7 @@ def setup(thorium_root: Path, chromium_src: Path, profile: str, windows_legacy: 
 
     require_directory(thorium_root, "Thorium")
     output = chromium_src / "out" / "thorium"
-    base_plan = base_copy_plan(thorium_root, chromium_src, profile)
+    base_plan = base_copy_plan(thorium_root, chromium_src, profile, windows_legacy)
     selected_profile_plan = profile_copy_plan(profile, thorium_root, chromium_src)
     validate_inputs(
         thorium_root,

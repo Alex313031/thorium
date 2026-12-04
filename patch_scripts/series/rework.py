@@ -64,11 +64,13 @@ LOCALE_INTEGRATION_INPUTS = {
     "ui/shell_dialogs/execute_select_file_win.cc": "6185b18b1064d0733a190f982e8d4d79f308b8e5301dd9dca453f9ef9fe97e66",
 }
 
-LOCALE_REPAIRS = (
+REPAIRS = (
     (LOCALIZATION_INPUTS, "windows-localization.diff"),
     (LOCALE_CONSUMER_INPUTS, "windows-locale-consumers.diff"),
     (LOCALE_RUNTIME_INPUTS, "windows-locale-runtime.diff"),
     (LOCALE_INTEGRATION_INPUTS, "windows-locale-integration.diff"),
+    ({"build/config/BUILDCONFIG.gn": "71be51cca1d24d575cb63ca271201018cce9bc547e245734d21c1bcfad139f27"},
+     "windows-winwrap.diff"),
 )
 
 
@@ -235,7 +237,7 @@ def apply(source_tree, thorium_root, ordinary, conditions, write):
     first_layer = set()
     withdrawn = set()
     resume_at = {}
-    repair_inputs = {(name, sha): index for index, (hashes, _) in enumerate(LOCALE_REPAIRS)
+    repair_inputs = {(name, sha): index for index, (hashes, _) in enumerate(REPAIRS)
                      for name, sha in hashes.items()}
     with tempfile.TemporaryDirectory(prefix="thorium-rework-") as temp:
         stage = Path(temp)
@@ -270,7 +272,7 @@ def apply(source_tree, thorium_root, ordinary, conditions, write):
         if withdrawn:
             repair = directory / "repairs/withdraw-345.diff"
             apply_layer(stage, [(".", repair, repair.read_bytes())], withdrawn, states, rework=False)
-        for index, (hashes, filename) in enumerate(LOCALE_REPAIRS):
+        for index, (hashes, filename) in enumerate(REPAIRS):
             pending = {name for name in inputs.keys() & hashes.keys() if resume_at.get(name, 0) <= index}
             if pending:
                 repair = directory / "repairs" / filename

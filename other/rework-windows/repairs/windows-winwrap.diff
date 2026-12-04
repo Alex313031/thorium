@@ -1,0 +1,38 @@
+diff --git a/build/config/BUILDCONFIG.gn b/build/config/BUILDCONFIG.gn
+--- a/build/config/BUILDCONFIG.gn
++++ b/build/config/BUILDCONFIG.gn
+@@ -699,7 +699,34 @@ foreach(_target_type,
+       if (!defined(inputs)) {
+         inputs = []
+       }
+ 
++      # Link the legacy redirects before target and SDK import libraries.
++      # Resource-only DLLs and targets that opt out of the system libraries
++      # have no use for the static CRT and Win32 imports pulled in by winwrap.
++      if (target_os == "win" && current_os == "win" &&
++          (current_cpu == "x86" || current_cpu == "x64") &&
++          filter_include([ current_toolchain ],
++                         [
++                           "*_for_rust_host_build_tools",
++                           "*_host_with_system_allocator",
++                         ]) == [] &&
++          filter_include(configs, [ "//build/config:default_libs" ]) != [] &&
++          (!defined(ldflags) || filter_include(ldflags, [ "/NOENTRY" ]) == [])) {
++        libs = []
++        libs += [ "//third_party/winwrap/$current_cpu/winwrap.lib" ]
++        if (defined(invoker.libs)) {
++          libs += invoker.libs
++        }
++        if (!defined(ldflags)) {
++          ldflags = []
++        }
++        if (current_cpu == "x86") {
++          ldflags += [ "/INCLUDE:_winwrap_static_redirects" ]
++        } else {
++          ldflags += [ "/INCLUDE:winwrap_static_redirects" ]
++        }
++      }
++
+       # Consumed by the unsafe-buffers plugin during compile.
+       _uses_cflags = false
+       if (defined(sources)) {

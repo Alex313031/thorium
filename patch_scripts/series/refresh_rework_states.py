@@ -129,7 +129,7 @@ def replay(tree, profile, stage):
                for e in entries if apply_series.selected(e, {profile})]
     donors = rework.load_donors(DIRECTORY)
     repairs = [(".", DIRECTORY / "repairs" / name, (DIRECTORY / "repairs" / name).read_bytes())
-               for _, name in rework.LOCALE_REPAIRS]
+               for _, name in rework.REPAIRS]
     old = rework.load_states(DIRECTORY, profile == "sse2")
     inputs = {p: values[0] for p, values in old.items()}
     # Keep previously managed targets for older prepared trees, even if a
@@ -142,7 +142,7 @@ def replay(tree, profile, stage):
     rework.apply_layer(stage, regular, paths, paths, rework=False)
     ordinary = {p: sha(stage / p) for p in paths}
     rework.apply_layer(stage, donors, paths, paths, rework=True)
-    for (expected, filename), repair in zip(rework.LOCALE_REPAIRS, repairs):
+    for (expected, filename), repair in zip(rework.REPAIRS, repairs):
         for name, old_sha in expected.items():
             actual = sha(stage / name)
             if actual != old_sha:
@@ -174,10 +174,12 @@ def tsv(rows):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source-tree", type=Path, required=True)
+    parser.add_argument("--source-tree", type=Path,
+                        help="Chromium source tree. Defaults match refresh_series.py.")
     parser.add_argument("--write", action="store_true", help="update the manifests after both replays succeed")
     args = parser.parse_args()
-    tree = args.source_tree.resolve()
+    tree = (args.source_tree or apply_series.default_source_tree()).resolve()
+    print(f"Chromium source tree: {tree}", flush=True)
     if git(tree, "rev-parse", "HEAD") != git(tree, "rev-parse", f"refs/tags/{THORIUM_VERSION}^{{commit}}"):
         raise ValueError(f"sync Chromium {THORIUM_VERSION} first")
     results = []

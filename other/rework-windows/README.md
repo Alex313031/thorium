@@ -25,33 +25,19 @@ default `win_args.gn` selects AVX, and the AVX2 preset also requires FMA and F16
 
 ## WSL toolchain for x86 and x64 release builds
 
-Use `d138ca63b4.zip` for both presets. It includes the MSVC v142 static
-release libraries and the SDK 22621 static UCRT for both architectures.
-Chromium uses its pinned Clang and SDK 28000 headers. The stock M159 runtime
-imports synchronization functions missing from XP, including `AcquireSRWLockExclusive`.
-[Upstream toolchain notes](https://github.com/e3kskoy7wqk/Chromium-for-windows-7-REWORK/issues/37)
+Use the stock M159 depot_tools archive `8254f4cd2f.zip` and the Release
+static `/MT` builds of [winwrap `45c855e`](https://github.com/Alex313031/winwrap/tree/45c855ee3ad3c67ba14defc0d62ec60ecb429da0).
+Place `x86/winwrap.lib` and `x64/winwrap.lib` under
+`$CR_DIR/../win/winwrap/45c855e/8254f4cd2f/`, or set `THORIUM_WINWRAP_DIR`
+to the directory containing both architecture folders. To build the archives,
+run the toolchain's `Windows Kits\10\bin\SetEnv.cmd` with `/x86` or `/x64`,
+set `VSCMD_ARG_TGT_ARCH` to the matching `x86` or `x64`, and run
+`nmake static` in the winwrap checkout.
+[winwrap build instructions](https://github.com/Alex313031/winwrap/blob/45c855ee3ad3c67ba14defc0d62ec60ecb429da0/docs/BUILDING.md)
 
-If you already have the archive, set `archive="$HOME/chromium/win/d138ca63b4.zip"`
-and continue to [Activate the archive](#activate-the-archive).
-
-### Generate the archive
-
-Run these commands from the Thorium repository in WSL with Python 3, Info-ZIP
-and [xwin 0.10.0](https://github.com/Jake-Shadle/xwin/releases/tag/0.10.0).
-Set `base` to the existing M159 depot_tools ZIP and keep the generated ZIP
-and its SHA-256 for repeat builds.
-
-```bash
-base="$HOME/chromium/win/8254f4cd2f.zip"
-cache="${XDG_CACHE_HOME:-$HOME/.cache}/thorium-win-toolchain"
-xwin --arch x86,x86_64 --manifest-version 17 --crt-version 14.29.16.11 \
-  --sdk-version 10.0.22621 --cache-dir "$cache/packages-17" \
-  splat --output "$cache/v142-22621-x86-x64"
-archive=$(python3 other/rework-windows/package_x86_toolchain.py \
-  --arch both --base "$base" --xwin-splat "$cache/v142-22621-x86-x64" \
-  --output-dir "$(dirname "$base")")
-sha256sum "$archive"
-```
+`setup.py --windows-legacy` stages both libraries under `third_party/winwrap`.
+GN selects the archive for each Windows target and links its redirects before
+the system import libraries. The libraries are build inputs only.
 
 ### Activate the archive
 
@@ -60,26 +46,13 @@ writes `build/win_toolchain.json` in that checkout. Use separate checkouts
 when building regular and REWORK releases in parallel.
 
 ```bash
+archive="$HOME/chromium/win/8254f4cd2f.zip"
 export DEPOT_TOOLS_WIN_TOOLCHAIN=1
 export DEPOT_TOOLS_WIN_TOOLCHAIN_BASE_URL="$(dirname "$archive")"
 export GYP_MSVS_HASH_3bfcb536c8="$(basename "$archive" .zip)"
 cd "$CR_DIR"
 python3 build/vs_toolchain.py update --force
 ```
-
-## Installer verification
-
-The table covers the `159.0.8154.36` REWORK mini installer linked without a browser payload.
-The checks include ordinary and delay-loaded imports.
-
-| Target and profile | Reference DLLs | Result with the combined toolchain |
-| --- | --- | --- |
-| x86 SSE2, PE subsystem 5.01 | Windows XP SP3 x86 | All 131 named imports are present. |
-| x64 SSE3, PE subsystem 5.02 | Windows XP Professional x64 SP2, native AMD64 DLLs | All 135 named imports across six DLLs resolve, including forwarded exports. |
-
-Full installation and browser startup on legacy Windows still need runtime
-testing.
-[Microsoft XP Professional x64 SP2 reference media](https://www.microsoft.com/en-us/download/details.aspx?id=18242)
 
 ## Apply
 
@@ -103,12 +76,18 @@ patches to the pinned sources.
 
 ## Verify
 
+For each shipped EXE and DLL, run winwrap's `tools/check_imports.py` with
+`--min-os 5.01` for x86 or `--min-os 5.02` for x64. It checks the PE subsystem
+version and the API redirects covered by winwrap. Full installation and browser
+startup on legacy Windows still need runtime testing.
+
 After a Chromium point release, sync the tag in `version.py` and its pinned
 dependencies. Refresh the regular Thorium patches first. From the Thorium
-checkout, check the Windows file hashes with:
+checkout, check the Windows file hashes using the same Chromium source path
+as `refresh_series.py`. To select a different checkout, pass `--source-tree PATH`.
 
 ```cmd
-python3 patch_scripts\series\refresh_rework_states.py --source-tree D:\src\chromium\src
+python3 patch_scripts\series\refresh_rework_states.py
 ```
 
 This replays the SSE3 and SSE2 series from Git objects, the Thorium overlays
