@@ -1,8 +1,16 @@
 diff --git a/base/files/file_util_win.cc b/base/files/file_util_win.cc
-index 8e6d03a7045ba58c4d39f3b045d9c0e90ca63ad7..1906aab47fc5b4372f375a3b8b924f547c01e947 100644
+index 8e6d03a7045ba58c4d39f3b045d9c0e90ca63ad7..090ca6d75720ba0c9a708bdef3024c0c4a39d855 100644
 --- a/base/files/file_util_win.cc
 +++ b/base/files/file_util_win.cc
-@@ -59,6 +59,8 @@
+@@ -26,6 +26,7 @@
+ #include "base/check.h"
+ #include "base/clang_profiling_buildflags.h"
+ #include "base/containers/span.h"
++#include "base/containers/span_reader.h"
+ #include "base/feature_list.h"
+ #include "base/features.h"
+ #include "base/files/file.h"
+@@ -59,6 +60,8 @@
  #include "base/win/security_util.h"
  #include "base/win/sid.h"
  #include "base/win/windows_types.h"
@@ -11,7 +19,7 @@ index 8e6d03a7045ba58c4d39f3b045d9c0e90ca63ad7..1906aab47fc5b4372f375a3b8b924f54
  #include "base/win/windows_version.h"
  
  #ifdef __cplusplus
-@@ -1088,18 +1090,16 @@
+@@ -1088,18 +1091,16 @@
  // intentionally limited to FILE_NAME_NORMALIZED | VOLUME_NAME_DOS, the only
  // combination used by NormalizeFilePath. This is not a public API replacement.
  DWORD GetFinalPathNameByHandleWA(HANDLE file,
@@ -35,38 +43,22 @@ index 8e6d03a7045ba58c4d39f3b045d9c0e90ca63ad7..1906aab47fc5b4372f375a3b8b924f54
      ::SetLastError(ERROR_INVALID_PARAMETER);
      return 0;
    }
-@@ -1149,21 +1149,22 @@
+@@ -1149,8 +1150,12 @@
      storage.resize((required_size + sizeof(uintptr_t) - 1) / sizeof(uintptr_t));
    }
  
 -  const auto* name =
 -      reinterpret_cast<const ObjectNameInformation*>(storage.data());
-+  ObjectNameInformation name{};
-+  byte_span_from_ref(allow_nonunique_obj, name).copy_from(
-+      as_byte_span(storage).first<sizeof(name)>());
++  SpanReader reader(as_byte_span(storage));
++  const auto name = reader.ReadNativeEndian<ObjectNameInformation>();
++  if (!name) {
++    ::SetLastError(ERROR_INVALID_DATA);
++    return 0;
++  }
    const uintptr_t begin = reinterpret_cast<uintptr_t>(storage.data());
    const uintptr_t end = begin + storage.size() * sizeof(uintptr_t);
--  const uintptr_t text = reinterpret_cast<uintptr_t>(name->buffer);
--  if (name->length == 0 || name->length > name->maximum_length ||
--      name->length % sizeof(wchar_t) != 0 || text % alignof(wchar_t) != 0 ||
-+  const uintptr_t text = reinterpret_cast<uintptr_t>(name.buffer);
-+  if (name.length == 0 || name.length > name.maximum_length ||
-+      name.length % sizeof(wchar_t) != 0 || text % alignof(wchar_t) != 0 ||
-       text < begin + sizeof(ObjectNameInformation) || text > end ||
--      name->length > end - text) {
-+      name.length > end - text) {
-     ::SetLastError(ERROR_INVALID_DATA);
-     return 0;
-   }
- 
--  const std::wstring_view queried_name(name->buffer,
--                                       name->length / sizeof(wchar_t));
-+  const std::wstring_view queried_name(name.buffer,
-+                                       name.length / sizeof(wchar_t));
-   // FilePath truncates at NUL, so validate the original counted name first.
-   if (queried_name.find(L'\0') != std::wstring_view::npos) {
-     ::SetLastError(ERROR_INVALID_DATA);
-@@ -1329,11 +1330,11 @@
+   const uintptr_t text = reinterpret_cast<uintptr_t>(name->buffer);
+@@ -1329,11 +1334,11 @@
    // retains responsibility for stripping the prefix and enforcing MAX_PATH.
    const std::wstring result = extended_path(normalized_path) + stream_suffix;
    const DWORD length = checked_cast<DWORD>(result.size());
@@ -80,7 +72,7 @@ index 8e6d03a7045ba58c4d39f3b045d9c0e90ca63ad7..1906aab47fc5b4372f375a3b8b924f54
    file_path[length] = L'\0';
    return length;
  }
-@@ -1357,7 +1358,7 @@
+@@ -1357,7 +1362,7 @@
    // including the trailing '\0'. Thus, failure is indicated by returning 0 or
    // >= kMaxPathLength.
    DWORD used_wchars = GetFinalPathNameByHandleWA(
@@ -89,7 +81,7 @@ index 8e6d03a7045ba58c4d39f3b045d9c0e90ca63ad7..1906aab47fc5b4372f375a3b8b924f54
        FILE_NAME_NORMALIZED | VOLUME_NAME_DOS);
    if (used_wchars >= kMaxPathLength || used_wchars == 0) {
      return false;
-@@ -1821,6 +1822,42 @@
+@@ -1821,6 +1826,42 @@
  
  namespace {
  
@@ -132,7 +124,7 @@ index 8e6d03a7045ba58c4d39f3b045d9c0e90ca63ad7..1906aab47fc5b4372f375a3b8b924f54
  // ::PrefetchVirtualMemory() is only available on Windows 8 and above. Chrome
  // supports Windows 7, so we need to check for the function's presence
  // dynamically.
-@@ -1848,13 +1885,17 @@
+@@ -1848,13 +1889,17 @@
    static PrefetchVirtualMemoryPtr prefetch_virtual_memory =
        GetPrefetchVirtualMemoryPtr();
  

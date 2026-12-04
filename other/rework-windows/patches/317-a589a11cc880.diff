@@ -577,7 +577,7 @@ index 681bf59e7cb11..e61a331842a74 100644
  // If the device is a USB device, the format of the returned string is
 diff --git a/media/audio/win/wavein_input_win.cc b/media/audio/win/wavein_input_win.cc
 new file mode 100644
-index 0000000000000..61996368514a4
+index 0000000000000..82ea18f2e9898
 --- /dev/null
 +++ b/media/audio/win/wavein_input_win.cc
 @@ -0,0 +1,364 @@
@@ -900,8 +900,8 @@ index 0000000000000..61996368514a4
 +      auto* buffer = static_cast<WaveInBuffer*>(reinterpret_cast<WAVEHDR*>(param1));
 +      const size_t input_channels = obj->format_.nChannels;
 +      auto samples = buffer->samples.as_span();
-+      const size_t recorded_samples =
-+          std::min(samples.size(), buffer->dwBytesRecorded / sizeof(int16_t));
++      const size_t recorded_samples = std::min<size_t>(
++          samples.size(), buffer->dwBytesRecorded / sizeof(int16_t));
 +      const size_t frames = std::min(recorded_samples / input_channels,
 +                                     static_cast<size_t>(obj->audio_bus_->frames()));
 +      if (input_channels == static_cast<size_t>(obj->audio_bus_->channels())) {
