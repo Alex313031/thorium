@@ -91,6 +91,7 @@ other/disable-ai-entrypoints-by-default.patch
 other/enable-chrome-labs-by-default.patch
 other/enable-whats-new-by-default.patch
 other/fix-policy-templates.patch
+other/fix-webui-config-lookup-url.patch
 other/ftp-support-thorium.patch
 other/GPC.patch
 other/add-flag-for-close-confirmation.patch

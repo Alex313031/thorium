@@ -1,0 +1,23 @@
+diff --git a/content/browser/webui/web_ui_impl.cc b/content/browser/webui/web_ui_impl.cc
+index 068b55208d30d..d6fb806f46d6b 100644
+--- a/content/browser/webui/web_ui_impl.cc
++++ b/content/browser/webui/web_ui_impl.cc
+@@ -385,8 +385,17 @@ void WebUIImpl::TearDownMojoConnection() {
+ }
+ 
+ WebUIConfig* WebUIImpl::GetWebUIConfig() {
++  // Thorium: look the config up by the URL of this WebUI's own document.
++  // WebContents::GetLastCommittedURL() is the virtual URL, and for the New Tab
++  // Page that is chrome://newtab, which belongs to the config of the incognito
++  // New Tab Page. That lookup never found the config of the page that is
++  // loaded, and in a regular profile it logged "Requested load of
++  // chrome://newtab/ for incorrect profile type" every time a New Tab Page tab
++  // was shown or hidden.
++  const GURL& url = frame_host_ ? frame_host_->GetLastCommittedURL()
++                                : web_contents_->GetLastCommittedURL();
+   return WebUIConfigMap::GetInstance().GetConfig(
+-      web_contents_->GetBrowserContext(), web_contents_->GetLastCommittedURL());
++      web_contents_->GetBrowserContext(), url);
+ }
+ 
+ WebContents* WebUIImpl::GetWebContents() {
