@@ -82,19 +82,26 @@ index 90478d729c9fb..54b0e11a1d1c4 100644
  
  #if BUILDFLAG(OS_LEVEL_GEOLOCATION_PERMISSION_SUPPORTED)
      if (features::IsOsLevelGeolocationPermissionSupportEnabled()) {
-@@ -584,6 +589,11 @@ bool LocationBarView::IsInitialized() const {
+@@ -584,11 +589,18 @@ bool LocationBarView::IsInitialized() const {
  }
  
  int LocationBarView::GetBorderRadius() const {
+   return ComputeBorderRadius(size());
+ }
+ 
+ // static
+ int LocationBarView::ComputeBorderRadius(gfx::Size size) {
++  // Thorium: here and not in GetBorderRadius(), because the background is
++  // made by CreateRoundRectBackground(), which calls this directly.
 +  static const bool classic_omnibox =
 +      base::CommandLine::ForCurrentProcess()->HasSwitch("classic-omnibox");
 +  if (classic_omnibox) {
 +    return 4;
 +  }
-   return ComputeBorderRadius(size());
+   return ChromeLayoutProvider::Get()->GetCornerRadiusMetric(
+       views::Emphasis::kMaximum, size);
  }
- 
-@@ -1568,6 +1578,12 @@ void LocationBarView::RefreshBackground() {
+@@ -1568,6 +1580,12 @@ void LocationBarView::RefreshBackground() {
    }
  
    SkColor border_color = SK_ColorTRANSPARENT;

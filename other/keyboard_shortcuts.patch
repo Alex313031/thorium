@@ -336,7 +336,7 @@ index 7182077016dc6..d7af1e31686c3 100644
  
    auto result = accelerators_.insert(
 diff --git a/chrome/browser/ui/webui/print_preview/print_preview_ui.cc b/chrome/browser/ui/webui/print_preview/print_preview_ui.cc
-index 9416a9ef70393..8a7fdd5c84306 100644
+index 9416a9ef70393..927054727e891 100644
 --- a/chrome/browser/ui/webui/print_preview/print_preview_ui.cc
 +++ b/chrome/browser/ui/webui/print_preview/print_preview_ui.cc
 @@ -71,6 +71,7 @@
@@ -356,13 +356,15 @@ index 9416a9ef70393..8a7fdd5c84306 100644
  #endif
  
  constexpr char kInvalidArgsForDidStartPreview[] =
-@@ -321,7 +324,14 @@ void AddPrintPreviewStrings(content::WebUIDataSource* source) {
+@@ -321,7 +324,16 @@ void AddPrintPreviewStrings(content::WebUIDataSource* source) {
    source->AddLocalizedStrings(kLocalizedStrings);
  
  #if !BUILDFLAG(IS_CHROMEOS)
 +#if BUILDFLAG(IS_MAC)
    const std::u16string shortcut_text(kBasicPrintShortcut);
 +#else
++  // ::features, because this file is inside namespace printing, which has a
++  // features namespace of its own.
 +  const std::u16string shortcut_text(
 +      ::features::IsThoriumKeyboardShortcutsEnabled()
 +          ? kThoriumBasicPrintShortcut

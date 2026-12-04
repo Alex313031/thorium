@@ -1,5 +1,46 @@
+diff --git a/chrome/browser/extensions/extension_safety_check_utils.cc b/chrome/browser/extensions/extension_safety_check_utils.cc
+index 5e61e9e45ccf6..a1992265f705f 100644
+--- a/chrome/browser/extensions/extension_safety_check_utils.cc
++++ b/chrome/browser/extensions/extension_safety_check_utils.cc
+@@ -4,6 +4,7 @@
+ 
+ #include "chrome/browser/extensions/extension_safety_check_utils.h"
+ 
++#include "build/build_config.h"
+ #include "chrome/browser/extensions/api/developer_private/developer_private_api.h"
+ #include "chrome/browser/extensions/cws_info_service_factory.h"
+ #include "chrome/browser/extensions/extension_management.h"
+@@ -19,6 +20,10 @@
+ #include "extensions/buildflags/buildflags.h"
+ #include "ui/base/l10n/l10n_util.h"
+ 
++#if !BUILDFLAG(IS_CHROMEOS)
++#include "chrome/browser/extensions/preinstalled_extensions.h"
++#endif
++
+ static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
+ 
+ namespace extensions {
+@@ -117,6 +122,17 @@ bool SafetyCheckShouldShowOffstoreExtension(
+           features::kSafetyHubExtensionsOffStoreTrigger)) {
+     return false;
+   }
++#if !BUILDFLAG(IS_CHROMEOS)
++  // Thorium: the uBlock Origin that Thorium installs into a new profile comes
++  // from a package inside the browser, not from the Chrome Web Store, and
++  // would be reported here as of unknown origin. Only that one is exempt, and
++  // only from this warning: the checks for malware, policy violations and
++  // unwanted software are made before this one and still apply to it.
++  if (preinstalled_extensions::IsBundledUBlockOrigin(extension)) {
++    return false;
++  }
++#endif  // !BUILDFLAG(IS_CHROMEOS)
++
+   // Leave command-line extensions out for now since removing them is only
+   // effective till the next browser session.
+   if (extension.location() == mojom::ManifestLocation::kCommandLine) {
 diff --git a/chrome/browser/extensions/preinstalled_extensions.cc b/chrome/browser/extensions/preinstalled_extensions.cc
-index f0c36044ef5f5..d8f202c7546ff 100644
+index f0c36044ef5f5..655b284e960c7 100644
 --- a/chrome/browser/extensions/preinstalled_extensions.cc
 +++ b/chrome/browser/extensions/preinstalled_extensions.cc
 @@ -11,14 +11,18 @@
@@ -55,7 +96,23 @@ index f0c36044ef5f5..d8f202c7546ff 100644
  #if BUILDFLAG(ENABLE_PLATFORM_APPS)
  // Returns true if the app was a pre-installed app in Chrome 22
  bool IsOldPreinstalledApp(const std::string& extension_id) {
-@@ -105,16 +129,13 @@ bool Provider::DidPerformNewInstallationForProfile(Profile* profile) {
+@@ -92,6 +116,15 @@ class NullLoader : public extensions::ExternalLoader {
+ 
+ namespace preinstalled_extensions {
+ 
++bool IsBundledUBlockOrigin(const extensions::Extension& extension) {
++  // The provider installs with ManifestLocation::kInternal and
++  // WAS_INSTALLED_BY_DEFAULT, see ExternalProviderImpl::CreateExternalProviders.
++  return extension.id() == kUBlockOriginExtensionId &&
++         extension.location() ==
++             extensions::mojom::ManifestLocation::kInternal &&
++         extension.was_installed_by_default();
++}
++
+ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
+   registry->RegisterIntegerPref(prefs::kPreinstalledExtensionsInstallState,
+                                 kUnknown);
+@@ -105,16 +138,13 @@ bool Provider::DidPerformNewInstallationForProfile(Profile* profile) {
  void Provider::InitProfileState() {
    // We decide to install or not install pre-installed extensions based on the
    // following criteria, from highest priority to lowest priority:
@@ -74,7 +131,7 @@ index f0c36044ef5f5..d8f202c7546ff 100644
    CHECK(!perform_new_installation_, base::NotFatalUntil::M161);
  
    InstallState state =
-@@ -170,12 +191,13 @@ Provider::Provider(Profile* profile,
+@@ -170,12 +200,13 @@ Provider::Provider(Profile* profile,
                     extensions::mojom::ManifestLocation crx_location,
                     extensions::mojom::ManifestLocation download_location,
                     int creation_flags)
@@ -94,7 +151,7 @@ index f0c36044ef5f5..d8f202c7546ff 100644
        profile_(profile) {
    CHECK(profile, base::NotFatalUntil::M161);
    // See SetPrefs() below.
-@@ -185,6 +207,8 @@ Provider::Provider(Profile* profile,
+@@ -185,6 +216,8 @@ Provider::Provider(Profile* profile,
    InitProfileState();
  }
  
@@ -103,7 +160,7 @@ index f0c36044ef5f5..d8f202c7546ff 100644
  void Provider::VisitRegisteredExtension() {
    if (!preinstalled_extensions_enabled_) {
      // If pre-installed apps aren't enabled for the profile, we short-circuit
-@@ -199,12 +223,22 @@ void Provider::VisitRegisteredExtension() {
+@@ -199,12 +232,22 @@ void Provider::VisitRegisteredExtension() {
  void Provider::SetPrefs(base::DictValue prefs) {
    CHECK(preinstalled_extensions_enabled_, base::NotFatalUntil::M161);
  
@@ -127,7 +184,7 @@ index f0c36044ef5f5..d8f202c7546ff 100644
      AddExtension(extension_misc::kDocsOfflineExtensionId, prefs);
    }
  #endif  // BUILDFLAG(GOOGLE_CHROME_BRANDING)
-@@ -274,11 +308,41 @@ void Provider::SetPrefs(base::DictValue prefs) {
+@@ -274,11 +317,41 @@ void Provider::SetPrefs(base::DictValue prefs) {
    }
  #endif  // BUILDFLAG(ENABLE_PLATFORM_APPS)
  
@@ -170,7 +227,7 @@ index f0c36044ef5f5..d8f202c7546ff 100644
                          extension_urls::GetWebstoreUpdateUrl().spec());
  }
 diff --git a/chrome/browser/extensions/preinstalled_extensions.h b/chrome/browser/extensions/preinstalled_extensions.h
-index 399a7f4b8dbb1..4d54d1b78a53d 100644
+index 399a7f4b8dbb1..e450d616004e5 100644
 --- a/chrome/browser/extensions/preinstalled_extensions.h
 +++ b/chrome/browser/extensions/preinstalled_extensions.h
 @@ -5,8 +5,10 @@
@@ -184,7 +241,32 @@ index 399a7f4b8dbb1..4d54d1b78a53d 100644
  #include "base/values.h"
  #include "chrome/browser/extensions/external_provider_impl.h"
  #include "extensions/buildflags/buildflags.h"
-@@ -51,6 +53,8 @@ class Provider : public extensions::ExternalProviderImpl {
+@@ -17,6 +19,10 @@ static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
+ 
+ class Profile;
+ 
++namespace extensions {
++class Extension;
++}
++
+ namespace user_prefs {
+ class PrefRegistrySyncable;
+ }
+@@ -38,6 +44,13 @@ enum InstallState {
+ // install state.
+ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry);
+ 
++// Thorium: true for the uBlock Origin that Thorium bundles and installs into
++// a new profile. Both conditions have to hold: it has uBlock Origin's
++// extension ID, which only a package signed with its key can have, and it was
++// installed by the provider below and not by the user. A copy the user
++// installed, from a file or from anywhere else, is not it.
++bool IsBundledUBlockOrigin(const extensions::Extension& extension);
++
+ // A specialization of the ExternalProviderImpl that conditionally installs
+ // extensions based on a hard-coded list.
+ class Provider : public extensions::ExternalProviderImpl {
+@@ -51,6 +64,8 @@ class Provider : public extensions::ExternalProviderImpl {
    Provider(const Provider&) = delete;
    Provider& operator=(const Provider&) = delete;
  
@@ -193,7 +275,7 @@ index 399a7f4b8dbb1..4d54d1b78a53d 100644
    // ExternalProviderImpl overrides:
    void VisitRegisteredExtension() override;
    void SetPrefs(base::DictValue prefs) override;
-@@ -71,6 +75,8 @@ class Provider : public extensions::ExternalProviderImpl {
+@@ -71,6 +86,8 @@ class Provider : public extensions::ExternalProviderImpl {
    // Adds an extension to the provided `prefs`.
    void AddExtension(const std::string& extension_id, base::DictValue& prefs);
  
@@ -202,7 +284,7 @@ index 399a7f4b8dbb1..4d54d1b78a53d 100644
    // The associated profile.
    raw_ptr<Profile> profile_ = nullptr;
    // Whether default extensions are enabled for the profile.
-@@ -80,6 +86,8 @@ class Provider : public extensions::ExternalProviderImpl {
+@@ -80,6 +97,8 @@ class Provider : public extensions::ExternalProviderImpl {
    // Whether this class should perform a new installation, such as for a
    // new profile.
    bool perform_new_installation_ = false;
