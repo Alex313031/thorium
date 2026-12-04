@@ -1,0 +1,626 @@
+diff --git a/base/BUILD.gn b/base/BUILD.gn
+--- a/base/BUILD.gn
++++ b/base/BUILD.gn
+@@ -1986,6 +1986,8 @@
+       "win/iat_patch_function.h",
+       "win/limited_access_features.cc",
+       "win/limited_access_features.h",
++      "win/legacy_child_handles.cc",
++      "win/legacy_child_handles.h",
+       "win/map.h",
+       "win/message_window.cc",
+       "win/message_window.h",
+diff --git a/base/command_line.cc b/base/command_line.cc
+--- a/base/command_line.cc
++++ b/base/command_line.cc
+@@ -32,6 +32,8 @@
+ 
+ #include <shellapi.h>
+ 
++#include "base/win/legacy_child_handles.h"
++
+ #include "base/strings/string_util_win.h"
+ #endif  // BUILDFLAG(IS_WIN)
+ 
+@@ -278,6 +280,7 @@
+   current_process_commandline_ = new CommandLine(NO_PROGRAM);
+ #if BUILDFLAG(IS_WIN)
+   current_process_commandline_->ParseFromString(::GetCommandLineW());
++  win::InitializeLegacyChildHandles(*current_process_commandline_);
+ #elif BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)
+   // SAFETY: required from caller.
+   UNSAFE_BUFFERS(current_process_commandline_->InitFromArgv(argc, argv));
+diff --git a/base/memory/shared_memory_switch.cc b/base/memory/shared_memory_switch.cc
+--- a/base/memory/shared_memory_switch.cc
++++ b/base/memory/shared_memory_switch.cc
+@@ -37,6 +37,7 @@
+ #include <windows.h>
+ 
+ #include "base/types/expected.h"
++#include "base/win/legacy_child_handles.h"
+ #include "base/win/scoped_handle.h"
+ #include "base/win/windows_handle_util.h"
+ #endif
+@@ -233,7 +234,11 @@
+                                   DUPLICATE_SAME_ACCESS)) {
+       return unexpected(SharedMemoryError::kInvalidHandle);
+     }
+-  } else if (tokens[1] != "i") {
++  } else if (tokens[1] == "i") {
++    handle = win::ResolveInheritedHandle(handle);
++    if (!handle)
++      return unexpected(SharedMemoryError::kInvalidHandle);
++  } else {
+     return unexpected(SharedMemoryError::kUnexpectedHandleType);
+   }
+   // Under some situations, the handle value provided on the command line does
+diff --git a/base/process/launch.h b/base/process/launch.h
+--- a/base/process/launch.h
++++ b/base/process/launch.h
+@@ -169,6 +169,8 @@
+     kAll
+   };
+   Inherit inherit_mode = Inherit::kSpecific;
++  // The receiving Chromium child understands the XP handle transfer protocol.
++  bool use_legacy_child_handles = false;
+   // Exclusion: Needs to be passed to a Windows API that expects a raw array of
+   // HANDLEs.
+   RAW_PTR_EXCLUSION HandlesToInheritVector handles_to_inherit;
+diff --git a/base/process/launch_win.cc b/base/process/launch_win.cc
+--- a/base/process/launch_win.cc
++++ b/base/process/launch_win.cc
+@@ -39,6 +39,7 @@
+ #include "base/timer/elapsed_timer.h"
+ #include "base/trace_event/trace_event.h"
+ #include "base/win/access_token.h"
++#include "base/win/legacy_child_handles.h"
+ #include "base/win/scoped_handle.h"
+ #include "base/win/scoped_process_information.h"
+ #include "base/win/startup_information.h"
+@@ -289,6 +290,15 @@
+   win::StartupInformation startup_info_wrapper;
+   STARTUPINFO* startup_info = startup_info_wrapper.startup_info();
+   DWORD flags = 0;
++  const bool transfer_handles = options.use_legacy_child_handles &&
++                                !options.handles_to_inherit.empty() &&
++                                win::GetVersion() < win::Version::VISTA;
++  if (transfer_handles &&
++      (options.inherit_mode != LaunchOptions::Inherit::kSpecific ||
++       options.stdin_handle || options.stdout_handle ||
++       options.stderr_handle)) {
++    return Process();
++  }
+ 
+   // Count extended attributes before reserving space.
+   DWORD attribute_count = 0;
+@@ -299,7 +309,7 @@
+   }
+ 
+   // Count PROC_THREAD_ATTRIBUTE_HANDLE_LIST.
+-  if (!options.handles_to_inherit.empty()) {
++  if (!transfer_handles && !options.handles_to_inherit.empty()) {
+     ++attribute_count;
+   }
+ 
+@@ -328,7 +338,7 @@
+ 
+   // Set PROC_THREAD_ATTRIBUTE_HANDLE_LIST.
+   bool inherit_handles = options.inherit_mode == LaunchOptions::Inherit::kAll;
+-  if (!options.handles_to_inherit.empty()) {
++  if (!transfer_handles && !options.handles_to_inherit.empty()) {
+     DCHECK_GT(attribute_count, 0u);
+     DCHECK_EQ(options.inherit_mode, LaunchOptions::Inherit::kSpecific);
+ 
+@@ -406,6 +416,15 @@
+       << "launching process is killed before it assigns the process to the"
+       << "job. https://crbug.com/820996";
+   BOOL launched = FALSE;
++  win::LegacyChildHandles transfer;
++  if (transfer_handles) {
++    auto child_command = CommandLine::FromString(cmdline);
++    if (!transfer.Prepare(child_command, options.handles_to_inherit.size())) {
++      return Process();
++    }
++    writable_cmdline = child_command.GetCommandLineString();
++    flags |= CREATE_SUSPENDED;
++  }
+   if (options.as_user) {
+     CHECK(!options.using_token)
+         << "Cannot specify both as_user and using_token.";
+@@ -481,6 +500,15 @@
+     return Process();
+   }
+ 
++  if (transfer_handles && (!transfer.Publish(process_info.process_handle(),
++                                             options.handles_to_inherit) ||
++                           ::ResumeThread(process_info.thread_handle()) ==
++                               static_cast<DWORD>(-1))) {
++    ::TerminateProcess(process_info.process_handle(),
++                       win::kProcessKilledExitCode);
++    return Process();
++  }
++
+   if (options.grant_foreground_privilege &&
+       !AllowSetForegroundWindow(GetProcId(process_info.process_handle()))) {
+     DPLOG(ERROR) << "Failed to grant foreground privilege to launched process";
+diff --git a/base/win/legacy_child_handles.cc b/base/win/legacy_child_handles.cc
+new file mode 100644
+--- /dev/null
++++ b/base/win/legacy_child_handles.cc
+@@ -0,0 +1,189 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include "base/win/legacy_child_handles.h"
++
++#include <windows.h>
++
++#include <algorithm>
++#include <memory>
++#include <string>
++#include <vector>
++
++#include "base/check.h"
++#include "base/compiler_specific.h"
++#include "base/no_destructor.h"
++#include "base/numerics/checked_math.h"
++#include "base/strings/string_number_conversions.h"
++#include "base/strings/utf_string_conversions.h"
++#include "base/uuid.h"
++#include "base/win/security_descriptor.h"
++#include "base/win/windows_handle_util.h"
++#include "base/win/windows_version.h"
++
++namespace base::win {
++namespace {
++
++constexpr char kHandleMap[] = "thorium-xp-child-handles";
++
++struct Slot {
++  DWORD source;
++  DWORD target;
++};
++
++// The first slot identifies the child and the size of its table.
++bool TableSize(size_t count, DWORD& bytes) {
++  return ((CheckedNumeric<DWORD>(count) + 1) * sizeof(Slot))
++      .AssignIfValid(&bytes);
++}
++
++std::wstring SectionName(const Uuid& id) {
++  return L"Local\\ThoriumChildHandles-" + ASCIIToWide(id.AsLowercaseString());
++}
++
++struct Unmap {
++  void operator()(void* view) const { ::UnmapViewOfFile(view); }
++};
++using View = std::unique_ptr<void, Unmap>;
++
++}  // namespace
++
++LegacyChildHandles::LegacyChildHandles() = default;
++LegacyChildHandles::~LegacyChildHandles() = default;
++
++bool LegacyChildHandles::Prepare(CommandLine& command, size_t count) {
++  DWORD bytes;
++  if (!count || !TableSize(count, bytes) || command.HasSwitch(kHandleMap)) {
++    ::SetLastError(ERROR_INVALID_PARAMETER);
++    return false;
++  }
++  // Grant FILE_MAP_READ for named opens, including by a restricted token.
++  // The broker writes the table through its original creation handle.
++  auto sd = SecurityDescriptor::FromSddl(
++      L"D:P(A;;0x4;;;WD)(A;;0x4;;;RC)(A;;0x4;;;S-1-0-0)");
++  if (!sd) {
++    return false;
++  }
++  auto absolute = sd->ToAbsolute();
++  SECURITY_ATTRIBUTES sa{sizeof(sa), &absolute, FALSE};
++  const Uuid id = Uuid::GenerateRandomV4();
++  const std::wstring name = SectionName(id);
++  ::SetLastError(ERROR_SUCCESS);
++  section_.Set(::CreateFileMappingW(INVALID_HANDLE_VALUE, &sa, PAGE_READWRITE,
++                                    0, bytes, name.c_str()));
++  if (!section_.is_valid() || ::GetLastError() == ERROR_ALREADY_EXISTS) {
++    return false;
++  }
++  command.AppendSwitchASCII(
++      kHandleMap, id.AsLowercaseString() + "," + NumberToString(count));
++  return true;
++}
++
++bool LegacyChildHandles::Publish(HANDLE child, span<const HANDLE> handles) {
++  DWORD bytes;
++  if (!TableSize(handles.size(), bytes)) {
++    return false;
++  }
++  View view(::MapViewOfFile(section_.get(), FILE_MAP_WRITE, 0, 0, bytes));
++  if (!view) {
++    return false;
++  }
++  // SAFETY: the view maps exactly (handles.size() + 1) slots.
++  auto slots =
++      UNSAFE_BUFFERS(span(static_cast<Slot*>(view.get()), handles.size() + 1));
++  DWORD pid = ::GetProcessId(child);
++  if (!pid) {
++    return false;
++  }
++  slots.front() = {pid, static_cast<DWORD>(handles.size())};
++  for (size_t i = 0; i < handles.size(); ++i) {
++    HANDLE source = handles[i];
++    const auto earlier = slots.subspan(1u, i);
++    const auto prior =
++        std::ranges::find(earlier, HandleToUint32(source), &Slot::source);
++    if (prior != earlier.end()) {
++      slots[i + 1] = *prior;
++      continue;
++    }
++    HANDLE target;
++    if (!source || IsPseudoHandle(source)) {
++      ::SetLastError(ERROR_INVALID_HANDLE);
++      return false;
++    }
++    if (!::DuplicateHandle(::GetCurrentProcess(), source, child, &target, 0,
++                           FALSE, DUPLICATE_SAME_ACCESS)) {
++      return false;
++    }
++    slots[i + 1] = {HandleToUint32(source), HandleToUint32(target)};
++  }
++  // Pin the name for this child's lifetime, including late consumers in DLLs.
++  HANDLE pin;
++  return ::DuplicateHandle(::GetCurrentProcess(), section_.get(), child, &pin,
++                           FILE_MAP_READ, FALSE, 0);
++}
++
++namespace {
++
++std::vector<Slot> ReadTable(const CommandLine& command) {
++  const auto arg = command.GetSwitchValueASCII(kHandleMap);
++  const auto comma = arg.find(',');
++  if (comma == std::string::npos) {
++    return {};
++  }
++  const Uuid id = Uuid::ParseLowercase(std::string_view(arg).substr(0, comma));
++  size_t count;
++  DWORD bytes;
++  if (!id.is_valid() ||
++      !StringToSizeT(std::string_view(arg).substr(comma + 1), &count) ||
++      !TableSize(count, bytes)) {
++    return {};
++  }
++  ScopedHandle section(
++      ::OpenFileMappingW(FILE_MAP_READ, FALSE, SectionName(id).c_str()));
++  View view(section.is_valid()
++                ? ::MapViewOfFile(section.get(), FILE_MAP_READ, 0, 0, bytes)
++                : nullptr);
++  if (!view) {
++    return {};
++  }
++  // SAFETY: MapViewOfFile checked the requested byte length.
++  auto slots =
++      UNSAFE_BUFFERS(span(static_cast<const Slot*>(view.get()), count + 1));
++  if (slots.front().source != ::GetCurrentProcessId() ||
++      slots.front().target != count) {
++    return {};
++  }
++  auto entries = slots.subspan(1u);
++  return {entries.begin(), entries.end()};
++}
++
++const std::vector<Slot>& GetTable(const CommandLine& command) {
++  static const NoDestructor<std::vector<Slot>> table(ReadTable(command));
++  return *table;
++}
++
++}  // namespace
++
++void InitializeLegacyChildHandles(const CommandLine& command) {
++  if (command.HasSwitch(kHandleMap) && GetVersion() < Version::VISTA) {
++    CHECK(!GetTable(command).empty())
++        << "Cannot read the XP child handle table";
++  }
++}
++
++HANDLE ResolveInheritedHandle(HANDLE value) {
++  if (!CommandLine::InitializedForCurrentProcess()) {
++    return value;
++  }
++  const auto& command = *CommandLine::ForCurrentProcess();
++  if (!command.HasSwitch(kHandleMap) || GetVersion() >= Version::VISTA) {
++    return value;
++  }
++  const auto& table = GetTable(command);
++  const auto entry =
++      std::ranges::find(table, HandleToUint32(value), &Slot::source);
++  return entry == table.end() ? nullptr : Uint32ToHandle(entry->target);
++}
++
++}  // namespace base::win
+diff --git a/base/win/legacy_child_handles.h b/base/win/legacy_child_handles.h
+new file mode 100644
+--- /dev/null
++++ b/base/win/legacy_child_handles.h
+@@ -0,0 +1,37 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef BASE_WIN_LEGACY_CHILD_HANDLES_H_
++#define BASE_WIN_LEGACY_CHILD_HANDLES_H_
++
++#include "base/base_export.h"
++#include "base/command_line.h"
++#include "base/containers/span.h"
++#include "base/win/scoped_handle.h"
++
++namespace base::win {
++
++// XP has no PROC_THREAD_ATTRIBUTE_HANDLE_LIST. The parent starts a Chromium
++// child suspended with inheritance off, then duplicates its approved handles.
++class BASE_EXPORT LegacyChildHandles {
++ public:
++  LegacyChildHandles();
++  ~LegacyChildHandles();
++
++  bool Prepare(CommandLine& command, size_t count);
++  bool Publish(HANDLE child, span<const HANDLE> handles);
++
++ private:
++  ScopedHandle section_;
++};
++
++// Only for handles explicitly passed at process launch. In other launches
++// the serialized handle already belongs to this process.
++BASE_EXPORT HANDLE ResolveInheritedHandle(HANDLE value);
++// Read the table while the child still has its initial startup token.
++BASE_EXPORT void InitializeLegacyChildHandles(const CommandLine& command);
++
++}  // namespace base::win
++
++#endif  // BASE_WIN_LEGACY_CHILD_HANDLES_H_
+diff --git a/chrome/common/logging_chrome.cc b/chrome/common/logging_chrome.cc
+--- a/chrome/common/logging_chrome.cc
++++ b/chrome/common/logging_chrome.cc
+@@ -49,6 +49,7 @@
+ #include "base/logging_win.h"
+ #include "base/process/process_info.h"
+ #include "base/syslog_logging.h"
++#include "base/win/legacy_child_handles.h"
+ #include "base/win/scoped_handle.h"
+ #include "base/win/windows_handle_util.h"
+ #include "chrome/common/win/eventlog_messages.h"
+@@ -126,7 +127,8 @@
+   // there will only be one of these in the process.
+   HANDLE log_handle = nullptr;
+   if (!::DuplicateHandle(GetCurrentProcess(),
+-                         base::win::Uint32ToHandle(handle_value),
++                         base::win::ResolveInheritedHandle(
++                             base::win::Uint32ToHandle(handle_value)),
+                          GetCurrentProcess(), &log_handle, 0,
+                          /*bInheritHandle=*/FALSE, DUPLICATE_SAME_ACCESS)) {
+     return base::win::ScopedHandle();
+diff --git a/content/shell/app/shell_main_delegate.cc b/content/shell/app/shell_main_delegate.cc
+--- a/content/shell/app/shell_main_delegate.cc
++++ b/content/shell/app/shell_main_delegate.cc
+@@ -74,6 +74,7 @@
+ #include <windows.h>
+ 
+ #include "base/logging_win.h"
++#include "base/win/legacy_child_handles.h"
+ #include "base/win/scoped_handle.h"
+ #include "base/win/win_util.h"
+ #include "content/shell/common/v8_crashpad_support_win.h"
+@@ -151,7 +152,8 @@
+       // process exits.
+       HANDLE duplicate = nullptr;
+       if (::DuplicateHandle(GetCurrentProcess(),
+-                            base::win::Uint32ToHandle(handle_value),
++                            base::win::ResolveInheritedHandle(
++                                base::win::Uint32ToHandle(handle_value)),
+                             GetCurrentProcess(), &duplicate, 0, FALSE,
+                             DUPLICATE_SAME_ACCESS)) {
+         log_handle.Set(duplicate);
+diff --git a/content/utility/utility_main.cc b/content/utility/utility_main.cc
+--- a/content/utility/utility_main.cc
++++ b/content/utility/utility_main.cc
+@@ -111,6 +111,7 @@
+ #include "base/rand_util.h"
+ #include "base/strings/utf_string_conversions.h"
+ #include "base/synchronization/waitable_event.h"
++#include "base/win/legacy_child_handles.h"
+ #include "base/win/scoped_com_initializer.h"
+ #include "base/win/win_util.h"
+ #include "base/win/windows_handle_util.h"
+@@ -212,8 +213,8 @@
+     }
+   }
+ 
+-  HANDLE event =
+-      base::win::Uint32ToHandle(sandbox_config->bootstrap_event_handle);
++  HANDLE event = base::win::ResolveInheritedHandle(
++      base::win::Uint32ToHandle(sandbox_config->bootstrap_event_handle));
+ 
+   CHECK(event && event != INVALID_HANDLE_VALUE);
+   CHECK(::SetEvent(event));
+diff --git a/mojo/public/cpp/platform/platform_channel_endpoint.cc b/mojo/public/cpp/platform/platform_channel_endpoint.cc
+--- a/mojo/public/cpp/platform/platform_channel_endpoint.cc
++++ b/mojo/public/cpp/platform/platform_channel_endpoint.cc
+@@ -30,6 +30,7 @@
+ #elif BUILDFLAG(IS_WIN)
+ #include <windows.h>
+ 
++#include "base/win/legacy_child_handles.h"
+ #include "base/win/scoped_handle.h"
+ #endif
+ 
+@@ -198,8 +199,8 @@
+     DLOG(ERROR) << "Invalid PlatformChannel endpoint string.";
+     return PlatformChannelEndpoint();
+   }
+-  return PlatformChannelEndpoint(
+-      PlatformHandle(base::win::ScopedHandle(LongToHandle(handle_value))));
++  return PlatformChannelEndpoint(PlatformHandle(base::win::ScopedHandle(
++      base::win::ResolveInheritedHandle(LongToHandle(handle_value)))));
+ #elif BUILDFLAG(IS_FUCHSIA)
+   unsigned int handle_value = 0;
+   if (value.empty() || !base::StringToUint(value, &handle_value)) {
+diff --git a/sandbox/policy/win/sandbox_win.cc b/sandbox/policy/win/sandbox_win.cc
+--- a/sandbox/policy/win/sandbox_win.cc
++++ b/sandbox/policy/win/sandbox_win.cc
+@@ -651,6 +651,7 @@
+     base::Process* process) {
+   base::LaunchOptions options;
+   options.handles_to_inherit = handles_to_inherit;
++  options.use_legacy_child_handles = true;
+   options.feedback_cursor_off = true;
+   // Network process runs in a job even when unsandboxed. This is to ensure it
+   // does not outlive the browser, which could happen if there is a lot of I/O
+diff --git a/sandbox/win/src/broker_services.cc b/sandbox/win/src/broker_services.cc
+--- a/sandbox/win/src/broker_services.cc
++++ b/sandbox/win/src/broker_services.cc
+@@ -3,6 +3,8 @@
+ // found in the LICENSE file.
+ 
+ #include "sandbox/win/src/broker_services.h"
++
++#include "base/win/legacy_child_handles.h"
+ 
+ #include <stddef.h>
+ 
+@@ -281,6 +283,19 @@
+   bool inherit_handles = startup_info_helper->ShouldInheritHandles();
+   PROCESS_INFORMATION temp_process_info = {};
+   std::wstring args = command_line.GetCommandLineString();
++  base::win::LegacyChildHandles transfer;
++  auto handles = startup_info_helper->GetHandlesToTransferOnXP();
++  bool transfer_handles =
++      base::win::GetVersion() < base::win::Version::VISTA && !handles.empty();
++  if (transfer_handles) {
++    CHECK(!inherit_handles);
++    auto child_command = command_line;
++    if (!transfer.Prepare(child_command, handles.size())) {
++      win_error = ::GetLastError();
++      return SBOX_ERROR_DUPLICATE_TARGET_INFO;
++    }
++    args = child_command.GetCommandLineString();
++  }
+   if (!::CreateProcessAsUserW(
+           tokens.lockdown_.get(), command_line.GetProgram().value().c_str(),
+           std::data(args),
+@@ -294,6 +309,12 @@
+   }
+ 
+   process_info.Set(temp_process_info);
++  if (transfer_handles &&
++      !transfer.Publish(process_info.process_handle(), handles)) {
++    win_error = ::GetLastError();
++    ::TerminateProcess(process_info.process_handle(), 0);
++    return SBOX_ERROR_DUPLICATE_TARGET_INFO;
++  }
+   // Change the token of the main thread of the new process for the
+   // impersonation token with more rights. This allows the target to start;
+   // otherwise it will crash too early for us to help.
+diff --git a/sandbox/win/src/process_mitigations.cc b/sandbox/win/src/process_mitigations.cc
+--- a/sandbox/win/src/process_mitigations.cc
++++ b/sandbox/win/src/process_mitigations.cc
+@@ -188,7 +188,26 @@
+             ::GetProcAddress(GetModuleHandleA("kernel32.dll"), "SetProcessDEPPolicy"));
+     if (set_process_dep_policy) {
+       if (!set_process_dep_policy(dep_flags)) {
+-        return false;
++        if (version >= base::win::Version::VISTA)
++          return false;
++        // An immutable DEP policy can reject a setter even when the requested
++        // protection is already active (e.g. XP booted with
++        // /NoExecute=AlwaysOn).
++        HMODULE kernel = ::GetModuleHandleW(L"kernel32.dll");
++        const auto system_policy =
++            reinterpret_cast<decltype(&::GetSystemDEPPolicy)>(
++                ::GetProcAddress(kernel, "GetSystemDEPPolicy"));
++        if (!system_policy || system_policy() != DEPPolicyAlwaysOn) {
++          const auto process_policy =
++              reinterpret_cast<decltype(&::GetProcessDEPPolicy)>(
++                  ::GetProcAddress(kernel, "GetProcessDEPPolicy"));
++          DWORD active = 0;
++          BOOL permanent = FALSE;
++          if (!process_policy ||
++              !process_policy(::GetCurrentProcess(), &active, &permanent) ||
++              !permanent || (active & dep_flags) != dep_flags)
++            return false;
++        }
+       }
+     } else
+       return false;
+@@ -456,6 +475,10 @@
+ #error This platform is not supported.
+ #endif
+ 
++  // XP SP3 can apply DEP inside the child. XP has no SEHOP policy.
++  if (version < base::win::Version::VISTA)
++    return;
++
+ // DEP and SEHOP are not valid for 64-bit Windows
+ #if !defined(_WIN64)
+   if (flags & MITIGATION_DEP) {
+@@ -655,13 +678,20 @@
+ void ConvertProcessMitigationsToComponentFilter(MitigationFlags flags,
+                                                 COMPONENT_FILTER* filter) {
+   filter->ComponentFlags = 0;
+-  if (flags & MITIGATION_KTM_COMPONENT) {
++  if (base::win::GetVersion() >= base::win::Version::VISTA &&
++      (flags & MITIGATION_KTM_COMPONENT)) {
+     filter->ComponentFlags = COMPONENT_KTM;
+   }
+ }
+ 
+ MitigationFlags FilterPostStartupProcessMitigations(MitigationFlags flags) {
+   base::win::Version version = base::win::GetVersion();
++
++  if (version < base::win::Version::VISTA) {
++    return flags & (MITIGATION_BOTTOM_UP_ASLR | MITIGATION_DLL_SEARCH_ORDER |
++                    MITIGATION_HEAP_TERMINATE | MITIGATION_DEP |
++                    MITIGATION_DEP_NO_ATL_THUNK);
++  }
+ 
+   // Windows 7.
+   if (version < base::win::Version::WIN8) {
+diff --git a/sandbox/win/src/startup_information_helper.cc b/sandbox/win/src/startup_information_helper.cc
+--- a/sandbox/win/src/startup_information_helper.cc
++++ b/sandbox/win/src/startup_information_helper.cc
+@@ -125,6 +125,13 @@
+   // same lifetime as startup_info_. This is why we use members below.
+ 
+   auto expected_attributes = CountAttributes();
++  if (base::win::GetVersion() < base::win::Version::VISTA) {
++    // The broker transfers only these handles after creating the child.
++    // Reject other requested attributes which lack an XP implementation.
++    return startup_info_.startup_info()->cb == sizeof(STARTUPINFOW) &&
++           !stdout_handle_ && !stderr_handle_ &&
++           expected_attributes == (inherited_handle_list_.empty() ? 0u : 1u);
++  }
+   if (!startup_info_.InitializeProcThreadAttributeList(expected_attributes))
+     return false;
+ 
+diff --git a/sandbox/win/src/startup_information_helper.h b/sandbox/win/src/startup_information_helper.h
+--- a/sandbox/win/src/startup_information_helper.h
++++ b/sandbox/win/src/startup_information_helper.h
+@@ -10,6 +10,7 @@
+ #include <string>
+ #include <vector>
+ 
++#include "base/containers/span.h"
+ #include "base/memory/scoped_refptr.h"
+ #include "base/win/startup_information.h"
+ #include "base/win/windows_version.h"
+@@ -52,6 +53,10 @@
+   bool HasJobsToAssociate() { return !job_handle_list_.empty(); }
+   // Have handles been provided for secure inheritance?
+   bool ShouldInheritHandles() { return inherit_handles_; }
++
++  base::span<const HANDLE> GetHandlesToTransferOnXP() const {
++    return inherited_handle_list_;
++  }
+ 
+   // Compiles fields into PROC_THREAD_ attributes and populates startup
+   // information. Must be called before GetStartupInformation().

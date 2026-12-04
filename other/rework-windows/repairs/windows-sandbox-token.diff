@@ -1,0 +1,132 @@
+diff --git a/base/win/access_token.cc b/base/win/access_token.cc
+--- a/base/win/access_token.cc
++++ b/base/win/access_token.cc
+@@ -22,6 +22,7 @@
+ #include "base/strings/utf_string_conversions.h"
+ #include "base/win/access_control_list.h"
+ #include "base/win/win_util.h"
++#include "base/win/windows_version.h"
+ 
+ namespace base::win {
+ 
+@@ -513,13 +514,39 @@
+ }
+ 
+ std::optional<Sid> AccessToken::LogonId() const {
+-  std::vector<AccessToken::Group> groups =
+-      GetGroupsFromToken(token_.get(), TokenLogonSid);
+-  for (const AccessToken::Group& group : groups) {
+-    if (group.IsLogonId()) {
+-      return group.GetSid().Clone();
++  // XP exposes the logon SID in TokenGroups, marked with SE_GROUP_LOGON_ID.
++  const auto info_class =
++      GetVersion() < Version::VISTA ? TokenGroups : TokenLogonSid;
++  auto groups = GetTokenInfo(token_.get(), info_class);
++  if (!groups) {
++    return std::nullopt;
++  }
++  // An empty group list can consist of just the GroupCount field.
++  if (groups->size() >= sizeof(DWORD) && *GetType<DWORD>(groups) == 0) {
++    ::SetLastError(ERROR_NOT_FOUND);
++    return std::nullopt;
++  }
++  if (groups->size() < sizeof(TOKEN_GROUPS)) {
++    ::SetLastError(ERROR_INVALID_DATA);
++    return std::nullopt;
++  }
++  auto* list = GetType<TOKEN_GROUPS>(groups);
++  if (list->GroupCount >
++      (groups->size() - offsetof(TOKEN_GROUPS, Groups)) /
++          sizeof(SID_AND_ATTRIBUTES)) {
++    ::SetLastError(ERROR_INVALID_DATA);
++    return std::nullopt;
++  }
++  for (const auto& group : GetArraySpan(list->Groups, list->GroupCount)) {
++    if ((group.Attributes & SE_GROUP_LOGON_ID) == SE_GROUP_LOGON_ID) {
++      auto sid = group.Sid ? Sid::FromPSID(group.Sid) : std::nullopt;
++      if (!sid) {
++        ::SetLastError(ERROR_INVALID_SID);
++      }
++      return sid;
+     }
+   }
++  ::SetLastError(ERROR_NOT_FOUND);
+   return std::nullopt;
+ }
+ 
+diff --git a/sandbox/win/src/restricted_token.cc b/sandbox/win/src/restricted_token.cc
+--- a/sandbox/win/src/restricted_token.cc
++++ b/sandbox/win/src/restricted_token.cc
+@@ -29,6 +29,7 @@
+       base::win::AccessToken::FromCurrentProcess(/*impersonation=*/false,
+                                                  TOKEN_ALL_ACCESS);
+   if (!token) {
++    PLOG(ERROR) << "RestrictedToken: open broker process token";
+     return std::nullopt;
+   }
+   return CreateRestricted(*token);
+@@ -173,11 +174,13 @@
+   }
+ 
+   if (!new_token) {
++    PLOG(ERROR) << "RestrictedToken: derive restricted token";
+     return std::nullopt;
+   }
+ 
+   if (delete_all_privileges_ && remove_traversal_privilege_ &&
+       !new_token->RemoveAllPrivileges()) {
++    PLOG(ERROR) << "RestrictedToken: remove privileges";
+     return std::nullopt;
+   }
+ 
+@@ -185,6 +188,7 @@
+ 
+   std::optional<base::win::AccessControlList> dacl = new_token->DefaultDacl();
+   if (!dacl) {
++    PLOG(ERROR) << "RestrictedToken: read default DACL";
+     return std::nullopt;
+   }
+ 
+@@ -197,6 +201,7 @@
+     } else {
+       DWORD last_error = ::GetLastError();
+       if (last_error != ERROR_NOT_FOUND) {
++        PLOG(ERROR) << "RestrictedToken: read logon SID";
+         return std::nullopt;
+       }
+     }
+@@ -228,6 +233,7 @@
+   }
+ 
+   if (!dacl->SetEntries(dacl_entries)) {
++    PLOG(ERROR) << "RestrictedToken: build default DACL";
+     return std::nullopt;
+   }
+ 
+@@ -235,22 +241,26 @@
+     const auto attr_values =
+         token.GetSecurityAttribute(isolation_security_attr_);
+     if (!attr_values) {
++      PLOG(ERROR) << "RestrictedToken: read isolation security attribute";
+       return std::nullopt;
+     }
+ 
+     if (!dacl->AddAccessAllowedConditionalAce(
+             new_token->User(), /*ace_flags=*/0, GENERIC_ALL,
+             attr_values->GetConditionalExpression())) {
++      PLOG(ERROR) << "RestrictedToken: add isolation ACE";
+       return std::nullopt;
+     }
+   }
+ 
+   if (!new_token->SetDefaultDacl(*dacl)) {
++    PLOG(ERROR) << "RestrictedToken: set default DACL";
+     return std::nullopt;
+   }
+ 
+   if (integrity_rid_.has_value()) {
+     if (!new_token->SetIntegrityLevel(*integrity_rid_)) {
++      PLOG(ERROR) << "RestrictedToken: set integrity level";
+       return std::nullopt;
+     }
+   }

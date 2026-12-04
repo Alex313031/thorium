@@ -64,6 +64,45 @@ LOCALE_INTEGRATION_INPUTS = {
     "ui/shell_dialogs/execute_select_file_win.cc": "6185b18b1064d0733a190f982e8d4d79f308b8e5301dd9dca453f9ef9fe97e66",
 }
 
+SANDBOX_TOKEN_INPUTS = {
+    "base/win/access_token.cc": "85b31ed1d832416b535d500ba1234b66022c43b49c377726c562627cc7c6a96e",
+    "sandbox/win/src/restricted_token.cc": "10d2cc36c17acd084a978ebed921f85838755a9df9fc78188babc794c4b732a7",
+}
+
+XP_CHILD_HANDLE_INPUTS = {
+    "base/BUILD.gn": "cc6b4709c3fa3879a8cbce2f9243fe10d6712229ecdab93fbaab6ac848941ad1",
+    "base/command_line.cc": "957c691eca413b824ae80b7fbba0b96d8ae55b6bd92ce7a27b89bfc312950dde",
+    "base/memory/shared_memory_switch.cc": "f00cd09c7eb1dd1c8064423d90c2e08a87eac38f25d0b3d878a251a6ff934f06",
+    "base/process/launch.h": "75263bf717008f128d047f8daa2091ce0da4f68b841cf8ec5983afd72d1d1ecb",
+    "base/process/launch_win.cc": "49b8270ce3e7e981c8f97674593dd3aa7f839ec36d7db03403ff6bb3b2fa342a",
+    "base/win/legacy_child_handles.cc": "-",
+    "base/win/legacy_child_handles.h": "-",
+    "chrome/common/logging_chrome.cc": "7d07b82b468c8671a24fce0fd0ba6b5f1c4677c96412f4560d972a769d9c297b",
+    "content/shell/app/shell_main_delegate.cc": "6c0e9d6c800136310d20b78804756cb1efa52954920f3d0f5c2e24c848d1b9ec",
+    "content/utility/utility_main.cc": "34845b650a2411cdbbdd80fa0f7239669a3dfb2beaed84f54f8811ef24e47057",
+    "mojo/public/cpp/platform/platform_channel_endpoint.cc": "1e55998038cc137328ecac16b9b706895ea911d4c14a3f9db607b19278178eb6",
+    "sandbox/policy/win/sandbox_win.cc": "d8bd509fbfaf044c66e5474b24c4d1b924f404040d7a6f74322b52397be05c68",
+    "sandbox/win/src/broker_services.cc": "622bb7fd7e0d2bcd44b6faa154acdc5fafb5b7b720f77b0aa82e614b5309a3e7",
+    "sandbox/win/src/process_mitigations.cc": "b46ef99aa5b5aed0955bd42810ebcc8a55f17c3a4fe5c0406d297215a68bc396",
+    "sandbox/win/src/startup_information_helper.cc": "cdebbd18124dc93244e34c935b40bc52751662c9056518e4e5194886ae5a33c1",
+    "sandbox/win/src/startup_information_helper.h": "51d2c68bfc969da1c07c94c13f40ed16d4476d66381735619396a9fbc702b827",
+}
+
+XP_INTEGRITY_INPUTS = {
+    "content/app/sandbox_helper_win.cc": "877c187d3910e3d2a346f8f746190d1a08daaa63a384d6aa32708f530bf1b50a",
+    "content/browser/gpu/gpu_process_host.cc": "40f874a03fdb5cfb8de54f2513053253fc43bf14b9826d1285f3355196f8fb9f",
+    "content/browser/service_host/utility_sandbox_delegate_win.cc": "b6a75d00fd98b464c1fb4c303f5bb613f47c912061ad9380b5f241d87f451d5b",
+    "sandbox/features.cc": "a4460ddbdce7bfb93f93dd240ea06846f615b2d40eea2f53ad35429480379913",
+    "sandbox/features.h": "1d2a62bbf9f8303e496f085ad2587c067e3ad94758baf895e52c83da5dd257f7",
+    "sandbox/policy/win/sandbox_win.cc": "6bf630b875617a0a366286053d8655277f15e01433a7b90d393cda9f2297c778",
+}
+
+VISTA_STARTUP_ATTRIBUTE_INPUTS = {
+    "sandbox/win/src/process_mitigations.cc": "e01b469c1ab136dad156e34a96c4daf6aa9b08436a95351d70e4cf07a29a3363",
+    "sandbox/win/src/sandbox_policy_base.cc": "59e74afd141402324af146b04550afe82a42aced74dfcceac4fc605fbca8e1c8",
+    "sandbox/win/src/startup_information_helper.cc": "e48d6d68af80d38820259318ee2ca37d77e602b022e86a000d279afda67fa538",
+}
+
 REPAIRS = (
     (LOCALIZATION_INPUTS, "windows-localization.diff"),
     (LOCALE_CONSUMER_INPUTS, "windows-locale-consumers.diff"),
@@ -71,6 +110,10 @@ REPAIRS = (
     (LOCALE_INTEGRATION_INPUTS, "windows-locale-integration.diff"),
     ({"build/config/BUILDCONFIG.gn": "71be51cca1d24d575cb63ca271201018cce9bc547e245734d21c1bcfad139f27"},
      "windows-winwrap.diff"),
+    (SANDBOX_TOKEN_INPUTS, "windows-sandbox-token.diff"),
+    (XP_CHILD_HANDLE_INPUTS, "windows-xp-child-handles.diff"),
+    (XP_INTEGRITY_INPUTS, "windows-xp-integrity.diff"),
+    (VISTA_STARTUP_ATTRIBUTE_INPUTS, "windows-vista-startup-attributes.diff"),
 )
 
 

@@ -1,0 +1,240 @@
+diff --git a/content/app/sandbox_helper_win.cc b/content/app/sandbox_helper_win.cc
+--- a/content/app/sandbox_helper_win.cc
++++ b/content/app/sandbox_helper_win.cc
+@@ -5,6 +5,7 @@
+ #include "content/public/app/sandbox_helper_win.h"
+ 
+ #include "base/command_line.h"
++#include "sandbox/features.h"
+ #include "sandbox/policy/mojom/sandbox.mojom-shared.h"
+ #include "sandbox/policy/sandbox_type.h"
+ #include "sandbox/policy/switches.h"
+@@ -33,9 +34,12 @@
+     info->broker_services->SetStartingMitigations(starting_mitigations);
+ 
+     // Ensure the proper mitigations are enforced for the browser process.
+-    info->broker_services->RatchetDownSecurityMitigations(
+-        sandbox::MITIGATION_DEP | sandbox::MITIGATION_DEP_NO_ATL_THUNK |
+-        sandbox::MITIGATION_HARDEN_TOKEN_IL_POLICY);
++    sandbox::MitigationFlags mitigations =
++        sandbox::MITIGATION_DEP | sandbox::MITIGATION_DEP_NO_ATL_THUNK;
++    if (sandbox::features::IsMandatoryIntegrityControlSupported()) {
++      mitigations |= sandbox::MITIGATION_HARDEN_TOKEN_IL_POLICY;
++    }
++    info->broker_services->RatchetDownSecurityMitigations(mitigations);
+     // Note: these mitigations are "post-startup".  Some mitigations that need
+     // to be enabled sooner (e.g. MITIGATION_EXTENSION_POINT_DISABLE) are done
+     // so in Chrome_ELF.
+diff --git a/content/browser/gpu/gpu_process_host.cc b/content/browser/gpu/gpu_process_host.cc
+--- a/content/browser/gpu/gpu_process_host.cc
++++ b/content/browser/gpu/gpu_process_host.cc
+@@ -112,6 +112,7 @@
+ #include "base/win/security_descriptor.h"
+ #include "base/win/win_util.h"
+ #include "components/app_launch_prefetch/app_launch_prefetch.h"
++#include "sandbox/features.h"
+ #include "sandbox/policy/win/sandbox_win.h"
+ #include "sandbox/win/src/sandbox_policy.h"
+ #include "sandbox/win/src/window.h"
+@@ -433,19 +434,15 @@
+       return false;
+     }
+ 
+-    // Check if we are running on the winlogon desktop and set a delayed
+-    // integrity in this case. This is needed because a low integrity gpu
+-    // process will not be allowed to access the winlogon desktop (gpu process
+-    // integrity has to be at least medium in order to be able to access the
+-    // winlogon desktop normally). So instead, let the gpu process start with
+-    // the normal integrity and delay the switch to low integrity until after
+-    // the gpu process has started and has access to the desktop.
+-    if (ShouldSetDelayedIntegrity()) {
+-      config->SetDelayedIntegrityLevel(sandbox::INTEGRITY_LEVEL_LOW);
+-    } else {
+-      result = config->SetIntegrityLevel(sandbox::INTEGRITY_LEVEL_LOW);
+-      if (result != sandbox::SBOX_ALL_OK)
++    if (sandbox::features::IsMandatoryIntegrityControlSupported()) {
++      // Delay the switch to low integrity if the GPU needs to open a desktop
++      // that is inaccessible at low integrity (for example, Winlogon).
++      if (ShouldSetDelayedIntegrity()) {
++        config->SetDelayedIntegrityLevel(sandbox::INTEGRITY_LEVEL_LOW);
++      } else if (config->SetIntegrityLevel(sandbox::INTEGRITY_LEVEL_LOW) !=
++                 sandbox::SBOX_ALL_OK) {
+         return false;
++      }
+     }
+ 
+     // Block this DLL even if it is not loaded by the browser process.
+diff --git a/content/browser/service_host/utility_sandbox_delegate_win.cc b/content/browser/service_host/utility_sandbox_delegate_win.cc
+--- a/content/browser/service_host/utility_sandbox_delegate_win.cc
++++ b/content/browser/service_host/utility_sandbox_delegate_win.cc
+@@ -13,12 +13,12 @@
+ #include "base/win/scoped_handle.h"
+ #include "base/win/windows_handle_util.h"
+ #include "base/win/windows_version.h"
+-#include "base/win/windows_version.h"
+ #include "content/browser/sandboxed_process_launcher_delegate.h"
+ #include "content/public/browser/content_browser_client.h"
+ #include "content/public/common/content_client.h"
+ #include "content/public/common/content_switches.h"
+ #include "content/utility/sandbox_delegate_data.mojom.h"
++#include "sandbox/features.h"
+ #include "sandbox/policy/features.h"
+ #include "sandbox/policy/mojom/sandbox.mojom.h"
+ #include "sandbox/policy/win/sandbox_win.h"
+@@ -57,17 +57,18 @@
+   // AppLocker and similar application whitelisting solutions are in place.
+   CHECK(!config->IsConfigured(), base::NotFatalUntil::M159);
+ 
+-  if (base::win::GetVersion() >= base::win::Version::VISTA) {
+-  // Custom default policy allowing audio drivers to read device properties
+-  // (https://crbug.com/883326).
+-  auto result = config->SetIntegrityLevel(sandbox::INTEGRITY_LEVEL_LOW);
+-  if (result != sandbox::SBOX_ALL_OK) {
+-    return false;
+-  }
+-  config->SetLockdownDefaultDacl();
+-  config->SetDelayedIntegrityLevel(sandbox::INTEGRITY_LEVEL_LOW);
+-  } auto result = config->SetTokenLevel(sandbox::USER_RESTRICTED_SAME_ACCESS,
+-                                 sandbox::USER_RESTRICTED_NON_ADMIN);
++  if (sandbox::features::IsMandatoryIntegrityControlSupported()) {
++    // Custom default policy allowing audio drivers to read device properties
++    // (https://crbug.com/883326).
++    if (config->SetIntegrityLevel(sandbox::INTEGRITY_LEVEL_LOW) !=
++        sandbox::SBOX_ALL_OK) {
++      return false;
++    }
++    config->SetLockdownDefaultDacl();
++    config->SetDelayedIntegrityLevel(sandbox::INTEGRITY_LEVEL_LOW);
++  }
++  auto result = config->SetTokenLevel(sandbox::USER_RESTRICTED_SAME_ACCESS,
++                                      sandbox::USER_RESTRICTED_NON_ADMIN);
+   if (result != sandbox::SBOX_ALL_OK) {
+     return false;
+   }
+@@ -124,7 +125,9 @@
+   if (result != sandbox::SBOX_ALL_OK) {
+     return false;
+   }
+-  config->SetDelayedIntegrityLevel(sandbox::INTEGRITY_LEVEL_LOW);
++  if (sandbox::features::IsMandatoryIntegrityControlSupported()) {
++    config->SetDelayedIntegrityLevel(sandbox::INTEGRITY_LEVEL_LOW);
++  }
+   return true;
+ }
+ 
+@@ -140,10 +143,12 @@
+   if (result != sandbox::SBOX_ALL_OK) {
+     return false;
+   }
+-  config->SetDelayedIntegrityLevel(sandbox::INTEGRITY_LEVEL_UNTRUSTED);
+-  result = config->SetIntegrityLevel(sandbox::INTEGRITY_LEVEL_LOW);
+-  if (result != sandbox::SBOX_ALL_OK) {
+-    return false;
++  if (sandbox::features::IsMandatoryIntegrityControlSupported()) {
++    config->SetDelayedIntegrityLevel(sandbox::INTEGRITY_LEVEL_UNTRUSTED);
++    result = config->SetIntegrityLevel(sandbox::INTEGRITY_LEVEL_LOW);
++    if (result != sandbox::SBOX_ALL_OK) {
++      return false;
++    }
+   }
+   config->SetLockdownDefaultDacl();
+   config->SetDesktop(sandbox::Desktop::kAlternateWinstation);
+@@ -400,7 +405,7 @@
+     case sandbox::mojom::Sandbox::kAudio:
+       // Default policy is disabled for audio process to allow audio drivers
+       // to read device properties (https://crbug.com/883326).
+-      return base::win::GetVersion() >= base::win::Version::VISTA;
++      return sandbox::features::IsMandatoryIntegrityControlSupported();
+     default:
+       return false;
+   }
+@@ -462,13 +467,15 @@
+   }
+ 
+   if (sandbox_type_ == sandbox::mojom::Sandbox::kSpeechRecognition) {
+-    auto result = config->SetIntegrityLevel(sandbox::INTEGRITY_LEVEL_LOW);
+-    if (result != sandbox::SBOX_ALL_OK) {
+-      return false;
+-    }
+-    config->SetDelayedIntegrityLevel(sandbox::INTEGRITY_LEVEL_LOW);
+-    result = config->SetTokenLevel(sandbox::USER_RESTRICTED_SAME_ACCESS,
+-                                   sandbox::USER_LIMITED);
++    if (sandbox::features::IsMandatoryIntegrityControlSupported()) {
++      if (config->SetIntegrityLevel(sandbox::INTEGRITY_LEVEL_LOW) !=
++          sandbox::SBOX_ALL_OK) {
++        return false;
++      }
++      config->SetDelayedIntegrityLevel(sandbox::INTEGRITY_LEVEL_LOW);
++    }
++    auto result = config->SetTokenLevel(sandbox::USER_RESTRICTED_SAME_ACCESS,
++                                        sandbox::USER_LIMITED);
+     if (result != sandbox::SBOX_ALL_OK) {
+       return false;
+     }
+diff --git a/sandbox/features.cc b/sandbox/features.cc
+--- a/sandbox/features.cc
++++ b/sandbox/features.cc
+@@ -4,8 +4,24 @@
+ 
+ #include "sandbox/features.h"
+ 
++#if BUILDFLAG(IS_WIN)
++#include <windows.h>
++#endif
++
+ namespace sandbox::features {
+ #if BUILDFLAG(IS_WIN)
++bool IsMandatoryIntegrityControlSupported() {
++  const auto version = base::win::GetVersion();
++  if (version != base::win::Version::XP &&
++      version != base::win::Version::SERVER_2003) {
++    return true;
++  }
++  // Vista and later export AddMandatoryAce even in XP compatibility mode.
++  // If the module cannot be inspected, require integrity enforcement.
++  HMODULE advapi = ::GetModuleHandleW(L"advapi32.dll");
++  return !advapi || ::GetProcAddress(advapi, "AddMandatoryAce") != nullptr;
++}
++
+ bool IsAppContainerSandboxSupported() {
+   // Some APIs used for LPAC are unsupported below Windows 10 RS2 (1703 build
+   // 15063). In addition, it is not possible to apply process mitigations to an
+diff --git a/sandbox/features.h b/sandbox/features.h
+--- a/sandbox/features.h
++++ b/sandbox/features.h
+@@ -13,6 +13,8 @@
+ 
+ namespace sandbox::features {
+ #if BUILDFLAG(IS_WIN)
++bool IsMandatoryIntegrityControlSupported();
++
+ // Returns whether the App Container Sandbox is supported by the current
+ // Windows platform.
+ bool IsAppContainerSandboxSupported();
+diff --git a/sandbox/policy/win/sandbox_win.cc b/sandbox/policy/win/sandbox_win.cc
+--- a/sandbox/policy/win/sandbox_win.cc
++++ b/sandbox/policy/win/sandbox_win.cc
+@@ -218,14 +218,17 @@
+ }
+ 
+ ResultCode AddDefaultConfigForSandboxedProcess(TargetConfig* config) {
+-  // Prevents the renderers from manipulating low-integrity processes.
+-  config->SetDelayedIntegrityLevel(INTEGRITY_LEVEL_UNTRUSTED);
+-  ResultCode result = config->SetIntegrityLevel(INTEGRITY_LEVEL_LOW);
+-  if (result != SBOX_ALL_OK)
+-    return result;
++  if (sandbox::features::IsMandatoryIntegrityControlSupported()) {
++    // Prevents the renderers from manipulating low-integrity processes.
++    config->SetDelayedIntegrityLevel(INTEGRITY_LEVEL_UNTRUSTED);
++    ResultCode result = config->SetIntegrityLevel(INTEGRITY_LEVEL_LOW);
++    if (result != SBOX_ALL_OK)
++      return result;
++  }
+ 
+   // The initial token has to be restricted if the main token is restricted.
+-  result = config->SetTokenLevel(USER_RESTRICTED_SAME_ACCESS, USER_LOCKDOWN);
++  ResultCode result =
++      config->SetTokenLevel(USER_RESTRICTED_SAME_ACCESS, USER_LOCKDOWN);
+   if (result != SBOX_ALL_OK)
+     return result;
+ 

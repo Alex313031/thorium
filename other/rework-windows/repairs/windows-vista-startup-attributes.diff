@@ -1,0 +1,179 @@
+diff --git a/sandbox/win/src/process_mitigations.cc b/sandbox/win/src/process_mitigations.cc
+--- a/sandbox/win/src/process_mitigations.cc
++++ b/sandbox/win/src/process_mitigations.cc
+@@ -188,7 +188,7 @@
+             ::GetProcAddress(GetModuleHandleA("kernel32.dll"), "SetProcessDEPPolicy"));
+     if (set_process_dep_policy) {
+       if (!set_process_dep_policy(dep_flags)) {
+-        if (version >= base::win::Version::VISTA)
++        if (version >= base::win::Version::WIN7)
+           return false;
+         // An immutable DEP policy can reject a setter even when the requested
+         // protection is already active (e.g. XP booted with
+@@ -475,8 +475,8 @@
+ #error This platform is not supported.
+ #endif
+ 
+-  // XP SP3 can apply DEP inside the child. XP has no SEHOP policy.
+-  if (version < base::win::Version::VISTA)
++  // The mitigation policy attribute first shipped in Windows 7.
++  if (base::win::OSInfo::Kernel32Version() < base::win::Version::WIN7)
+     return;
+ 
+ // DEP and SEHOP are not valid for 64-bit Windows
+@@ -678,8 +678,10 @@
+ void ConvertProcessMitigationsToComponentFilter(MitigationFlags flags,
+                                                 COMPONENT_FILTER* filter) {
+   filter->ComponentFlags = 0;
+-  if (base::win::GetVersion() >= base::win::Version::VISTA &&
+-      (flags & MITIGATION_KTM_COMPONENT)) {
++  // KTM filtering first shipped in a servicing update for build 19041.
++  // The attribute update also checks support on unserviced builds.
++  if ((flags & MITIGATION_KTM_COMPONENT) &&
++      base::win::OSInfo::Kernel32Version() >= base::win::Version::WIN10_20H1) {
+     filter->ComponentFlags = COMPONENT_KTM;
+   }
+ }
+@@ -687,7 +689,8 @@
+ MitigationFlags FilterPostStartupProcessMitigations(MitigationFlags flags) {
+   base::win::Version version = base::win::GetVersion();
+ 
+-  if (version < base::win::Version::VISTA) {
++  // Before Windows 7 the 32-bit target must set its own DEP policy.
++  if (base::win::OSInfo::Kernel32Version() < base::win::Version::WIN7) {
+     return flags & (MITIGATION_BOTTOM_UP_ASLR | MITIGATION_DLL_SEARCH_ORDER |
+                     MITIGATION_HEAP_TERMINATE | MITIGATION_DEP |
+                     MITIGATION_DEP_NO_ATL_THUNK);
+diff --git a/sandbox/win/src/sandbox_policy_base.cc b/sandbox/win/src/sandbox_policy_base.cc
+--- a/sandbox/win/src/sandbox_policy_base.cc
++++ b/sandbox/win/src/sandbox_policy_base.cc
+@@ -693,9 +693,11 @@
+     return ret;
+ 
+   // Add in delayed mitigations and pseudo-mitigations enforced at startup.
++  MitigationFlags startup_mitigations = config()->GetProcessMitigations();
++  const MitigationFlags deferred =
++      FilterPostStartupProcessMitigations(startup_mitigations);
+   MitigationFlags delayed_mitigations =
+-      config()->GetDelayedProcessMitigations() |
+-      FilterPostStartupProcessMitigations(config()->GetProcessMitigations());
++      config()->GetDelayedProcessMitigations() | deferred;
+   if (!CanSetProcessMitigationsPostStartup(delayed_mitigations)) {
+     return SBOX_ERROR_BAD_PARAMS;
+   }
+@@ -708,7 +710,10 @@
+   if (SBOX_ALL_OK != ret)
+     return ret;
+ 
+-  MitigationFlags startup_mitigations = config()->GetProcessMitigations();
++  // The target skips mitigations that the broker reports as already active.
++  // DEP deferred to the target on XP/Vista was not set at process creation.
++  startup_mitigations &=
++      ~(deferred & (MITIGATION_DEP | MITIGATION_DEP_NO_ATL_THUNK));
+   static_assert(sizeof(g_shared_startup_mitigations) ==
+                 sizeof(startup_mitigations));
+   ret = target->TransferVariable(&startup_mitigations,
+diff --git a/sandbox/win/src/startup_information_helper.cc b/sandbox/win/src/startup_information_helper.cc
+--- a/sandbox/win/src/startup_information_helper.cc
++++ b/sandbox/win/src/startup_information_helper.cc
+@@ -11,6 +11,7 @@
+ #include <vector>
+ 
+ #include "base/check.h"
++#include "base/logging.h"
+ #include "base/memory/scoped_refptr.h"
+ #include "base/win/startup_information.h"
+ #include "base/win/windows_handle_util.h"
+@@ -23,6 +24,18 @@
+ namespace sandbox {
+ using base::win::StartupInformation;
+ 
++namespace {
++
++bool ReportAttributeFailure(const char* operation) {
++  const DWORD error = ::GetLastError();
++  LOG(ERROR) << "Sandbox startup: " << operation << " failed (Win32 error "
++             << error << ")";
++  ::SetLastError(error);
++  return false;
++}
++
++}  // namespace
++
+ StartupInformationHelper::StartupInformationHelper() {}
+ StartupInformationHelper::~StartupInformationHelper() {}
+ 
+@@ -132,14 +145,15 @@
+            !stdout_handle_ && !stderr_handle_ &&
+            expected_attributes == (inherited_handle_list_.empty() ? 0u : 1u);
+   }
+-  if (!startup_info_.InitializeProcThreadAttributeList(expected_attributes))
+-    return false;
++  if (!startup_info_.InitializeProcThreadAttributeList(expected_attributes)) {
++    return ReportAttributeFailure("InitializeProcThreadAttributeList");
++  }
+ 
+   if (mitigations_[0] || mitigations_[1]) {
+     if (!startup_info_.UpdateProcThreadAttribute(
+             PROC_THREAD_ATTRIBUTE_MITIGATION_POLICY, &mitigations_[0],
+             mitigations_size_)) {
+-      return false;
++      return ReportAttributeFailure("PROC_THREAD_ATTRIBUTE_MITIGATION_POLICY");
+     }
+     expected_attributes--;
+   }
+@@ -149,7 +163,7 @@
+             PROC_THREAD_ATTRIBUTE_COMPONENT_FILTER, &component_filter_,
+             sizeof(component_filter_)) &&
+         ::GetLastError() != ERROR_NOT_SUPPORTED) {
+-      return false;
++      return ReportAttributeFailure("PROC_THREAD_ATTRIBUTE_COMPONENT_FILTER");
+     }
+     expected_attributes--;
+   }
+@@ -159,7 +173,7 @@
+     if (!startup_info_.UpdateProcThreadAttribute(
+             PROC_THREAD_ATTRIBUTE_CHILD_PROCESS_POLICY,
+             &child_process_creation_, sizeof(child_process_creation_))) {
+-      return false;
++      return ReportAttributeFailure("PROC_THREAD_ATTRIBUTE_CHILD_PROCESS_POLICY");
+     }
+     expected_attributes--;
+   }
+@@ -168,7 +182,7 @@
+     if (!startup_info_.UpdateProcThreadAttribute(
+             PROC_THREAD_ATTRIBUTE_HANDLE_LIST, &inherited_handle_list_[0],
+             sizeof(HANDLE) * inherited_handle_list_.size())) {
+-      return false;
++      return ReportAttributeFailure("PROC_THREAD_ATTRIBUTE_HANDLE_LIST");
+     }
+     startup_info_.startup_info()->dwFlags |= STARTF_USESTDHANDLES;
+     startup_info_.startup_info()->hStdInput = nullptr;
+@@ -184,7 +198,7 @@
+     if (!startup_info_.UpdateProcThreadAttribute(
+             PROC_THREAD_ATTRIBUTE_JOB_LIST, &job_handle_list_[0],
+             sizeof(HANDLE) * job_handle_list_.size())) {
+-      return false;
++      return ReportAttributeFailure("PROC_THREAD_ATTRIBUTE_JOB_LIST");
+     }
+     expected_attributes--;
+   }
+@@ -193,7 +207,7 @@
+     if (!startup_info_.UpdateProcThreadAttribute(
+             PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES,
+             security_capabilities_.get(), sizeof(SECURITY_CAPABILITIES))) {
+-      return false;
++      return ReportAttributeFailure("PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES");
+     }
+     expected_attributes--;
+   }
+@@ -205,7 +219,8 @@
+             PROC_THREAD_ATTRIBUTE_ALL_APPLICATION_PACKAGES_POLICY,
+             &all_applications_package_policy_,
+             sizeof(all_applications_package_policy_))) {
+-      return false;
++      return ReportAttributeFailure(
++          "PROC_THREAD_ATTRIBUTE_ALL_APPLICATION_PACKAGES_POLICY");
+     }
+     expected_attributes--;
+   }

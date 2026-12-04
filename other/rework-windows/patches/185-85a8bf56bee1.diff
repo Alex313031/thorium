@@ -686,7 +686,7 @@ index 0be1688818063..7ee8e0fb90201 100644
    // by the DWM rather than Chrome, so that area can show through.  This
    // function does not describe the transparency of the whole window appearance,
 diff --git a/ui/views/widget/widget_hwnd_utils.cc b/ui/views/widget/widget_hwnd_utils.cc
-index c7be11d5e9cad3652ff9dd65532d9b58c11dac5b..45a2b8a74a08724a6a4391e07c15d824ec63c5f9 100644
+index c7be11d5e9cad3652ff9dd65532d9b58c11dac5b..e9cf04402ea8a859df18e390832e76b4de301a9b 100644
 --- a/ui/views/widget/widget_hwnd_utils.cc
 +++ b/ui/views/widget/widget_hwnd_utils.cc
 @@ -17,6 +17,10 @@
@@ -700,16 +700,23 @@ index c7be11d5e9cad3652ff9dd65532d9b58c11dac5b..45a2b8a74a08724a6a4391e07c15d824
  namespace views {
  
  namespace {
-@@ -128,7 +132,7 @@
+@@ -128,8 +132,14 @@
            (!base::FeatureList::IsEnabled(
                 ::features::kOmitNativeFrameOnShadowlessMenus) ||
             params.shadow_type != Widget::InitParams::ShadowType::kNone)) {
 -        styles.style |= WS_THICKFRAME;
 +        styles.style |= ui::win::IsAeroGlassEnabled() ? WS_THICKFRAME : WS_BORDER;
        }
++      if (is_translucent && params.force_software_compositing && !params.child &&
++          !(styles.ex_style & WS_EX_NOREDIRECTIONBITMAP)) {
++        // Keep the empty menu window off screen until UpdateLayeredWindow
++        // presents its first frame.
++        styles.ex_style |= WS_EX_LAYERED;
++      }
        styles.ex_style |= WS_EX_TOOLWINDOW;
        break;
-@@ -178,9 +182,11 @@
+     case Widget::InitParams::TYPE_DRAG:
+@@ -178,9 +188,11 @@
    //    in its style and must not have WS_SIZEBOX, WS_THICKFRAME, or
    //    WS_CAPTION in its style.
    //
