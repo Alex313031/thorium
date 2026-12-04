@@ -1,5 +1,49 @@
+diff --git a/chrome/browser/ui/bookmarks/bookmark_bar_controller.cc b/chrome/browser/ui/bookmarks/bookmark_bar_controller.cc
+index d92c213973240..122c64b38a47a 100644
+--- a/chrome/browser/ui/bookmarks/bookmark_bar_controller.cc
++++ b/chrome/browser/ui/bookmarks/bookmark_bar_controller.cc
+@@ -263,20 +263,10 @@ bool BookmarkBarController::ShouldShowBookmarkBar() const {
+     return false;
+   }
+ 
+-  bookmarks::BookmarkModel* bookmark_model =
+-      BookmarkModelFactory::GetForBrowserContext(profile);
+-  const bool has_bookmarks = bookmark_model && bookmark_model->HasBookmarks();
+-
+-  tab_groups::TabGroupSyncService* tab_group_service =
+-      tab_groups::TabGroupSyncServiceFactory::GetForProfile(profile);
+-  const bool has_saved_tab_groups =
+-      tab_group_service && !tab_group_service->GetAllGroups().empty() &&
+-      chrome::ShouldShowTabGroupsInBookmarkBar(profile);
+-
+-  // The bookmark bar is only shown if the user has added something to it.
+-  if (!has_bookmarks && !has_saved_tab_groups) {
+-    return false;
+-  }
++  // Thorium: upstream shows the bar on the New Tab Page only once the user
++  // has added a bookmark or a saved tab group to it. "Only show on the New Tab
++  // Page" means that here, also for an empty bar, which then shows the hint
++  // for adding bookmarks as it did before.
+ 
+   // Prevent the bookmark bar from showing itself when entering fullscreen if
+   // fullscreen is entered through webview (TAB). This creates a consistent
+@@ -321,6 +311,14 @@ void BookmarkBarController::DidFinishNavigation(
+ }
+ 
+ void BookmarkBarController::MaybeUpdateAutoRemovalPrefs() {
++  // Thorium: never hide the bookmark bar on the user's behalf. Upstream
++  // switches the setting to "never show" once the bar has been shown on the
++  // New Tab Page on more than 15 days without the user having chosen a
++  // setting, and that would include Thorium's default of always showing it.
++  if ((true)) {
++    return;
++  }
++
+   if (!base::FeatureList::IsEnabled(
+           ntp_features::kNtpSimplificationBookmarkBar)) {
+     return;
 diff --git a/components/bookmarks/browser/bookmark_utils.cc b/components/bookmarks/browser/bookmark_utils.cc
-index c7719aecb7077..62f93757692f1 100644
+index c7719aecb7077..f99ea692963fe 100644
 --- a/components/bookmarks/browser/bookmark_utils.cc
 +++ b/components/bookmarks/browser/bookmark_utils.cc
 @@ -1,4 +1,4 @@
@@ -8,7 +52,7 @@ index c7719aecb7077..62f93757692f1 100644
  // Use of this source code is governed by a BSD-style license that can be
  // found in the LICENSE file.
  
-@@ -449,7 +449,7 @@ bool DoesBookmarkContainWords(const std::u16string& title,
+@@ -449,20 +449,23 @@ bool DoesBookmarkContainWords(const std::u16string& title,
  
  void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
    registry->RegisterBooleanPref(
@@ -17,7 +61,16 @@ index c7719aecb7077..62f93757692f1 100644
        user_prefs::PrefRegistrySyncable::SYNCABLE_PREF);
    // `BookmarkBarVisibilityState::kOnlyShowOnNtp` is equivalent to
    // `kShowBookmarkBar` set to false.
-@@ -462,7 +462,7 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
++  // Thorium: the bar is always shown by default. This is the pref that decides
++  // while NtpSimplificationBookmarkBar is enabled, which it is by default;
++  // `kShowBookmarkBar` above only follows it.
+   registry->RegisterIntegerPref(
+       prefs::kBookmarkBarVisibilityState,
+-      static_cast<int>(BookmarkBarVisibilityState::kOnlyShowOnNtp),
++      static_cast<int>(BookmarkBarVisibilityState::kAlwaysShow),
+       user_prefs::PrefRegistrySyncable::SYNCABLE_PREF);
+   registry->RegisterBooleanPref(prefs::kEditBookmarksEnabled, true);
+   registry->RegisterBooleanPref(
        prefs::kShowAppsShortcutInBookmarkBar, false,
        user_prefs::PrefRegistrySyncable::SYNCABLE_PREF);
    registry->RegisterBooleanPref(
