@@ -103,6 +103,87 @@ VISTA_STARTUP_ATTRIBUTE_INPUTS = {
     "sandbox/win/src/startup_information_helper.cc": "e48d6d68af80d38820259318ee2ca37d77e602b022e86a000d279afda67fa538",
 }
 
+SERVICE_RESOLVER_INPUTS = {
+    "sandbox/win/src/service_resolver_32.cc": "f1f33681ff33da5cc1eb9de58111250f4ab674fda0846e0344f2a2a354d36dbf",
+}
+
+LEGACY_JOB_INPUTS = {
+    "sandbox/policy/win/sandbox_win.cc": "4cf337c0400d25132c31a87ca7c7e08b3a94ac0683b73bf8763a3f1a973af19b",
+    "sandbox/win/src/broker_services.cc": "322fccbdec58d2b8984a7d7113d4a5e52a6eac52f5bd676eb92f002eb309b19e",
+}
+
+HANDLE_CLOSER_INPUTS = {
+    "sandbox/win/src/handle_closer_agent.cc": "6a7d9fa8e6261b877555240bf0b0d66825c93e7574f18dcf863262766058fcf7",
+    "sandbox/win/src/handle_closer_agent.h": "332f4025db3ba27fba8ba980f9d916349e31b015af84d49d90c9f420588a4cd2",
+    "sandbox/win/src/win_utils.cc": "94328fa5997bb56903c4509ead50877aeacb4babf8d60b2db8a679cfed0ed92f",
+    "sandbox/win/src/win_utils.h": "d4cfaf12258fd114f6b596140df0fb25a49bf453bd48c1f3201376ef3583b3fe",
+}
+
+PDF_FONT_INPUTS = {
+    "third_party/pdfium/xfa/fgas/font/cfgas_fontmgr.cpp": "acca9f89a0c98fe1df85023eda7737e6c4022c4bdf86a3a60fd240a1fa49f0da",
+}
+
+CPU_FREQUENCY_INPUTS = {
+    "base/power_monitor/cpu_frequency_utils.cc": "5e8ddd805408df44fb3274fa3b01d2865c17dcc0c8d8a97fafe97a0937015e04",
+}
+
+ANGLE_DXGI_INPUTS = {
+    "third_party/angle/src/gpu_info_util/SystemInfo_win.cpp": "b2fde652ce9e1d93a2152f232b9d31f857b75778679518156643817081ac7e7b",
+}
+
+V8_POOL_INPUTS = {
+    "gin/v8_initializer.cc": "6f347593d0020fc000e46cf28b58df15a980ababdd83eb44357ce0e8185b2b3b",
+}
+
+GRAPHITE_INPUTS = {
+    "content/browser/gpu/gpu_data_manager_impl_private.cc": "7bfe11914bc7b97e4c4fd352fe73204724b959d8bc4d4805a513710b7887e6e4",
+    "gpu/config/gpu_finch_features.cc": "9c3a48ef4902f2dd7273446ef7fab674c3c1ed92be1e2fa56d53e027627a3506",
+}
+
+CPU_PROBE_INPUTS = {
+    "components/system_cpu/cpu_probe_win.cc": "c7f6be36fcd39f86db796ad8cdc43a5610e1314faa82e7ae98552c897b21fd28",
+}
+
+MEDIA_FOUNDATION_INPUTS = {
+    "media/base/media_switches.cc": "9ccdd36a499c08fd820c796fbbfa4233e61d2ae620434e716b53cecf26e38bc5",
+    "media/base/win/dxgi_device_manager.cc": "ae6b6a30ef782cb817a1848afd1869d9545fc08e30de2dedd2f006ec4d627f16",
+    "media/base/win/mf_initializer.cc": "d785c22358d3f6b29280d2c65c43244b19ddb44c821e1b2b110c9fb9b678d9d2",
+    "media/gpu/windows/mf_video_encoder_util.cc": "1130dd49c8ac2dfd3c23355d96e0dd8159393ee0ee937cfd2d0145bda1f3536c",
+}
+
+SWIFTSHADER_INPUTS = {
+    "ui/gl/BUILD.gn": "7d03878403802fc5a6aa17956553a02d726596f56fae11ee830cc9225bdf349d",
+    "ui/gl/init/gl_initializer_win.cc": "37583d85135d853c41c494744f30d1e5287a345a86e91f8bce1fdb9178f51ee7",
+}
+
+ANGLE_D3D9_IMAGE_INPUTS = {
+    "third_party/angle/src/libANGLE/renderer/d3d/d3d9/Image9.cpp": "4767abdba303adb562c49329961f446cdd513ffcf13780d3e9a7944c2c8dc460",
+}
+
+XP_GRAPHICS_INPUTS = {
+    "third_party/angle/src/libANGLE/renderer/d3d/d3d9/Image9.cpp": "3667ae68f985ef5141374139f19b3ee26e199a4e38128b2fe2adf7e92c025434",
+    "media/base/win/mf_initializer.cc": "9f793a42afbaebf7963a412845ac535cf389d34c9c607728a43afa3ca99a27e6",
+    "ui/gl/init/gl_display_initializer.cc": "afcb3990b1649d35f4d071ac390b67292e0e5ca24508a2c2c5b42f92cb25c538",
+    "gpu/config/gpu_info_collector_win.cc": "901915342789c98ea6845c380c150a07992787ec1fa42f3aeee6574e7082d4d7",
+}
+
+SWIFTSHADER_COUNTER_INPUTS = {
+    "third_party/swiftshader/src/Common/Resource.hpp": "2c1e8bf81ecd5d704de6fc00f316068a5f39731139a49c740f7a4eb0bb9caa8d",
+    "third_party/swiftshader/src/Shader/Shader.hpp": "bd57047a79b538b7932a4be2b50363eb2ef6f7083986479296bec56275c443c2",
+    "third_party/swiftshader/src/Shader/Shader.cpp": "0eaca097796311bdccec4b50b905797ef30f9b0834ece9a66fed0924bdcfacde",
+}
+
+LEGACY_UNINSTALL_INPUTS = {
+    "chrome/app/chrome_main_delegate.cc": "33b18f4afc8e90dfcf729c9c740683ef7b1efaac37fb4a467a904f9b9e3659b4",
+}
+
+XP_MENU_PRESENTATION_INPUTS = {
+    "ui/views/controls/menu/menu_config.h": "7dfd65515344dba48140fc95dacc186892fcd0afe6e0a72f36a2d7b83e2238ef",
+    "ui/views/controls/menu/menu_config_win.cc": "04466ba8b74ad65dc8b00bc044f712220de7c3af299f9eb899e976ff04314a8d",
+    "ui/views/controls/menu/menu_host.cc": "868e205754dea978fca8bae7a87ea6f4894b738f198500ed57cb6d41ca9340b8",
+    "ui/views/controls/menu/menu_scroll_view_container.cc": "6fdd3b0731a9258469fbeadf99b81a02d7b02c074fe09723213c8cfae4b0bd9c",
+}
+
 REPAIRS = (
     (LOCALIZATION_INPUTS, "windows-localization.diff"),
     (LOCALE_CONSUMER_INPUTS, "windows-locale-consumers.diff"),
@@ -114,6 +195,22 @@ REPAIRS = (
     (XP_CHILD_HANDLE_INPUTS, "windows-xp-child-handles.diff"),
     (XP_INTEGRITY_INPUTS, "windows-xp-integrity.diff"),
     (VISTA_STARTUP_ATTRIBUTE_INPUTS, "windows-vista-startup-attributes.diff"),
+    (SERVICE_RESOLVER_INPUTS, "windows-service-resolver.diff"),
+    (LEGACY_JOB_INPUTS, "windows-legacy-jobs.diff"),
+    (HANDLE_CLOSER_INPUTS, "windows-handle-closer.diff"),
+    (PDF_FONT_INPUTS, "windows-pdf-fonts.diff"),
+    (CPU_FREQUENCY_INPUTS, "windows-cpu-frequency.diff"),
+    (ANGLE_DXGI_INPUTS, "windows-angle-dxgi.diff"),
+    (V8_POOL_INPUTS, "windows-v8-pool.diff"),
+    (GRAPHITE_INPUTS, "windows-graphite.diff"),
+    (CPU_PROBE_INPUTS, "windows-cpu-probe.diff"),
+    (MEDIA_FOUNDATION_INPUTS, "windows-media-foundation.diff"),
+    (SWIFTSHADER_INPUTS, "windows-swiftshader.diff"),
+    (ANGLE_D3D9_IMAGE_INPUTS, "windows-angle-d3d9-image.diff"),
+    (XP_GRAPHICS_INPUTS, "windows-xp-graphics.diff"),
+    (SWIFTSHADER_COUNTER_INPUTS, "windows-swiftshader-counters.diff"),
+    (LEGACY_UNINSTALL_INPUTS, "windows-legacy-uninstall.diff"),
+    (XP_MENU_PRESENTATION_INPUTS, "windows-xp-menu-presentation.diff"),
 )
 
 

@@ -1,0 +1,21 @@
+diff --git a/third_party/angle/src/libANGLE/renderer/d3d/d3d9/Image9.cpp b/third_party/angle/src/libANGLE/renderer/d3d/d3d9/Image9.cpp
+--- a/third_party/angle/src/libANGLE/renderer/d3d/d3d9/Image9.cpp
++++ b/third_party/angle/src/libANGLE/renderer/d3d/d3d9/Image9.cpp
+@@ -1020,6 +1020,17 @@
+         return angle::Result::Continue;
+     }
+ 
++    if (!source->isRenderTarget())
++    {
++        // D3D9Ex uses DEFAULT rather than MANAGED storage even for textures
++        // without render-target usage. These textures are uploaded from the
++        // retained staging image; GPU writes require render-target storage.
++        // There is no render target to read back. Preserve the staging pixels
++        // and arrange for them to be uploaded when the storage is recreated.
++        mDirty = true;
++        return angle::Result::Continue;
++    }
++
+     RenderTargetD3D *renderTarget = nullptr;
+     ANGLE_TRY(source->getRenderTarget(context, imageIndex, &renderTarget));
+ 

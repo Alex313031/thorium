@@ -1,0 +1,283 @@
+diff --git a/sandbox/win/src/handle_closer_agent.cc b/sandbox/win/src/handle_closer_agent.cc
+--- a/sandbox/win/src/handle_closer_agent.cc
++++ b/sandbox/win/src/handle_closer_agent.cc
+@@ -7,6 +7,7 @@
+ #include <Windows.h>
+ #include <winternl.h>
+ 
++#include <ntstatus.h>
+ #include <stddef.h>
+ #include <winnls.h>
+ 
+@@ -18,7 +19,6 @@
+ #include "base/win/static_constants.h"
+ #include "base/win/win_util.h"
+ #include "base/win/windows_handle_util.h"
+-#include "base/win/windows_version.h"
+ #include "sandbox/win/src/heap_helper.h"
+ #include "sandbox/win/src/win_utils.h"
+ 
+@@ -90,28 +90,29 @@
+ 
+ HandleCloserAgent::~HandleCloserAgent() {}
+ 
+-static DWORD rtThreadGetCurrentProcessorNumber(void)
+-{
+-    static bool           fInitialized = false;
+-    static DWORD (WINAPI *pfnGetCurrentProcessorNumber)(void) = NULL;
+-    if (!fInitialized)
+-    {
+-        HMODULE hmodKernel32 = GetModuleHandleW(L"kernel32.dll");
+-        if (hmodKernel32)
+-            pfnGetCurrentProcessorNumber = (DWORD (WINAPI*)(void))GetProcAddress(hmodKernel32, "GetCurrentProcessorNumber");
+-        fInitialized = true;
+-    }
+-    if (pfnGetCurrentProcessorNumber)
+-        return pfnGetCurrentProcessorNumber();
+-    DWORD_PTR xBX;
+-    __asm
+-    {
+-        mov     eax, 1
+-        cpuid
+-        mov     [xBX], ebx
+-    }
+-    return (DWORD)(xBX);
+-}
++static DWORD GetProcessorForHandleStuffing() {
++  static const auto get_current_processor =
++      reinterpret_cast<decltype(&::GetCurrentProcessorNumber)>(::GetProcAddress(
++          ::GetModuleHandleW(L"kernel32.dll"), "GetCurrentProcessorNumber"));
++  if (get_current_processor) {
++    return get_current_processor();
++  }
++
++  // XP has no GetCurrentProcessorNumber. A CPUID APIC ID is not a Windows
++  // processor index, so start with a processor allowed by the process mask.
++  DWORD_PTR process_mask = 0;
++  DWORD_PTR system_mask = 0;
++  if (::GetProcessAffinityMask(::GetCurrentProcess(), &process_mask,
++                               &system_mask)) {
++    for (DWORD processor = 0; processor < sizeof(DWORD_PTR) * 8; ++processor) {
++      if (process_mask & (DWORD_PTR{1} << processor)) {
++        return processor;
++      }
++    }
++  }
++  return MAXDWORD;
++}
++
+ // Attempts to stuff |closed_handle| with a duplicated handle for a dummy Event
+ // with no access. This should allow the handle to be closed, to avoid
+ // generating EXCEPTION_INVALID_HANDLE on shutdown, but nothing else. For now
+@@ -127,12 +128,18 @@
+ 
+   std::vector<HANDLE> to_close;
+ 
+-  const DWORD original_proc_num = rtThreadGetCurrentProcessorNumber();
++  const DWORD original_proc_num = GetProcessorForHandleStuffing();
++  if (original_proc_num >= sizeof(DWORD_PTR) * 8) {
++    return false;
++  }
+   DWORD proc_num = original_proc_num;
+   DWORD_PTR original_affinity_mask =
+       ::SetThreadAffinityMask(GetCurrentThread(), DWORD_PTR{1} << proc_num);
++  if (!original_affinity_mask) {
++    return false;
++  }
+   bool found_handle = false;
+-  BOOL result = FALSE;
++  BOOL result = TRUE;
+ 
+   // There is per-processor based free list of handles entries. The free handle
+   // from current processor's freelist is preferred for reusing, so cycling
+@@ -198,12 +205,6 @@
+     return false;
+   }
+ 
+-  if (base::win::GetVersion() < base::win::Version::WIN8_1) {
+-    if (!GetCurrentProcessHandlesWin7())
+-      return false;
+-    return true;
+-  }
+-
+   // The system call will return only handles up to the buffer size so add a
+   // margin of error of an additional 1000 handles.
+   auto handles = base::HeapArray<uint32_t>::WithSize(handle_count + 1000);
+@@ -213,6 +214,22 @@
+       handles.data(), static_cast<ULONG>(handles.size() * sizeof(uint32_t)),
+       &return_length);
+ 
++  // This runs after token lockdown. Probe the API instead of reading a DLL
++  // version from disk or relying on a compatibility-mode version number.
++  if (status == STATUS_INVALID_INFO_CLASS || status == STATUS_NOT_IMPLEMENTED ||
++      status == STATUS_NOT_SUPPORTED) {
++    auto legacy_handles = GetCurrentProcessHandlesWin7();
++    if (!legacy_handles) {
++      return false;
++    }
++    for (const auto& [type_name, type_handles] : *legacy_handles) {
++      for (HANDLE handle : type_handles) {
++        MaybeCloseHandle(type_name, handle);
++      }
++    }
++    return true;
++  }
++
+   if (!NT_SUCCESS(status)) {
+     ::SetLastError(GetLastErrorFromNtStatus(status));
+     return false;
+@@ -231,7 +248,7 @@
+   return true;
+ }
+ 
+-bool HandleCloserAgent::MaybeCloseHandle(std::wstring& type_name,
++bool HandleCloserAgent::MaybeCloseHandle(const std::wstring& type_name,
+                                          HANDLE handle) {
+   bool bClose = false;
+   // Determine if the handle should be closed. Avoid matching the type unless
+diff --git a/sandbox/win/src/handle_closer_agent.h b/sandbox/win/src/handle_closer_agent.h
+--- a/sandbox/win/src/handle_closer_agent.h
++++ b/sandbox/win/src/handle_closer_agent.h
+@@ -36,7 +36,7 @@
+   // Attempt to stuff a closed handle with a dummy Event. Only File and Event
+   // handles can be stuffed.
+   bool AttemptToStuffHandleSlot(HANDLE closed_handle);
+-  bool MaybeCloseHandle(std::wstring& type_name, HANDLE handle);
++  bool MaybeCloseHandle(const std::wstring& type_name, HANDLE handle);
+ 
+   HandleCloserConfig config_;
+   bool is_csrss_connected_;
+diff --git a/sandbox/win/src/win_utils.cc b/sandbox/win/src/win_utils.cc
+--- a/sandbox/win/src/win_utils.cc
++++ b/sandbox/win/src/win_utils.cc
+@@ -47,6 +47,24 @@
+ #undef SystemFunction036
+ 
+ namespace {
++
++// Layouts for SystemExtendedHandleInformation (64). Pointer-sized fields are
++// required: the older SystemHandleInformation format truncates process IDs.
++struct SystemHandleInformationHeader {
++  ULONG_PTR number_of_handles;
++  ULONG_PTR reserved;
++};
++
++struct SystemHandleEntry {
++  PVOID object;
++  ULONG_PTR process_id;
++  ULONG_PTR handle_value;
++  ULONG granted_access;
++  USHORT creator_backtrace_index;
++  USHORT object_type_index;
++  ULONG handle_attributes;
++  ULONG reserved;
++};
+ 
+ NTSTATUS WrapQueryObject(HANDLE handle,
+                          OBJECT_INFORMATION_CLASS info_class,
+@@ -152,33 +170,64 @@
+ }
+ 
+ std::optional<ProcessHandleMap> GetCurrentProcessHandlesWin7() {
+-  DWORD handle_count = UINT_MAX;
+-  const int kInvalidHandleThreshold = 100;
+-  const size_t kHandleOffset = 4;  // Handles are always a multiple of 4.
+-
+-  if (!::GetProcessHandleCount(::GetCurrentProcess(), &handle_count))
+-    return std::nullopt;
+-  ProcessHandleMap handle_map;
+-
+-  uint32_t handle_value = 0;
+-  int invalid_count = 0;
+-
+-  // Keep incrementing until we hit the number of handles reported by
+-  // GetProcessHandleCount(). If we hit a very long sequence of invalid
+-  // handles we assume that we've run past the end of the table.
+-  while (handle_count && invalid_count < kInvalidHandleThreshold) {
+-    handle_value += kHandleOffset;
+-    HANDLE handle = base::win::Uint32ToHandle(handle_value);
+-    auto type_name = GetTypeNameFromHandle(handle);
+-    if (!type_name) {
+-      ++invalid_count;
++  constexpr auto kSystemExtendedHandleInformation =
++      static_cast<SYSTEM_INFORMATION_CLASS>(64);
++  constexpr size_t kMaxSnapshotSize = 64 * 1024 * 1024;
++  std::vector<uint8_t> buffer(1024 * 1024);
++  // Other processes can open handles between queries. Bound both the retries
++  // and allocation, and never treat an incomplete snapshot as success.
++  for (int attempt = 0; attempt < 8; ++attempt) {
++    ULONG returned = 0;
++    NTSTATUS status = ::NtQuerySystemInformation(
++        kSystemExtendedHandleInformation, buffer.data(),
++        static_cast<ULONG>(buffer.size()), &returned);
++    if (status == STATUS_INFO_LENGTH_MISMATCH ||
++        status == STATUS_BUFFER_TOO_SMALL) {
++      size_t next_size =
++          std::max(buffer.size() * 2, static_cast<size_t>(returned));
++      if (next_size > kMaxSnapshotSize) {
++        break;
++      }
++      buffer.resize(next_size);
+       continue;
+     }
+-
+-    --handle_count;
+-    handle_map[type_name.value()].push_back(handle);
+-  }
+-  return handle_map;
++    if (!NT_SUCCESS(status)) {
++      ::SetLastError(GetLastErrorFromNtStatus(status));
++      return std::nullopt;
++    }
++    if (returned < sizeof(SystemHandleInformationHeader) ||
++        returned > buffer.size()) {
++      ::SetLastError(ERROR_BAD_LENGTH);
++      return std::nullopt;
++    }
++    auto bytes = base::span(buffer).first(returned);
++    SystemHandleInformationHeader header;
++    base::byte_span_from_ref(header).copy_from(bytes.first<sizeof(header)>());
++    bytes = bytes.subspan(sizeof(header));
++    if (header.number_of_handles > bytes.size() / sizeof(SystemHandleEntry)) {
++      ::SetLastError(ERROR_BAD_LENGTH);
++      return std::nullopt;
++    }
++
++    ProcessHandleMap handle_map;
++    const ULONG_PTR process_id = ::GetCurrentProcessId();
++    for (ULONG_PTR index = 0; index < header.number_of_handles; ++index) {
++      SystemHandleEntry entry;
++      base::byte_span_from_ref(entry).copy_from(bytes.first<sizeof(entry)>());
++      bytes = bytes.subspan(sizeof(entry));
++      if (entry.process_id != process_id) {
++        continue;
++      }
++      HANDLE handle = reinterpret_cast<HANDLE>(entry.handle_value);
++      auto type_name = GetTypeNameFromHandle(handle);
++      if (type_name) {
++        handle_map[*type_name].push_back(handle);
++      }
++    }
++    return handle_map;
++  }
++  ::SetLastError(ERROR_INSUFFICIENT_BUFFER);
++  return std::nullopt;
+ }
+ 
+ bool ContainsNulCharacter(std::wstring_view str) {
+diff --git a/sandbox/win/src/win_utils.h b/sandbox/win/src/win_utils.h
+--- a/sandbox/win/src/win_utils.h
++++ b/sandbox/win/src/win_utils.h
+@@ -73,9 +73,9 @@
+ // Converts a NTSTATUS code to a Win32 error code.
+ DWORD GetLastErrorFromNtStatus(NTSTATUS status);
+ 
+-// Fallback function for GetCurrentProcessHandles. Should only be needed on
+-// Windows 7 which doesn't support the API to query all process handles. This
+-// uses a brute force method to get the process handles.
++// Enumerates this process's handles on systems before Windows 8.1, which lack
++// ProcessHandleTable. Uses a system snapshot so gaps in handle values do not
++// truncate the result. Returns nullopt if the snapshot cannot be obtained.
+ std::optional<ProcessHandleMap> GetCurrentProcessHandlesWin7();
+ 
+ // Returns true if the string contains a NUL ('\0') character.

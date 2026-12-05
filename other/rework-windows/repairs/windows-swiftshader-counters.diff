@@ -1,0 +1,60 @@
+diff --git a/third_party/swiftshader/src/Common/Resource.hpp b/third_party/swiftshader/src/Common/Resource.hpp
+--- a/third_party/swiftshader/src/Common/Resource.hpp
++++ b/third_party/swiftshader/src/Common/Resource.hpp
+@@ -99,10 +99,11 @@
+ 
+ 		MutexLock criticalSection;
+ 		Event unblock;
+-		volatile int blocked;
++		// These fields are protected by criticalSection.
++		int blocked;
+ 
+-		volatile Accessor accessor;
+-		volatile int count;
++		Accessor accessor;
++		int count;
+ 		bool orphaned;
+ 
+ 		void *buffer;
+diff --git a/third_party/swiftshader/src/Shader/Shader.hpp b/third_party/swiftshader/src/Shader/Shader.hpp
+--- a/third_party/swiftshader/src/Shader/Shader.hpp
++++ b/third_party/swiftshader/src/Shader/Shader.hpp
+@@ -17,6 +17,7 @@
+ 
+ #include "Common/Types.hpp"
+ 
++#include <atomic>
+ #include <string>
+ #include <vector>
+ 
+@@ -664,7 +665,7 @@
+ 
+ 	private:
+ 		const int serialID;
+-		static volatile int serialCounter;
++		static std::atomic<int> serialCounter;
+ 
+ 		bool dynamicBranching;
+ 		bool containsBreak;
+diff --git a/third_party/swiftshader/src/Shader/Shader.cpp b/third_party/swiftshader/src/Shader/Shader.cpp
+--- a/third_party/swiftshader/src/Shader/Shader.cpp
++++ b/third_party/swiftshader/src/Shader/Shader.cpp
+@@ -30,7 +30,7 @@
+ 
+ namespace sw
+ {
+-	volatile int Shader::serialCounter = 1;
++	std::atomic<int> Shader::serialCounter{1};
+ 
+ 	Shader::Opcode Shader::OPCODE_DP(int i)
+ 	{
+@@ -1133,7 +1133,8 @@
+ 		       analysisLeave;
+ 	}
+ 
+-	Shader::Shader() : serialID(serialCounter++)
++	// The counter assigns IDs; it does not publish shader state to other threads.
++	Shader::Shader() : serialID(serialCounter.fetch_add(1, std::memory_order_relaxed))
+ 	{
+ 		usedSamplers = 0;
+ 	}

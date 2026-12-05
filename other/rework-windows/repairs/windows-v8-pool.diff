@@ -1,0 +1,33 @@
+diff --git a/gin/v8_initializer.cc b/gin/v8_initializer.cc
+--- a/gin/v8_initializer.cc
++++ b/gin/v8_initializer.cc
+@@ -7,6 +7,7 @@
+ #include <stddef.h>
+ #include <stdint.h>
+ 
++#include <algorithm>
+ #include <cstdint>
+ #include <memory>
+ #include <optional>
+@@ -625,7 +626,20 @@
+   const size_t min_pool_size = partition_alloc::internal::
+       PartitionAddressSpace::ConfigurablePoolMinSize();
+   size_t pool_size = max_pool_size;
+-  // Try to reserve the maximum size of the pool at first, then keep halving
++#if BUILDFLAG(IS_WIN) && defined(ARCH_CPU_X86_64)
++  // Reserving virtual memory is expensive before Windows 8.1. Start with at
++  // most 8 GiB, matching V8's minimum sandbox reservation on these systems,
++  // while respecting configurations with a smaller PartitionAlloc pool.
++  // V8 can initialize after sandbox lockdown. Reuse PA's RtlGetVersion check,
++  // which does not need to read DLL version information from disk.
++  if (partition_alloc::internal::PartitionAddressSpace::
++          IsLegacyWindowsVersion()) {
++    constexpr size_t kLegacyPoolSize = size_t{8} << 30;
++    pool_size = std::min(pool_size, kLegacyPoolSize);
++    DCHECK_GE(pool_size, min_pool_size);
++  }
++#endif
++  // Try to reserve the selected size of the pool at first, then keep halving
+   // the size on failure until it succeeds.
+   uintptr_t pool_base = 0;
+   while (!pool_base && pool_size >= min_pool_size) {

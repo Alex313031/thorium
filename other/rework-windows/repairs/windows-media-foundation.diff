@@ -1,0 +1,76 @@
+diff --git a/media/base/media_switches.cc b/media/base/media_switches.cc
+--- a/media/base/media_switches.cc
++++ b/media/base/media_switches.cc
+@@ -2055,7 +2055,9 @@
+ 
+ #if BUILDFLAG(IS_WIN)
+ bool IsMediaFoundationD3D11VideoCaptureEnabled() {
+-  return base::FeatureList::IsEnabled(kMediaFoundationD3D11VideoCapture);
++  // MF's DXGI device manager and surface buffers require Windows 8.
++  return base::win::GetVersion() >= base::win::Version::WIN8 &&
++         base::FeatureList::IsEnabled(kMediaFoundationD3D11VideoCapture);
+ }
+ 
+ bool IsWindowsProcessLoopbackCaptureSupported() {
+diff --git a/media/base/win/dxgi_device_manager.cc b/media/base/win/dxgi_device_manager.cc
+--- a/media/base/win/dxgi_device_manager.cc
++++ b/media/base/win/dxgi_device_manager.cc
+@@ -62,7 +62,8 @@
+ }
+ 
+ scoped_refptr<DXGIDeviceManager> DXGIDeviceManager::Create(CHROME_LUID luid) {
+-  if (base::win::GetVersion() < base::win::Version::WIN8 ||!InitializeMediaFoundation()) {
++  if (base::win::GetVersion() < base::win::Version::WIN8 ||
++      !InitializeMediaFoundation()) {
+     DLOG(ERROR) << "MF DXGI Device Manager is not available";
+     return nullptr;
+   }
+@@ -88,7 +89,8 @@
+ scoped_refptr<DXGIDeviceManager> DXGIDeviceManager::Create(
+     CHROME_LUID luid,
+     ID3D11Device* shared_device) {
+-  if (!InitializeMediaFoundation()) {
++  if (base::win::GetVersion() < base::win::Version::WIN8 ||
++      !InitializeMediaFoundation()) {
+     DLOG(ERROR) << "MF DXGI Device Manager is not available";
+     return nullptr;
+   }
+diff --git a/media/base/win/mf_initializer.cc b/media/base/win/mf_initializer.cc
+--- a/media/base/win/mf_initializer.cc
++++ b/media/base/win/mf_initializer.cc
+@@ -17,6 +17,7 @@
+ #include "base/threading/thread_restrictions.h"
+ #include "base/win/delayload_helpers.h"
+ #include "base/win/scoped_handle.h"
++#include "base/win/windows_version.h"
+ #include "media/base/win/media_foundation_package_runtime_locator.h"
+ 
+ class ScopedAllowBlockingForMediaFoundation : public base::ScopedAllowBlocking {
+@@ -117,6 +118,14 @@
+   }
+ 
+   bool ResolveMediaFoundationDelayloads() {
++    // MFPlat's delay imports also include DXGI helpers used only on Windows
++    // 8 and later. Resolving all of them on Windows 7 rejects an otherwise
++    // usable Media Foundation runtime before MFStartup can be called. Keep
++    // normal per-function delay loading on these systems instead.
++    if (base::win::GetVersion() < base::win::Version::WIN8) {
++      return true;
++    }
++
+     // Mitigate the issues caused by loading DLLs on a background thread; see
+     // https://crbug.com/41464781. The DLLs should already be loaded on account
+     // of `LoadMediaFoundationLibraries()`, but it is possible that resolving
+diff --git a/media/gpu/windows/mf_video_encoder_util.cc b/media/gpu/windows/mf_video_encoder_util.cc
+--- a/media/gpu/windows/mf_video_encoder_util.cc
++++ b/media/gpu/windows/mf_video_encoder_util.cc
+@@ -639,7 +639,8 @@
+ 
+ bool IsMediaFoundationD3DVideoProcessingEnabled(
+     const gpu::GpuDriverBugWorkarounds& workarounds) {
+-  return base::FeatureList::IsEnabled(kMediaFoundationD3DVideoProcessing) &&
++  return base::win::GetVersion() >= base::win::Version::WIN8 &&
++         base::FeatureList::IsEnabled(kMediaFoundationD3DVideoProcessing) &&
+          !workarounds.disable_media_foundation_d3d_video_processing;
+ }
+ 

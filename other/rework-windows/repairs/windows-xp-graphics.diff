@@ -1,0 +1,185 @@
+diff --git a/third_party/angle/src/libANGLE/renderer/d3d/d3d9/Image9.cpp b/third_party/angle/src/libANGLE/renderer/d3d/d3d9/Image9.cpp
+--- a/third_party/angle/src/libANGLE/renderer/d3d/d3d9/Image9.cpp
++++ b/third_party/angle/src/libANGLE/renderer/d3d/d3d9/Image9.cpp
+@@ -439,7 +439,13 @@
+     IDirect3DSurface9 *sourceSurface = nullptr;
+     ANGLE_TRY(getSurface(context9, &sourceSurface));
+ 
+-    ASSERT(sourceSurface && sourceSurface != destSurface);
++    ASSERT(sourceSurface);
++    if (sourceSurface == destSurface)
++    {
++        // Managed images already refer to the storage's surface. The caller
++        // has marked its mip level dirty; no upload to DEFAULT storage is needed.
++        return angle::Result::Continue;
++    }
+ 
+     RECT rect;
+     rect.left   = area.x;
+@@ -456,15 +462,13 @@
+         D3DSURFACE_DESC desc;
+         sourceSurface->GetDesc(&desc);
+ 
+-        IDirect3DSurface9 *surf = 0;
++        angle::ComPtr<IDirect3DSurface9> surf;
+         HRESULT result = device->CreateOffscreenPlainSurface(desc.Width, desc.Height, desc.Format,
+                                                              D3DPOOL_SYSTEMMEM, &surf, nullptr);
+         ANGLE_TRY_HR(context9, result, "Internal CreateOffscreenPlainSurface call failed");
+ 
+-        auto err = CopyLockableSurfaces(context9, surf, sourceSurface);
+-        result   = device->UpdateSurface(surf, &rect, destSurface, &point);
+-        SafeRelease(surf);
+-        ANGLE_TRY(err);
++        ANGLE_TRY(CopyLockableSurfaces(context9, surf.Get(), sourceSurface));
++        result = device->UpdateSurface(surf.Get(), &rect, destSurface, &point);
+         ASSERT(SUCCEEDED(result));
+         ANGLE_TRY_HR(context9, result, "Internal UpdateSurface call failed");
+     }
+diff --git a/media/base/win/mf_initializer.cc b/media/base/win/mf_initializer.cc
+--- a/media/base/win/mf_initializer.cc
++++ b/media/base/win/mf_initializer.cc
+@@ -38,6 +38,12 @@
+ // sandbox initialization or it will always fail.
+ bool LoadMediaFoundationLibraries() {
+   static const bool kDidLoadSucceed = []() {
++    // Media Foundation is unavailable on XP. Report that capability before
++    // loading DLLs, rather than treating it as a broken Vista+ installation.
++    if (base::win::GetVersion() < base::win::Version::VISTA) {
++      return false;
++    }
++
+     ScopedAllowBlockingForMediaFoundation allow_io_to_load_library;
+     for (const wchar_t* mfdll : {L"mf.dll", L"mfplat.dll"}) {
+       base::NativeLibraryLoadError error;
+diff --git a/ui/gl/init/gl_display_initializer.cc b/ui/gl/init/gl_display_initializer.cc
+--- a/ui/gl/init/gl_display_initializer.cc
++++ b/ui/gl/init/gl_display_initializer.cc
+@@ -8,11 +8,16 @@
+ 
+ #include "base/command_line.h"
+ #include "base/trace_event/trace_event.h"
++#include "build/build_config.h"
+ #include "ui/gl/gl_bindings.h"
+ #include "ui/gl/gl_features.h"
+ #include "ui/gl/gl_implementation.h"
+ #include "ui/gl/gl_utils.h"
+ #include "ui/gl/init/gl_factory.h"
++
++#if BUILDFLAG(IS_WIN)
++#include "base/win/windows_version.h"
++#endif
+ 
+ namespace gl::init {
+ 
+@@ -103,7 +108,12 @@
+   if (supports_angle_d3d) {
+     if (use_angle_default) {
+       // Default mode for ANGLE - try D3D11, else try D3D9
+-      if (!GetGlWorkarounds().disable_d3d11) {
++      bool use_d3d11 = !GetGlWorkarounds().disable_d3d11;
++#if BUILDFLAG(IS_WIN)
++      // XP has no DXGI/D3D11 runtime; use the existing D3D9 fallback directly.
++      use_d3d11 &= base::win::GetVersion() >= base::win::Version::VISTA;
++#endif
++      if (use_d3d11) {
+         AddInitDisplay(init_displays, ANGLE_D3D11);
+       }
+       if (features::IsANGLED3D9FallbackAllowed()) {
+diff --git a/gpu/config/gpu_info_collector_win.cc b/gpu/config/gpu_info_collector_win.cc
+--- a/gpu/config/gpu_info_collector_win.cc
++++ b/gpu/config/gpu_info_collector_win.cc
+@@ -13,6 +13,7 @@
+ #include <DirectML.h>
+ #include <d3d11.h>
+ #include <d3d11_3.h>
++#include <d3d9.h>
+ #include <dxgi.h>
+ #include <dxgi1_6.h>
+ #include <stddef.h>
+@@ -468,26 +469,71 @@
+   }
+ }
+ 
++bool CollectDriverInfoD3D9(GPUInfo* gpu_info) {
++  // XP and systems using older display drivers may not expose DXGI. D3D9
++  // still supplies the PCI IDs needed by the GPU blocklist and workarounds.
++  base::ScopedNativeLibrary d3d9_library(base::LoadSystemLibrary(L"d3d9.dll"));
++  if (!d3d9_library.is_valid()) {
++    return false;
++  }
++  using CreateD3D9Function = IDirect3D9*(WINAPI*)(UINT);
++  auto create_d3d9 = reinterpret_cast<CreateD3D9Function>(
++      d3d9_library.GetFunctionPointer("Direct3DCreate9"));
++  if (!create_d3d9) {
++    return false;
++  }
++  Microsoft::WRL::ComPtr<IDirect3D9> d3d9;
++  d3d9.Attach(create_d3d9(D3D_SDK_VERSION));
++  if (!d3d9) {
++    return false;
++  }
++
++  bool found_adapter = false;
++  for (UINT i = 0; i < d3d9->GetAdapterCount(); ++i) {
++    D3DADAPTER_IDENTIFIER9 desc = {};
++    if (FAILED(d3d9->GetAdapterIdentifier(i, 0, &desc))) {
++      continue;
++    }
++    GPUInfo::GPUDevice device;
++    device.vendor_id = desc.VendorId;
++    device.device_id = desc.DeviceId;
++    device.sub_sys_id = desc.SubSysId;
++    device.revision = desc.Revision;
++    device.device_string = std::string(
++        desc.Description,
++        UNSAFE_TODO(strnlen_s(desc.Description, std::size(desc.Description))));
++    device.driver_vendor = DriverVendorStringFromVendorId(device.vendor_id);
++    device.driver_version = DriverVersionToString(desc.DriverVersion);
++    if (!found_adapter) {
++      gpu_info->gpu = device;
++      found_adapter = true;
++    } else {
++      gpu_info->secondary_gpus.push_back(device);
++    }
++  }
++  return found_adapter;
++}
++
+ bool CollectDriverInfoD3D(GPUInfo* gpu_info) {
+   TRACE_EVENT0("gpu", "CollectDriverInfoD3D");
+ 
+   CollectNPUInformation(gpu_info);
+ 
+-typedef HRESULT (WINAPI *PFN_CREATE_DXGI_FACTORY)(REFIID riid, void **ppFactory);
+-  HMODULE dxgi = LoadLibraryW(L"dxgi.dll");
+-  if (!dxgi) {
+-      return false;
+-  }
+-  PFN_CREATE_DXGI_FACTORY pfnCreateDXGIFactory =
+-      (PFN_CREATE_DXGI_FACTORY)GetProcAddress(dxgi, "CreateDXGIFactory1");
+-  if (!pfnCreateDXGIFactory) {
+-      FreeLibrary(dxgi);
+-      return false;
+-  }
+-  Microsoft::WRL::ComPtr<IDXGIFactory1> dxgi_factory;
+-  HRESULT hr = pfnCreateDXGIFactory(IID_PPV_ARGS(&dxgi_factory));
+-  if (FAILED(hr))
+-    return false;
++  base::ScopedNativeLibrary dxgi_library(base::LoadSystemLibrary(L"dxgi.dll"));
++  if (!dxgi_library.is_valid()) {
++    return CollectDriverInfoD3D9(gpu_info);
++  }
++  using CreateDXGIFactoryFunction = HRESULT(WINAPI*)(REFIID, void**);
++  auto create_dxgi_factory = reinterpret_cast<CreateDXGIFactoryFunction>(
++      dxgi_library.GetFunctionPointer("CreateDXGIFactory"));
++  if (!create_dxgi_factory) {
++    return CollectDriverInfoD3D9(gpu_info);
++  }
++  Microsoft::WRL::ComPtr<IDXGIFactory> dxgi_factory;
++  HRESULT hr = create_dxgi_factory(IID_PPV_ARGS(&dxgi_factory));
++  if (FAILED(hr)) {
++    return CollectDriverInfoD3D9(gpu_info);
++  }
+ 
+   bool found_amd = false;
+   bool found_intel = false;

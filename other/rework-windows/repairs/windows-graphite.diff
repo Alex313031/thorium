@@ -1,0 +1,62 @@
+diff --git a/content/browser/gpu/gpu_data_manager_impl_private.cc b/content/browser/gpu/gpu_data_manager_impl_private.cc
+--- a/content/browser/gpu/gpu_data_manager_impl_private.cc
++++ b/content/browser/gpu/gpu_data_manager_impl_private.cc
+@@ -90,6 +90,7 @@
+ #include <ApplicationServices/ApplicationServices.h>
+ #endif  // BUILDFLAG(IS_MAC)
+ #if BUILDFLAG(IS_WIN)
++#include "base/win/windows_version.h"
+ #include "ui/display/win/screen_win.h"
+ #include "ui/gfx/mojom/dxgi_info.mojom.h"
+ #endif  // BUILDFLAG(IS_WIN)
+@@ -408,8 +409,14 @@
+       // Graphite mode solely on the --disable-skia-graphite switch, deferring
+       // the blocklist and device support checks (like Metal/D3D11 checking)
+       // to the GPU process post-initialization.
+-      const bool early_feature_check =
++      bool early_feature_check =
+           !base::FeatureList::IsEnabled(features::kLateGraphiteFeatureCheck);
++#if BUILDFLAG(IS_WIN)
++      // Reject unsupported Windows versions before queuing Graphite. The
++      // explicit enable switch still permits testing another Dawn backend.
++      early_feature_check |=
++          base::win::GetVersion() < base::win::Version::WIN8_1;
++#endif
+       const bool can_use_graphite =
+           early_feature_check
+               ? features::IsSkiaGraphiteEnabled(command_line)
+diff --git a/gpu/config/gpu_finch_features.cc b/gpu/config/gpu_finch_features.cc
+--- a/gpu/config/gpu_finch_features.cc
++++ b/gpu/config/gpu_finch_features.cc
+@@ -30,6 +30,10 @@
+ #include "base/system/sys_info.h"
+ #include "ui/gfx/android/android_surface_control_compat.h"
+ #endif  // BUILDFLAG(IS_ANDROID)
++
++#if BUILDFLAG(IS_WIN)
++#include "base/win/windows_version.h"
++#endif
+ 
+ namespace features {
+ namespace {
+@@ -567,7 +571,8 @@
+   // Graphite on Windows ARM requires further research.
+   return false;
+ #elif BUILDFLAG(IS_WIN)
+-  return true;
++  // Dawn's D3D backend requires DXGI exports introduced in Windows 8.1.
++  return base::win::GetVersion() >= base::win::Version::WIN8_1;
+ #else
+   // Disallow Graphite from being enabled via the base::Feature on
+   // not-yet-supported platforms to avoid users experiencing undefined
+@@ -610,6 +615,10 @@
+ }
+ 
+ bool IsSkiaGraphiteWinIntelEnabled() {
++  if (!IsSkiaGraphiteSupportedByDevice()) {
++    return false;
++  }
++
+   if (base::FeatureList::IsEnabled(kSkiaGraphiteWinIntel)) {
+     InitSkiaGraphiteFeatureParams(&kSkiaGraphiteWinIntel);
+     return true;

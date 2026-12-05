@@ -1,0 +1,71 @@
+diff --git a/third_party/angle/src/gpu_info_util/SystemInfo_win.cpp b/third_party/angle/src/gpu_info_util/SystemInfo_win.cpp
+--- a/third_party/angle/src/gpu_info_util/SystemInfo_win.cpp
++++ b/third_party/angle/src/gpu_info_util/SystemInfo_win.cpp
+@@ -28,32 +28,48 @@
+ 
+ bool GetDevicesFromDXGI(std::vector<GPUDeviceInfo> *devices)
+ {
+-
+-typedef HRESULT (APIENTRY *PFN_CreateDXGIFactory1)(REFIID riid, void **ppFactory);
+-static PFN_CreateDXGIFactory1 fpCreateDXGIFactory1;
+-
+-    TCHAR systemPath[MAX_PATH] = TEXT("");
+-    GetSystemDirectory(systemPath, MAX_PATH);
+-    StringCchCat(systemPath, MAX_PATH, TEXT("\\dxgi.dll"));
+-    HMODULE dxgi_module = LoadLibrary(systemPath);
+ #if defined(ANGLE_ENABLE_WINDOWS_UWP)
+-    fpCreateDXGIFactory1 = dxgi_module == NULL ? NULL :
+-        (PFN_CreateDXGIFactory1)GetProcAddress(dxgi_module, "CreateDXGIFactory1");
+-    IDXGIFactory1 *factory;
+-    if (!SUCCEEDED(
+-            fpCreateDXGIFactory1(__uuidof(IDXGIFactory1), reinterpret_cast<void **>(&factory))))
++    using Factory = IDXGIFactory1;
++#else
++    using Factory = IDXGIFactory;
++#endif
++    using CreateFactoryFunction = HRESULT(WINAPI *)(REFIID, void **);
++    static const auto createFactory = []() -> CreateFactoryFunction {
++        wchar_t systemPath[MAX_PATH] = {};
++        const UINT length = GetSystemDirectoryW(systemPath, MAX_PATH);
++        if (length == 0 || length >= MAX_PATH ||
++            FAILED(StringCchCatW(systemPath, MAX_PATH, L"\\dxgi.dll")))
++        {
++            return nullptr;
++        }
++        HMODULE module = LoadLibraryW(systemPath);
++        if (!module)
++        {
++            return nullptr;
++        }
++#if defined(ANGLE_ENABLE_WINDOWS_UWP)
++        constexpr char kFactoryName[] = "CreateDXGIFactory1";
++#else
++        constexpr char kFactoryName[] = "CreateDXGIFactory";
++#endif
++        const auto function =
++            reinterpret_cast<CreateFactoryFunction>(GetProcAddress(module, kFactoryName));
++        if (!function)
++        {
++            FreeLibrary(module);
++        }
++        // Keep one module reference alive for the cached entry point and its COM objects.
++        return function;
++    }();
++    if (!createFactory)
+     {
+         return false;
+     }
+-#else
+-    fpCreateDXGIFactory1 = dxgi_module == NULL ? NULL :
+-        (PFN_CreateDXGIFactory1)GetProcAddress(dxgi_module, "CreateDXGIFactory");
+-    IDXGIFactory *factory;
+-    if (!SUCCEEDED(fpCreateDXGIFactory1(__uuidof(IDXGIFactory), reinterpret_cast<void **>(&factory))))
++    Factory *factory = nullptr;
++    if (FAILED(createFactory(__uuidof(Factory), reinterpret_cast<void **>(&factory))))
+     {
+         return false;
+     }
+-#endif
+ 
+     UINT i                = 0;
+     IDXGIAdapter *adapter = nullptr;

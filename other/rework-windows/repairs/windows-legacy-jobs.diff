@@ -1,0 +1,61 @@
+diff --git a/sandbox/policy/win/sandbox_win.cc b/sandbox/policy/win/sandbox_win.cc
+--- a/sandbox/policy/win/sandbox_win.cc
++++ b/sandbox/policy/win/sandbox_win.cc
+@@ -661,12 +661,33 @@
+   // on process shutdown, in which case TerminateProcess can fail. See
+   // https://crbug.com/820996.
+   if (delegate->ShouldUnsandboxedRunInJob()) {
+-    static base::NoDestructor<base::win::ScopedHandle> job_object(
+-        CreateUnsandboxedJob());
+-    if (!job_object->is_valid()) {
+-      return SBOX_ERROR_CANNOT_INIT_JOB;
+-    }
+-    options.job_handle = job_object->get();
++    bool can_assign_job = true;
++    if (base::win::OSInfo::Kernel32Version() < base::win::Version::WIN8) {
++      BOOL in_job = FALSE;
++      if (!::IsProcessInJob(::GetCurrentProcess(), nullptr, &in_job)) {
++        return SBOX_ERROR_CANNOT_INIT_JOB;
++      }
++      if (in_job) {
++        JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits = {};
++        if (!::QueryInformationJobObject(nullptr,
++                                         JobObjectExtendedLimitInformation,
++                                         &limits, sizeof(limits), nullptr)) {
++          return SBOX_ERROR_CANNOT_INIT_JOB;
++        }
++        // Before Windows 8 a child that inherits our job cannot join another.
++        // A silent-breakaway job lets the child use our lifecycle job instead.
++        can_assign_job = (limits.BasicLimitInformation.LimitFlags &
++                          JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK) != 0;
++      }
++    }
++    if (can_assign_job) {
++      static base::NoDestructor<base::win::ScopedHandle> job_object(
++          CreateUnsandboxedJob());
++      if (!job_object->is_valid()) {
++        return SBOX_ERROR_CANNOT_INIT_JOB;
++      }
++      options.job_handle = job_object->get();
++    }
+   }
+ 
+   // Chromium binaries are marked as CET Compatible but some processes
+diff --git a/sandbox/win/src/broker_services.cc b/sandbox/win/src/broker_services.cc
+--- a/sandbox/win/src/broker_services.cc
++++ b/sandbox/win/src/broker_services.cc
+@@ -277,6 +277,14 @@
+   DWORD flags =
+       CREATE_SUSPENDED | CREATE_UNICODE_ENVIRONMENT | DETACHED_PROCESS;
+ 
++  // Before Windows 8, inheriting the broker's job (for example, a PCA job)
++  // prevents FinishSpawnTarget from assigning the child to its sandbox job.
++  // Request breakaway at creation; Windows still enforces the parent job's
++  // breakaway policy, and the child remains suspended until sandbox setup ends.
++  if (base::win::GetVersion() < base::win::Version::WIN8) {
++    flags |= CREATE_BREAKAWAY_FROM_JOB;
++  }
++
+   if (startup_info->has_extended_startup_info()) {
+     flags |= EXTENDED_STARTUPINFO_PRESENT;
+   }

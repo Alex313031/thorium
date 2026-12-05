@@ -1,0 +1,199 @@
+diff --git a/sandbox/win/src/service_resolver_32.cc b/sandbox/win/src/service_resolver_32.cc
+--- a/sandbox/win/src/service_resolver_32.cc
++++ b/sandbox/win/src/service_resolver_32.cc
+@@ -19,6 +19,7 @@
+ const BYTE kMovEax = 0xB8;
+ const BYTE kMovEdx = 0xBA;
+ const USHORT kMovEdxEsp = 0xD48B;
++const USHORT kCallPtrEdx = 0x12FF;
+ const USHORT kCallEdx = 0xD2FF;
+ const BYTE kCallEip = 0xE8;
+ const BYTE kRet = 0xC2;
+@@ -26,6 +27,38 @@
+ const USHORT kJmpEdx = 0xE2FF;
+ const BYTE kJmp32 = 0xE9;
+ const USHORT kSysenter = 0x340F;
++const USHORT kXorEcx = 0xC933;
++const ULONG kLeaEdx = 0x0424548D;
++const ULONG kCallFs1 = 0xC015FF64;
++const BYTE kAddEsp = 0x83;
++
++// Legacy service layouts adapted from Supermium's x86 sandbox resolver.
++// XP/Vista/Server 2003 return immediately after the fs:[0xc0] call. Windows 7
++// also removes a stack argument before returning.
++struct ServiceEntryWow64Legacy {
++  BYTE mov_eax;  // B8
++  ULONG service_id;
++  USHORT xor_ecx;         // 33 C9
++  ULONG lea_edx;          // 8D 54 24 04
++  ULONG call_fs1;         // 64 FF 15 C0
++  USHORT call_fs2;        // 00 00
++  BYTE call_fs3;          // 00
++  BYTE add_esp_or_ret;    // 83 (Win7) or C2 (XP/Vista)
++  USHORT add_esp_params;  // C4 04 (Win7) or return argument size
++  BYTE ret;               // C2 (Win7)
++  USHORT num_params;
++};
++
++struct ServiceEntryWow64Win8 {
++  BYTE mov_eax;  // B8
++  ULONG service_id;
++  ULONG call_fs1;   // 64 FF 15 C0
++  USHORT call_fs2;  // 00 00
++  BYTE call_fs3;    // 00
++  BYTE ret;         // C2
++  USHORT num_params;
++  BYTE nop;
++};
+ 
+ // Service code for 32 bit Windows. Introduced in Windows 8.
+ struct ServiceEntry32 {
+@@ -71,6 +104,9 @@
+ // Maximum size of the entry, was the size of the Windows Vista WoW64 entry.
+ // Keep this fixed for compatibility reasons.
+ const size_t kMaxServiceSize = 24;
++static_assert(sizeof(ServiceEntryWow64Legacy) == kMaxServiceSize);
++static_assert(sizeof(ServiceEntryWow64Win8) >= kMinServiceSize);
++static_assert(sizeof(ServiceEntryWow64Win8) <= kMaxServiceSize);
+ static_assert(sizeof(ServiceEntry32) >= kMinServiceSize,
+               "wrong minimum service length");
+ static_assert(sizeof(ServiceEntry32) < kMaxServiceSize,
+@@ -82,7 +118,7 @@
+ 
+ struct ServiceFullThunk {
+   union {
+-    ServiceEntryWow64 original;
++    ServiceEntryWow64Legacy original;
+     // Pad the entry to the maximum size.
+     char dummy[kMaxServiceSize];
+   };
+@@ -91,11 +127,93 @@
+ 
+ #pragma pack(pop)
+ 
+-bool IsWow64Process() {
+-  // We don't need to use IsWow64Process2 as this returns the expected result
+-  // when running in the ARM64 x86 emulator.
+-  BOOL is_wow64 = FALSE;
+-  return ::IsWow64Process(::GetCurrentProcess(), &is_wow64) && is_wow64;
++bool IsFunctionAServiceWow64Legacy(HANDLE process,
++                                   void* target,
++                                   void* local_thunk) {
++  ServiceEntryWow64Legacy function_code;
++  SIZE_T read;
++  if (!::ReadProcessMemory(process, target, &function_code,
++                           sizeof(function_code), &read) ||
++      sizeof(function_code) != read) {
++    return false;
++  }
++
++  if (kMovEax != function_code.mov_eax || kXorEcx != function_code.xor_ecx ||
++      kLeaEdx != function_code.lea_edx || kCallFs1 != function_code.call_fs1 ||
++      function_code.call_fs2 != 0 || function_code.call_fs3 != 0) {
++    return false;
++  }
++
++  if (function_code.add_esp_or_ret != kRet &&
++      (function_code.add_esp_or_ret != kAddEsp ||
++       function_code.add_esp_params != 0x04C4 || function_code.ret != kRet)) {
++    return false;
++  }
++
++  UNSAFE_TODO(memcpy(local_thunk, &function_code, sizeof(function_code)));
++  return true;
++}
++
++bool IsFunctionAServiceWow64Win8(HANDLE process,
++                                 void* target,
++                                 void* local_thunk) {
++  ServiceEntryWow64Win8 function_code;
++  SIZE_T read;
++  if (!::ReadProcessMemory(process, target, &function_code,
++                           sizeof(function_code), &read) ||
++      sizeof(function_code) != read) {
++    return false;
++  }
++
++  if (kMovEax != function_code.mov_eax || kCallFs1 != function_code.call_fs1 ||
++      function_code.call_fs2 != 0 || function_code.call_fs3 != 0 ||
++      kRet != function_code.ret) {
++    return false;
++  }
++
++  UNSAFE_TODO(memcpy(local_thunk, &function_code, sizeof(function_code)));
++  return true;
++}
++
++bool IsFunctionAService32Legacy(HANDLE process,
++                                void* target,
++                                void* local_thunk) {
++  // Native XP through Win7 use the same layout as Win10 WOW64, but normally
++  // call through the system-call pointer in SharedUserData instead of edx.
++  ServiceEntryWow64 function_code;
++  SIZE_T read;
++  if (!::ReadProcessMemory(process, target, &function_code,
++                           sizeof(function_code), &read) ||
++      sizeof(function_code) != read) {
++    return false;
++  }
++
++  if (kMovEax != function_code.mov_eax || kMovEdx != function_code.mov_edx ||
++      kCallPtrEdx != function_code.call_edx || kRet != function_code.ret) {
++    return false;
++  }
++
++  ULONG system_call;
++  if (!::ReadProcessMemory(
++          process, reinterpret_cast<const void*>(function_code.mov_edx_param),
++          &system_call, sizeof(system_call), &read) ||
++      sizeof(system_call) != read) {
++    return false;
++  }
++
++  // As in the donor resolver, require the indirect system-call destination
++  // to be in ntdll. ntdll is mapped at the same address in broker and target.
++  HMODULE module;
++  if (!::GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
++                                GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
++                            reinterpret_cast<const wchar_t*>(system_call),
++                            &module) ||
++      module != ::GetModuleHandleW(L"ntdll.dll")) {
++    return false;
++  }
++
++  UNSAFE_TODO(memcpy(local_thunk, &function_code, sizeof(function_code)));
++  return true;
+ }
+ 
+ bool IsFunctionAService32(HANDLE process, void* target, void* local_thunk) {
+@@ -209,9 +327,14 @@
+ }
+ 
+ bool ServiceResolverThunk::IsFunctionAService(void* local_thunk) const {
+-  static bool is_wow64 = IsWow64Process();
+-  return is_wow64 ? IsFunctionAServiceWow64(process_, target_, local_thunk)
+-                  : IsFunctionAService32(process_, target_, local_thunk);
++  // Match the actual instructions rather than the reported OS version, which
++  // can be changed by compatibility settings. Keep modern native/WOW64 formats
++  // (including x86 emulation on ARM64) alongside the legacy formats.
++  return IsFunctionAServiceWow64(process_, target_, local_thunk) ||
++         IsFunctionAService32(process_, target_, local_thunk) ||
++         IsFunctionAServiceWow64Legacy(process_, target_, local_thunk) ||
++         IsFunctionAServiceWow64Win8(process_, target_, local_thunk) ||
++         IsFunctionAService32Legacy(process_, target_, local_thunk);
+ }
+ 
+ NTSTATUS ServiceResolverThunk::PerformPatch(void* local_thunk,
+@@ -273,7 +396,11 @@
+ 
+ bool ServiceResolverThunk::SaveOriginalFunction(void* local_thunk,
+                                                 void* remote_thunk) {
+-  ServiceEntryWow64 function_code;
++  // Preserve the whole original-code slot even for an unrecognized entry.
++  // A 16-byte copy cuts through Win7 WOW64's call fs:[0xc0] instruction and
++  // loses its stack adjustment and return. The first five bytes still have
++  // the same layout for the relative-jump relocation below.
++  ServiceEntryWow64Legacy function_code;
+   SIZE_T read;
+   if (!::ReadProcessMemory(process_, target_, &function_code,
+                            sizeof(function_code), &read)) {

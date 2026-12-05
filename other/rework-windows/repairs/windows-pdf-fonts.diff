@@ -1,0 +1,18 @@
+diff --git a/third_party/pdfium/xfa/fgas/font/cfgas_fontmgr.cpp b/third_party/pdfium/xfa/fgas/font/cfgas_fontmgr.cpp
+--- a/third_party/pdfium/xfa/fgas/font/cfgas_fontmgr.cpp
++++ b/third_party/pdfium/xfa/fgas/font/cfgas_fontmgr.cpp
+@@ -214,10 +214,12 @@
+     src_face_name = src_face_name.first(
+         std::min(dest_face_name_with_null.size() - 1, src_face_name.size()));
+     dest_face_name_with_null.copy_prefix_from(src_face_name);
+-    dest_face_name_with_null[src_face_name.size() + 1] = 0;
++    dest_face_name_with_null[src_face_name.size()] = 0;
+   }
+   HDC hdc = ::GetDC(nullptr);
+-  CHECK(hdc);
++  if (!hdc) {
++    return fonts;
++  }
+   EnumFontFamiliesExW(hdc, (LPLOGFONTW)&lfFind, (FONTENUMPROCW)GdiFontEnumProc,
+                       (LPARAM)&fonts, 0);
+   ::ReleaseDC(nullptr, hdc);

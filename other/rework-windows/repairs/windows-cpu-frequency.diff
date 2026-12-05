@@ -1,0 +1,141 @@
+diff --git a/base/power_monitor/cpu_frequency_utils.cc b/base/power_monitor/cpu_frequency_utils.cc
+--- a/base/power_monitor/cpu_frequency_utils.cc
++++ b/base/power_monitor/cpu_frequency_utils.cc
+@@ -3,6 +3,8 @@
+ // found in the LICENSE file.
+ 
+ #include "base/power_monitor/cpu_frequency_utils.h"
++
++#include <bit>
+ 
+ #include "base/strings/stringprintf.h"
+ #include "base/system/sys_info.h"
+@@ -34,28 +36,62 @@
+   ULONG MaxIdleState;
+   ULONG CurrentIdleState;
+ } PROCESSOR_POWER_INFORMATION, *PPROCESSOR_POWER_INFORMATION;
+-static DWORD rtThreadGetCurrentProcessorNumber(void)
+-{
+-    static bool           fInitialized = false;
+-    static DWORD (WINAPI *pfnGetCurrentProcessorNumber)(void) = NULL;
+-    if (!fInitialized)
+-    {
+-        HMODULE hmodKernel32 = GetModuleHandleW(L"kernel32.dll");
+-        if (hmodKernel32)
+-            pfnGetCurrentProcessorNumber = (DWORD (WINAPI*)(void))GetProcAddress(hmodKernel32, "GetCurrentProcessorNumber");
+-        fInitialized = true;
+-    }
+-    if (pfnGetCurrentProcessorNumber)
+-        return pfnGetCurrentProcessorNumber();
+-    DWORD_PTR xBX;
+-    __asm
+-    {
+-        mov     eax, 1
+-        cpuid
+-        mov     [xBX], ebx
+-    }
+-    return (DWORD)(xBX);
+-}
++
++using GetCurrentProcessorNumberFunction = DWORD(WINAPI*)();
++
++GetCurrentProcessorNumberFunction ResolveGetCurrentProcessorNumber() {
++  static const auto function = []() -> GetCurrentProcessorNumberFunction {
++    HMODULE kernel32 = GetModuleHandleW(L"kernel32.dll");
++    return kernel32 ? reinterpret_cast<GetCurrentProcessorNumberFunction>(
++                          GetProcAddress(kernel32, "GetCurrentProcessorNumber"))
++                    : nullptr;
++  }();
++  return function;
++}
++
++// XP has no GetCurrentProcessorNumber. CPUID reports APIC identifiers, not
++// Windows processor numbers. Pin the sample to an allowed processor instead,
++// and restore the original affinity on every exit from the sampling scope.
++class ScopedProcessorSample {
++ public:
++  ScopedProcessorSample() {
++    if (query_number_) {
++      return;
++    }
++    DWORD_PTR process_mask = 0;
++    DWORD_PTR system_mask = 0;
++    if (!GetProcessAffinityMask(GetCurrentProcess(), &process_mask,
++                                &system_mask) ||
++        !process_mask) {
++      return;
++    }
++    const DWORD_PTR processor_mask = process_mask & (~process_mask + 1);
++    previous_affinity_ =
++        SetThreadAffinityMask(GetCurrentThread(), processor_mask);
++    if (previous_affinity_) {
++      pinned_number_ = static_cast<DWORD>(std::countr_zero(processor_mask));
++    }
++  }
++
++  ScopedProcessorSample(const ScopedProcessorSample&) = delete;
++  ScopedProcessorSample& operator=(const ScopedProcessorSample&) = delete;
++
++  ~ScopedProcessorSample() {
++    if (previous_affinity_) {
++      SetThreadAffinityMask(GetCurrentThread(), previous_affinity_);
++    }
++  }
++
++  std::optional<DWORD> GetNumber() const {
++    return query_number_ ? std::optional<DWORD>(query_number_()) : pinned_number_;
++  }
++
++ private:
++  const GetCurrentProcessorNumberFunction query_number_ =
++      ResolveGetCurrentProcessorNumber();
++  DWORD_PTR previous_affinity_ = 0;
++  std::optional<DWORD> pinned_number_;
++};
+ #endif
+ 
+ }  // namespace
+@@ -70,7 +106,11 @@
+   TRACE_EVENT("base.power", "EstimateCpuThroughput");
+ 
+ #if BUILDFLAG(IS_WIN)
+-  DWORD start_processor_number = rtThreadGetCurrentProcessorNumber();
++  ScopedProcessorSample processor_sample;
++  const auto start_processor_number = processor_sample.GetNumber();
++  if (!start_processor_number) {
++    return std::nullopt;
++  }
+ #endif
+ 
+   // The heuristic to estimate CPU frequency is based on UIforETW code.
+@@ -110,7 +150,7 @@
+   };
+ 
+ #if BUILDFLAG(IS_WIN)
+-  result.migrated = start_processor_number != rtThreadGetCurrentProcessorNumber();
++  result.migrated = start_processor_number != processor_sample.GetNumber();
+ #endif
+ 
+   return result;
+@@ -131,7 +171,11 @@
+   unsigned long fastest = std::numeric_limits<unsigned long>::min();
+   unsigned long slowest = std::numeric_limits<unsigned long>::max();
+ 
+-  DWORD current_processor_number = rtThreadGetCurrentProcessorNumber();
++  ScopedProcessorSample processor_sample;
++  const auto current_processor_number = processor_sample.GetNumber();
++  if (!current_processor_number) {
++    return cpu_info;
++  }
+   size_t num_cpu = static_cast<size_t>(base::SysInfo::NumberOfProcessors());
+   std::vector<PROCESSOR_POWER_INFORMATION> info(num_cpu);
+   if (!NT_SUCCESS(CallNtPowerInformation(
+@@ -141,7 +185,7 @@
+   }
+ 
+   for (const auto& i : info) {
+-    if (current_processor_number == i.Number) {
++    if (*current_processor_number == i.Number) {
+       cpu_info.max_mhz = i.MaxMhz;
+       cpu_info.mhz_limit = i.MhzLimit;
+     }

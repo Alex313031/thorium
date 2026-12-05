@@ -1,0 +1,42 @@
+diff --git a/ui/gl/BUILD.gn b/ui/gl/BUILD.gn
+--- a/ui/gl/BUILD.gn
++++ b/ui/gl/BUILD.gn
+@@ -348,6 +348,14 @@
+       "//third_party/swiftshader/src/Vulkan:icd_file",
+       "//third_party/swiftshader/src/Vulkan:swiftshader_libvulkan",
+     ]
++    if (enable_swiftshader) {
++      # Legacy software GL is loaded from swiftshader/, including when ANGLE
++      # itself is linked statically. Keep both DLLs in the runtime dependencies.
++      data_deps += [
++        "//third_party/swiftshader/src/OpenGL/libEGL:swiftshader_libEGL",
++        "//third_party/swiftshader/src/OpenGL/libGLESv2:swiftshader_libGLESv2",
++      ]
++    }
+     if (!use_static_angle) {
+       data_deps += [
+         "//third_party/angle:libEGL",
+diff --git a/ui/gl/init/gl_initializer_win.cc b/ui/gl/init/gl_initializer_win.cc
+--- a/ui/gl/init/gl_initializer_win.cc
++++ b/ui/gl/init/gl_initializer_win.cc
+@@ -128,14 +128,18 @@
+ }
+ 
+ bool InitializeStaticEGLInternal(GLImplementationParts implementation) {
+-  DCHECK(implementation.gl == kGLImplementationEGLANGLE);
++  DCHECK(implementation.gl == kGLImplementationEGLANGLE ||
++         implementation.gl == kGLImplementationSwiftShaderGL);
+ 
+   if (!LoadD3DCompiler()) {
+ //  return false;
+   }
+ 
+ #if BUILDFLAG(USE_STATIC_ANGLE)
+-  if (!base::CommandLine::ForCurrentProcess()->HasSwitch(
++  // Legacy SwiftShader has its own EGL/GLES DLLs. Static ANGLE cannot supply
++  // its entry points, even though both implementations use EGL bindings.
++  if (implementation.gl == kGLImplementationEGLANGLE &&
++      !base::CommandLine::ForCurrentProcess()->HasSwitch(
+           switches::kUseDynamicAngle)) {
+     if (!InitializeStaticANGLEEGL()) {
+       return false;

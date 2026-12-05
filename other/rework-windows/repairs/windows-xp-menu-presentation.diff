@@ -1,0 +1,133 @@
+diff --git a/ui/views/controls/menu/menu_config.h b/ui/views/controls/menu/menu_config.h
+--- a/ui/views/controls/menu/menu_config.h
++++ b/ui/views/controls/menu/menu_config.h
+@@ -212,6 +212,10 @@
+   // Margins for footnotes (HIGHLIGHTED item at the end of a menu).
+   int footnote_vertical_margin = 11;
+ 
++  // Use square, shadowless, software-composited opaque menu windows when
++  // the display driver cannot reliably present layered menus over D3D content.
++  bool use_opaque_menu_windows = false;
++
+  protected:
+   // Should use a bubble border for menus.
+   bool use_bubble_border = false;
+diff --git a/ui/views/controls/menu/menu_config_win.cc b/ui/views/controls/menu/menu_config_win.cc
+--- a/ui/views/controls/menu/menu_config_win.cc
++++ b/ui/views/controls/menu/menu_config_win.cc
+@@ -8,11 +8,40 @@
+ 
+ #include <Vssym32.h>
+ 
++#include "base/strings/string_util_win.h"
+ #include "base/win/windows_version.h"
+ #include "ui/base/ui_base_features.h"
+ #include "ui/gfx/system_fonts_win.h"
+ 
+ namespace views {
++
++namespace {
++
++bool NeedsOpaqueMenuWindows() {
++  if (base::win::OSInfo::Kernel32Version() >= base::win::Version::VISTA) {
++    return false;
++  }
++
++  // VMware SVGA II on XP flickers when a layered popup overlaps continuous
++  // D3D9 presentation, even when both APIs succeed. Enumerate the desktop
++  // adapters without creating a D3D device in the browser process.
++  DISPLAY_DEVICEW device = {};
++  device.cb = sizeof(device);
++  for (DWORD index = 0; EnumDisplayDevicesW(nullptr, index, &device, 0); ++index) {
++    if (!(device.StateFlags & DISPLAY_DEVICE_ATTACHED_TO_DESKTOP) ||
++        (device.StateFlags & DISPLAY_DEVICE_MIRRORING_DRIVER)) {
++      continue;
++    }
++    if (base::StartsWith(device.DeviceID, L"PCI\\VEN_15AD&DEV_0405&",
++                         base::CompareCase::INSENSITIVE_ASCII) ||
++        base::EqualsCaseInsensitiveASCII(device.DeviceString, L"VMware SVGA II")) {
++      return true;
++    }
++  }
++  return false;
++}
++
++}  // namespace
+ 
+ void MenuConfig::InitPlatform() {
+   context_menu_font_list = font_list =
+@@ -66,6 +95,13 @@
+     separator_lower_height = 7;
+   }
+ 
++  use_opaque_menu_windows = NeedsOpaqueMenuWindows();
++  if (use_opaque_menu_windows) {
++    corner_radius = 0;
++    auxiliary_corner_radius = 0;
++    touchable_corner_radius = 0;
++    use_outer_border = true;
++  }
+   use_bubble_border = corner_radius > 0;
+ }
+ 
+diff --git a/ui/views/controls/menu/menu_host.cc b/ui/views/controls/menu/menu_host.cc
+--- a/ui/views/controls/menu/menu_host.cc
++++ b/ui/views/controls/menu/menu_host.cc
+@@ -164,19 +164,23 @@
+   bool bubble_border = submenu_->GetScrollViewContainer() &&
+                        submenu_->GetScrollViewContainer()->HasBubbleBorder();
+   params.name = "MenuHost";
+-  params.shadow_type = bubble_border ? Widget::InitParams::ShadowType::kNone
+-                                     : Widget::InitParams::ShadowType::kDrop;
+-
+-  const int corner_radius =
+-      MenuConfig::instance().CornerRadiusForMenu(menu_controller);
++  const MenuConfig& menu_config = MenuConfig::instance();
++  params.shadow_type = (bubble_border || menu_config.use_opaque_menu_windows)
++                           ? Widget::InitParams::ShadowType::kNone
++                           : Widget::InitParams::ShadowType::kDrop;
++
++  const int corner_radius = menu_config.CornerRadiusForMenu(menu_controller);
+   params.opacity = (bubble_border || corner_radius)
+                        ? Widget::InitParams::WindowOpacity::kTranslucent
+                        : Widget::InitParams::WindowOpacity::kOpaque;
+ #if BUILDFLAG(IS_WIN)
+-  // Use layered windows to preserve menu corners and shadows without DWM.
++  // Keep opaque compatibility menus on the GDI path too. The browser's
++  // main window can continue using GPU compositing.
++  // Otherwise, use layered windows for menu corners and shadows without DWM.
+   params.force_software_compositing =
+-      params.opacity == Widget::InitParams::WindowOpacity::kTranslucent &&
+-      !ui::win::IsAeroGlassEnabled();
++      menu_config.use_opaque_menu_windows ||
++      (params.opacity == Widget::InitParams::WindowOpacity::kTranslucent &&
++       !ui::win::IsAeroGlassEnabled());
+ #endif
+   // bubble_border draws rounded corners if it exists. Otherwise, let the
+   // platform draw the corners.
+diff --git a/ui/views/controls/menu/menu_scroll_view_container.cc b/ui/views/controls/menu/menu_scroll_view_container.cc
+--- a/ui/views/controls/menu/menu_scroll_view_container.cc
++++ b/ui/views/controls/menu/menu_scroll_view_container.cc
+@@ -457,8 +457,10 @@
+ 
+   UpdatePinnedItems();
+ 
+-  arrow_ = BubbleBorderTypeFromAnchor(
+-      content_view_->GetMenuItem()->GetMenuController()->GetAnchorPosition());
++  if (!MenuConfig::instance().use_opaque_menu_windows) {
++    arrow_ = BubbleBorderTypeFromAnchor(
++        content_view_->GetMenuItem()->GetMenuController()->GetAnchorPosition());
++  }
+ 
+   // The correct insets must be set before returning, since the menu creation
+   // code needs to know the final size of the menu.  Calling CreateBorder() is
+@@ -577,6 +579,9 @@
+ }
+ 
+ gfx::RoundedCornersF MenuScrollViewContainer::GetRoundedCorners() const {
++  if (MenuConfig::instance().use_opaque_menu_windows) {
++    return gfx::RoundedCornersF();
++  }
+   // The controller could be null during context menu being closed.
+   auto* menu_controller = content_view_->GetMenuItem()->GetMenuController();
+   if (!menu_controller) {

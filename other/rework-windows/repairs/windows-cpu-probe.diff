@@ -1,0 +1,44 @@
+diff --git a/components/system_cpu/cpu_probe_win.cc b/components/system_cpu/cpu_probe_win.cc
+--- a/components/system_cpu/cpu_probe_win.cc
++++ b/components/system_cpu/cpu_probe_win.cc
+@@ -67,7 +67,8 @@
+ 
+   // This "handle" doesn't need to be freed but its lifetime is associated
+   // with cpu_query_.
+-  PDH_HCOUNTER cpu_percent_utilization_ GUARDED_BY_CONTEXT(sequence_checker_);
++  PDH_HCOUNTER cpu_percent_utilization_ GUARDED_BY_CONTEXT(sequence_checker_) =
++      nullptr;
+ 
+   // True if PdhCollectQueryData has been called.
+   //
+@@ -103,6 +104,7 @@
+     if (!cpu_query_.is_valid()) {
+       return std::nullopt;
+     }
++    got_baseline_ = false;
+ 
+     // When running in a VM, to provide a useful compute pressure signal, we
+     // must measure the usage of the physical CPU rather than the virtual CPU
+@@ -116,12 +118,17 @@
+     pdh_status = add_english_counter(cpu_query_.get(), query_info, 0,
+                                      &cpu_percent_utilization_);
+ 
+-    // When Chrome is running under a different hypervisor, we can add the
+-    // Hyper-V performance counter successfully but it isn't available to
+-    // obtain data. Fall back to the normal one in this case.
+-    if (is_running_in_vm && pdh_status == ERROR_SUCCESS) {
+-      pdh_status = PdhCollectQueryData(cpu_query_.get());
++    // Other hypervisors may either reject the Hyper-V counter or accept it
++    // without providing data. Fall back to the normal counter in both cases.
++    if (is_running_in_vm) {
++      if (pdh_status == ERROR_SUCCESS) {
++        pdh_status = PdhCollectQueryData(cpu_query_.get());
++        if (pdh_status != ERROR_SUCCESS) {
++          PdhRemoveCounter(cpu_percent_utilization_);
++        }
++      }
+       if (pdh_status != ERROR_SUCCESS) {
++        cpu_percent_utilization_ = nullptr;
+         query_info = kProcessorCounter;
+         pdh_status = add_english_counter(cpu_query_.get(), query_info, 0,
+                                          &cpu_percent_utilization_);
