@@ -177,11 +177,14 @@ LEGACY_UNINSTALL_INPUTS = {
     "chrome/app/chrome_main_delegate.cc": "33b18f4afc8e90dfcf729c9c740683ef7b1efaac37fb4a467a904f9b9e3659b4",
 }
 
-XP_MENU_PRESENTATION_INPUTS = {
+XP_POPUP_PRESENTATION_INPUTS = {
+    "ui/views/bubble/bubble_dialog_delegate_view.cc": "66891223dc333ebe2199ee9154c97e8474889a44b270c099fbc69228b23f3383",
     "ui/views/controls/menu/menu_config.h": "7dfd65515344dba48140fc95dacc186892fcd0afe6e0a72f36a2d7b83e2238ef",
     "ui/views/controls/menu/menu_config_win.cc": "04466ba8b74ad65dc8b00bc044f712220de7c3af299f9eb899e976ff04314a8d",
     "ui/views/controls/menu/menu_host.cc": "868e205754dea978fca8bae7a87ea6f4894b738f198500ed57cb6d41ca9340b8",
     "ui/views/controls/menu/menu_scroll_view_container.cc": "6fdd3b0731a9258469fbeadf99b81a02d7b02c074fe09723213c8cfae4b0bd9c",
+    "ui/views/win/hwnd_util.cc": "3e59cdf4b68d134477d319ba83be0653babcb9a628b40c97ffc8e427dacc63fb",
+    "ui/views/win/hwnd_util.h": "8857b334d8c90b043e632f0a69f2597a003d9807a184fcf08f81067905780a00",
 }
 
 REPAIRS = (
@@ -210,7 +213,7 @@ REPAIRS = (
     (XP_GRAPHICS_INPUTS, "windows-xp-graphics.diff"),
     (SWIFTSHADER_COUNTER_INPUTS, "windows-swiftshader-counters.diff"),
     (LEGACY_UNINSTALL_INPUTS, "windows-legacy-uninstall.diff"),
-    (XP_MENU_PRESENTATION_INPUTS, "windows-xp-menu-presentation.diff"),
+    (XP_POPUP_PRESENTATION_INPUTS, "windows-xp-popup-presentation.diff"),
 )
 
 

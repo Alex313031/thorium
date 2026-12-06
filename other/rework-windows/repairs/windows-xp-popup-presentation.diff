@@ -1,3 +1,32 @@
+diff --git a/ui/views/bubble/bubble_dialog_delegate_view.cc b/ui/views/bubble/bubble_dialog_delegate_view.cc
+--- a/ui/views/bubble/bubble_dialog_delegate_view.cc
++++ b/ui/views/bubble/bubble_dialog_delegate_view.cc
+@@ -67,6 +67,7 @@
+ 
+ #if BUILDFLAG(IS_WIN)
+ #include "ui/base/win/shell.h"
++#include "ui/views/win/hwnd_util.h"
+ #endif
+ 
+ #if BUILDFLAG(IS_MAC)
+@@ -229,6 +230,17 @@
+                                   ? Widget::InitParams::Activatable::kYes
+                                   : Widget::InitParams::Activatable::kNo;
+   bubble->OnBeforeBubbleWidgetInit(&bubble_params, bubble_widget.get());
++#if BUILDFLAG(IS_WIN)
++  if (NeedsOpaquePopupWindows()) {
++    // Use the same presentation as compatibility menus for all bubbles,
++    // including tab and toolbar hover cards. Opaque bounds alone still leave
++    // a GPU compositor and a native drop shadow on the legacy bubble path.
++    // Apply after the delegate hook so it cannot restore a translucent window.
++    bubble_params.opacity = Widget::InitParams::WindowOpacity::kOpaque;
++    bubble_params.shadow_type = Widget::InitParams::ShadowType::kNone;
++    bubble_params.force_software_compositing = true;
++  }
++#endif
+   // TODO(crbug.com/580312768): CHECK-exclusion: Convert to a CHECK once we are
+   // confident it won't be triggered.
+   DCHECK(bubble_params.parent || !bubble->has_parent());
 diff --git a/ui/views/controls/menu/menu_config.h b/ui/views/controls/menu/menu_config.h
 --- a/ui/views/controls/menu/menu_config.h
 +++ b/ui/views/controls/menu/menu_config.h
@@ -15,52 +44,19 @@ diff --git a/ui/views/controls/menu/menu_config.h b/ui/views/controls/menu/menu_
 diff --git a/ui/views/controls/menu/menu_config_win.cc b/ui/views/controls/menu/menu_config_win.cc
 --- a/ui/views/controls/menu/menu_config_win.cc
 +++ b/ui/views/controls/menu/menu_config_win.cc
-@@ -8,11 +8,40 @@
- 
- #include <Vssym32.h>
- 
-+#include "base/strings/string_util_win.h"
+@@ -11,6 +11,7 @@
  #include "base/win/windows_version.h"
  #include "ui/base/ui_base_features.h"
  #include "ui/gfx/system_fonts_win.h"
++#include "ui/views/win/hwnd_util.h"
  
  namespace views {
-+
-+namespace {
-+
-+bool NeedsOpaqueMenuWindows() {
-+  if (base::win::OSInfo::Kernel32Version() >= base::win::Version::VISTA) {
-+    return false;
-+  }
-+
-+  // VMware SVGA II on XP flickers when a layered popup overlaps continuous
-+  // D3D9 presentation, even when both APIs succeed. Enumerate the desktop
-+  // adapters without creating a D3D device in the browser process.
-+  DISPLAY_DEVICEW device = {};
-+  device.cb = sizeof(device);
-+  for (DWORD index = 0; EnumDisplayDevicesW(nullptr, index, &device, 0); ++index) {
-+    if (!(device.StateFlags & DISPLAY_DEVICE_ATTACHED_TO_DESKTOP) ||
-+        (device.StateFlags & DISPLAY_DEVICE_MIRRORING_DRIVER)) {
-+      continue;
-+    }
-+    if (base::StartsWith(device.DeviceID, L"PCI\\VEN_15AD&DEV_0405&",
-+                         base::CompareCase::INSENSITIVE_ASCII) ||
-+        base::EqualsCaseInsensitiveASCII(device.DeviceString, L"VMware SVGA II")) {
-+      return true;
-+    }
-+  }
-+  return false;
-+}
-+
-+}  // namespace
  
- void MenuConfig::InitPlatform() {
-   context_menu_font_list = font_list =
-@@ -66,6 +95,13 @@
+@@ -66,6 +67,13 @@
      separator_lower_height = 7;
    }
  
-+  use_opaque_menu_windows = NeedsOpaqueMenuWindows();
++  use_opaque_menu_windows = NeedsOpaquePopupWindows();
 +  if (use_opaque_menu_windows) {
 +    corner_radius = 0;
 +    auxiliary_corner_radius = 0;
@@ -131,3 +127,62 @@ diff --git a/ui/views/controls/menu/menu_scroll_view_container.cc b/ui/views/con
    // The controller could be null during context menu being closed.
    auto* menu_controller = content_view_->GetMenuItem()->GetMenuController();
    if (!menu_controller) {
+diff --git a/ui/views/win/hwnd_util.cc b/ui/views/win/hwnd_util.cc
+--- a/ui/views/win/hwnd_util.cc
++++ b/ui/views/win/hwnd_util.cc
+@@ -12,8 +12,10 @@
+ #include <utility>
+ 
+ #include "base/i18n/rtl.h"
++#include "base/strings/string_util_win.h"
+ #include "base/task/current_thread.h"
+ #include "base/trace_event/trace_event.h"
++#include "base/win/windows_version.h"
+ #include "ui/aura/client/aura_constants.h"
+ #include "ui/aura/window.h"
+ #include "ui/aura/window_tree_host.h"
+@@ -31,6 +33,30 @@
+                                    kParentAccessibleKey)
+ 
+ }  // namespace
++
++bool NeedsOpaquePopupWindows() {
++  if (base::win::OSInfo::Kernel32Version() >= base::win::Version::VISTA) {
++    return false;
++  }
++
++  // VMware SVGA II on XP flickers when a layered popup overlaps continuous
++  // D3D9 presentation, even when both APIs succeed. Share this check between
++  // menus and bubbles without creating a D3D device in the browser process.
++  DISPLAY_DEVICEW device = {};
++  device.cb = sizeof(device);
++  for (DWORD index = 0; EnumDisplayDevicesW(nullptr, index, &device, 0); ++index) {
++    if (!(device.StateFlags & DISPLAY_DEVICE_ATTACHED_TO_DESKTOP) ||
++        (device.StateFlags & DISPLAY_DEVICE_MIRRORING_DRIVER)) {
++      continue;
++    }
++    if (base::StartsWith(device.DeviceID, L"PCI\\VEN_15AD&DEV_0405&",
++                         base::CompareCase::INSENSITIVE_ASCII) ||
++        base::EqualsCaseInsensitiveASCII(device.DeviceString, L"VMware SVGA II")) {
++      return true;
++    }
++  }
++  return false;
++}
+ 
+ HWND HWNDForView(const View* view) {
+   return view->GetWidget() ? HWNDForWidget(view->GetWidget()) : nullptr;
+diff --git a/ui/views/win/hwnd_util.h b/ui/views/win/hwnd_util.h
+--- a/ui/views/win/hwnd_util.h
++++ b/ui/views/win/hwnd_util.h
+@@ -15,6 +15,10 @@
+ 
+ class View;
+ class Widget;
++
++// Whether popups need opaque, shadowless software presentation to coexist with
++// D3D content on the desktop. Applies only to pre-Vista VMware SVGA II drivers.
++VIEWS_EXPORT bool NeedsOpaquePopupWindows();
+ 
+ // Returns the HWND for the specified View.
+ VIEWS_EXPORT HWND HWNDForView(const View* view);
