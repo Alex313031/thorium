@@ -205,17 +205,23 @@ def main(argv: list[str]) -> int:
             print(f"error: {error}", file=sys.stderr)
         return 2
 
-    if windows_legacy:
-        import rework
+    pinned = series_path.resolve() == (thorium_root / "patch_scripts/series/series").resolve()
+    if windows_legacy and not pinned:
+        parser.error("windows-legacy uses the pinned Thorium series")
+    if pinned:
+        if __package__:
+            from . import rework
+        else:
+            import rework
 
-        if series_path.resolve() != (thorium_root / "patch_scripts/series/series").resolve():
-            parser.error("windows-legacy uses the pinned Thorium series")
         try:
-            rework.apply(source_tree, thorium_root, entries, enabled_conditions, args.apply)
+            if windows_legacy:
+                rework.apply(source_tree, thorium_root, entries, enabled_conditions, args.apply)
+                return 0
+            rework.check_regular_rust(source_tree, thorium_root)
         except (OSError, ValueError) as exc:
             print(f"error: {exc}", file=sys.stderr)
             return 1
-        return 0
 
     if not args.apply:
         with tempfile.TemporaryDirectory(prefix="thorium-series-index-") as temp:

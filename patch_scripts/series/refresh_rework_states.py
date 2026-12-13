@@ -131,6 +131,7 @@ def replay(tree, profile, stage):
     repairs = [(".", DIRECTORY / "repairs" / name, (DIRECTORY / "repairs" / name).read_bytes())
                for _, name in rework.REPAIRS]
     old = rework.load_states(DIRECTORY, profile == "sse2")
+    rework.rust_library_inputs(tree, old)
     inputs = {p: values[0] for p, values in old.items()}
     # Keep previously managed targets for older prepared trees, even if a
     # regular patch no longer touches a file on this revision.

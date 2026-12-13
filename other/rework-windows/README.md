@@ -64,8 +64,12 @@ py -3.11 setup.py --thorium-root . --chromium-src D:\src\chromium\src --windows-
 ```
 
 Setup applies Thorium's regular patches first, then REWORK, and includes the
-[Windows legacy translations](../../patch_scripts/grd_rebase/README.md). Use Chromium's
-Rust toolchain or a target sysroot built with the patched Rust standard library.
+[Windows legacy translations](../../patch_scripts/grd_rebase/README.md).
+With Chromium's pinned Rust toolchain, setup prepares a private source tree
+under `third_party/thorium_legacy_rust/library` for the Windows x86 and x64
+`std` and `windows_link` targets. The packaged sources stay unchanged.
+If an older REWORK build modified `third_party/rust-toolchain`, restore the
+pinned package before running setup. Host tools keep using the original sources.
 To return to a regular build, use a clean checkout of the pinned Chromium revision.
 
 The regular Thorium series supplies ANGLE's D3D9 backend and HLSL 3 support.

@@ -1,0 +1,32 @@
+diff --git a/build/rust/cargo_crate.gni b/build/rust/cargo_crate.gni
+--- a/build/rust/cargo_crate.gni
++++ b/build/rust/cargo_crate.gni
+@@ -283,6 +283,28 @@ template("cargo_crate") {
+       if (defined(invoker.visibility)) {
+         visibility = invoker.visibility
+       }
++
++      # Keep Chromium's Rust installation and host build scripts pristine.
++      # REWORK stages just the target std and windows_link inputs in this tree.
++      if ((target_name == "std" || target_name == "windows_link") &&
++          get_label_info(":$target_name", "dir") == "//build/rust/std/rules" &&
++          is_win && is_a_target_toolchain && !rust_prebuilt_stdlib &&
++          current_toolchain != host_system_allocator_toolchain &&
++          (target_cpu == "x86" || target_cpu == "x64") &&
++          (current_cpu == "x86" || current_cpu == "x64")) {
++        _stock = "//third_party/rust-toolchain/lib/rustlib/src/rust/library/"
++        _legacy = "//third_party/thorium_legacy_rust/library/"
++        crate_root = string_replace(invoker.crate_root, _stock, _legacy)
++        sources = []
++        foreach(_file, invoker.sources) {
++          sources += [ string_replace(_file, _stock, _legacy) ]
++        }
++        inputs = []
++        foreach(_file, invoker.inputs) {
++          inputs += [ string_replace(_file, _stock, _legacy) ]
++        }
++      }
++
+       if (_target_type == "rust_executable") {
+         # `rust_executable` uses `crate_name` because executables cannot be
+         # imported as transitive library dependencies by other crates, and GN

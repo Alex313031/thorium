@@ -6,10 +6,21 @@ import csv
 import hashlib
 import os
 from pathlib import Path, PurePosixPath
+import posixpath
 import re
 import stat
 import subprocess
 import tempfile
+
+
+RUST_TOOLCHAIN = "third_party/rust-toolchain/"
+RUST_LIBRARY = RUST_TOOLCHAIN + "lib/rustlib/src/rust/library/"
+LEGACY_LIBRARY = "third_party/thorium_legacy_rust/library/"
+RUST_CRATE_TEMPLATE = "build/rust/cargo_crate.gni"
+RUST_RULES = "build/rust/std/rules/BUILD.gn"
+# Digest of the GN input names and contents, including files outside std/src
+# reached through relative paths. Review this pin on a Rust toolchain roll.
+RUST_INPUTS_SHA256 = "dbd4f4158a4f22a5b224d65ef1312116132c45c2f197f58dc3ddaf73cd077501"
 
 
 # These two hashes identify files published by the withdrawn #345 adaptation.
@@ -219,6 +230,8 @@ REPAIRS = (
     (LEGACY_UNINSTALL_INPUTS, "windows-legacy-uninstall.diff"),
     (XP_POPUP_PRESENTATION_INPUTS, "windows-xp-popup-presentation.diff"),
     (INSTALLER_NAMING_INPUTS, "windows-installer-naming.diff"),
+    ({RUST_CRATE_TEMPLATE: "325c9bdea76b5ee1529611a195c50dd64b4e52fe68392d0c141e0d6aa4e397ed"},
+     "windows-rust-stdlib.diff"),
 )
 
 
@@ -279,6 +292,53 @@ def load_states(directory, sse2):
                 final = regular
             states[row["path"]] = (start, regular, final)
     return states
+
+
+def verify_rust_toolchain(source_tree, states):
+    """Detect edits left by older REWORK builds, including partial patches."""
+    for name, (start, mid, _) in states.items():
+        if not name.startswith(RUST_TOOLCHAIN):
+            continue
+        if not name.startswith(RUST_LIBRARY) or start != mid or start == "-":
+            raise ValueError(f"{name}: unsupported Rust toolchain change")
+        if digest(normalized(file_bytes(checked_path(source_tree, name)))) != start:
+            raise ValueError(f"{name}: missing or modified Rust source. Restore Chromium's "
+                             "pinned Rust toolchain before applying patches.")
+
+
+def check_regular_rust(source_tree, thorium_root):
+    if not (source_tree / RUST_LIBRARY).is_dir():
+        return
+    states = load_states(thorium_root / "other/rework-windows", sse2=False)
+    verify_rust_toolchain(source_tree, states)
+    template = checked_path(source_tree, RUST_CRATE_TEMPLATE)
+    if digest(normalized(file_bytes(template))) == states[RUST_CRATE_TEMPLATE][2]:
+        raise ValueError("The Windows Legacy Rust rules are still applied. Run version.py "
+                         "to restore the pinned Chromium checkout before switching profiles.")
+
+
+def rust_library_inputs(source_tree, states):
+    """Collect the target std and windows_link files, preserving Rust's layout."""
+    verify_rust_toolchain(source_tree, states)
+    rules = checked_path(source_tree, RUST_RULES).read_text(encoding="utf-8")
+    # GN lists even the out-of-crate inputs as std/src/../../..., while
+    # std/build.rs is a separate host target and must stay in the package.
+    pattern = r'"//' + re.escape(RUST_LIBRARY) + r'((?:std|windows_link)/src/[^"]+)"'
+    names = {posixpath.normpath(name) for name in re.findall(pattern, rules)}
+    library = {}
+    fingerprint = hashlib.sha256()
+    for name in sorted(names):
+        path = checked_path(source_tree / RUST_LIBRARY, name)
+        data = normalized(path.read_bytes())
+        fingerprint.update(name.encode() + b"\0" + hashlib.sha256(data).digest())
+        library[RUST_LIBRARY + name] = data
+    if fingerprint.hexdigest() != RUST_INPUTS_SHA256:
+        raise ValueError(f"{RUST_RULES}: unexpected Rust standard library inputs "
+                         f"({fingerprint.hexdigest()}). Verify Chromium and its pinned toolchain.")
+    for name in states:
+        if name.startswith(RUST_TOOLCHAIN) and name not in library:
+            raise ValueError(f"{name}: Rust patch target missing from GN inputs")
+    return library
 
 
 def load_donors(directory):
@@ -367,9 +427,26 @@ def publish(path, result, original):
         temporary.unlink(missing_ok=True)
 
 
+def sync_rust_library(source_tree, library, write):
+    # Keep donor paths in the manifests and temporary tree. Restrict all
+    # destinations to the private directory, including through symlinks.
+    root = source_tree / LEGACY_LIBRARY
+    updates = []
+    for name, result in library.items():
+        path = checked_path(root, name.removeprefix(RUST_LIBRARY))
+        current = file_bytes(path)
+        if normalized(current) != result:
+            updates.append((path, result, current))
+    if write:
+        for path, result, current in updates:
+            publish(path, result, current)
+    print(f"Verified {len(library)} Legacy Rust inputs; {'updated' if write else 'pending'} {len(updates)}")
+
+
 def apply(source_tree, thorium_root, ordinary, conditions, write):
     directory = thorium_root / "other/rework-windows"
     states = load_states(directory, "sse2" in conditions)
+    library = rust_library_inputs(source_tree, states)
     with (directory / "previous-outputs.tsv").open(encoding="utf-8", newline="") as stream:
         previous_outputs = {(row["path"], row["sha256"]) for row in csv.DictReader(stream, delimiter="\t")}
     # setup.py subsequently synchronizes GRDs and copies the profile's version
@@ -391,7 +468,7 @@ def apply(source_tree, thorium_root, ordinary, conditions, write):
         stage = Path(temp)
         for name, (start, mid, end) in states.items():
             path = checked_path(source_tree, name)
-            data = normalized(file_bytes(path))
+            data = library[name] if name in library else normalized(file_bytes(path))
             actual = digest(data)
             if actual == end or actual == prepared.get(name):
                 continue
@@ -426,10 +503,18 @@ def apply(source_tree, thorium_root, ordinary, conditions, write):
                 repair = directory / "repairs" / filename
                 apply_layer(stage, [(".", repair, repair.read_bytes())], pending, states, rework=False)
         for name in inputs:
-            if digest(normalized(file_bytes(stage / name))) != states[name][2]:
+            result = normalized(file_bytes(stage / name))
+            if digest(result) != states[name][2]:
                 raise ValueError(f"{name}: unexpected final REWORK output")
+            if name in library:
+                library[name] = result
+
+        # Finish the copy before enabling it in GN.
+        sync_rust_library(source_tree, library, write)
         if write:
             for name, initial in inputs.items():
+                if name.startswith(RUST_TOOLCHAIN):
+                    continue
                 path = checked_path(source_tree, name)
                 current = file_bytes(path)
                 actual = digest(normalized(current))
@@ -438,4 +523,5 @@ def apply(source_tree, thorium_root, ordinary, conditions, write):
                 if actual != initial:
                     raise ValueError(f"{name}: input changed during patch application")
                 publish(path, file_bytes(stage / name), current)
-    print(f"Verified {len(states)} file states; {'updated' if write else 'pending'} {len(inputs)}")
+    print(f"Verified {len(states)} file states; {'updated' if write else 'pending'} "
+          f"{len(inputs.keys() - library.keys())} outside the Rust copy")
