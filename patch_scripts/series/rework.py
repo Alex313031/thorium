@@ -187,6 +187,10 @@ XP_POPUP_PRESENTATION_INPUTS = {
     "ui/views/win/hwnd_util.h": "8857b334d8c90b043e632f0a69f2597a003d9807a184fcf08f81067905780a00",
 }
 
+INSTALLER_NAMING_INPUTS = {
+    "chrome/installer/mini_installer/BUILD.gn": "3f92c8fafb272397108b8190eb8ccb1ae75b3e9998c25f590dac7e14446ee1ad",
+}
+
 REPAIRS = (
     (LOCALIZATION_INPUTS, "windows-localization.diff"),
     (LOCALE_CONSUMER_INPUTS, "windows-locale-consumers.diff"),
@@ -214,6 +218,7 @@ REPAIRS = (
     (SWIFTSHADER_COUNTER_INPUTS, "windows-swiftshader-counters.diff"),
     (LEGACY_UNINSTALL_INPUTS, "windows-legacy-uninstall.diff"),
     (XP_POPUP_PRESENTATION_INPUTS, "windows-xp-popup-presentation.diff"),
+    (INSTALLER_NAMING_INPUTS, "windows-installer-naming.diff"),
 )
 
 

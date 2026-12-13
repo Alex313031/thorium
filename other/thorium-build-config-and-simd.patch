@@ -343,10 +343,10 @@ index ae62bab587e7d..bbeb916437ad8 100644
        cpu_abi_cflags += [ "--target=arm-linux-gnueabihf" ]
 diff --git a/build/config/compiler_opt.gni b/build/config/compiler_opt.gni
 new file mode 100644
-index 0000000000000..3da6b718c9c66
+index 0000000000000..28eaf59b5550f
 --- /dev/null
 +++ b/build/config/compiler_opt.gni
-@@ -0,0 +1,213 @@
+@@ -0,0 +1,210 @@
 +# Copyright 2026 Alex313031
 +# Use of this source code is governed by a BSD-style license that can be
 +# found in the LICENSE file.
@@ -527,37 +527,34 @@ index 0000000000000..3da6b718c9c66
 +}
 +
 +if (_thorium_x86_apply_profile) {
++  _thorium_profile_label = ""
 +  if (thorium_x86_profile == "sse2") {
-+    thorium_windows_installer_label = "WIN32_SSE2"
-+    thorium_linux_package_suffix = "_SSE2"
++    _thorium_profile_label = "SSE2"
 +  } else if (thorium_x86_profile == "sse3") {
-+    if (current_cpu == "x86") {
-+      thorium_windows_installer_label = "WIN32_SSE3"
-+    } else {
-+      thorium_windows_installer_label = "SSE3"
-+    }
-+    thorium_linux_package_suffix = "_SSE3"
++    _thorium_profile_label = "SSE3"
 +  } else if (thorium_x86_profile == "sse4_1") {
-+    thorium_windows_installer_label = "SSE4"
-+    thorium_linux_package_suffix = "_SSE4"
++    _thorium_profile_label = "SSE4"
 +  } else if (thorium_x86_profile == "sse4_2") {
-+    thorium_windows_installer_label = "SSE4.2"
-+    thorium_linux_package_suffix = "_SSE4.2"
++    _thorium_profile_label = "SSE4.2"
 +  } else if (thorium_x86_profile == "avx") {
-+    thorium_windows_installer_label = "AVX"
-+    thorium_linux_package_suffix = "_AVX"
++    _thorium_profile_label = "AVX"
 +  } else if (thorium_x86_profile == "avx_fma") {
-+    thorium_windows_installer_label = "AVX-FMA"
-+    thorium_linux_package_suffix = "_AVX-FMA"
++    _thorium_profile_label = "AVX-FMA"
 +  } else if (thorium_x86_profile == "avx2") {
-+    thorium_windows_installer_label = "AVX2-min"
-+    thorium_linux_package_suffix = "_AVX2-min"
++    _thorium_profile_label = "AVX2-min"
 +  } else if (thorium_x86_profile == "avx2_fma") {
-+    thorium_windows_installer_label = "AVX2"
-+    thorium_linux_package_suffix = "_AVX2"
++    _thorium_profile_label = "AVX2"
 +  } else if (thorium_x86_profile == "avx512_skx") {
-+    thorium_windows_installer_label = "AVX512"
-+    thorium_linux_package_suffix = "_AVX512"
++    _thorium_profile_label = "AVX512"
++  }
++
++  if (_thorium_profile_label != "") {
++    thorium_linux_package_suffix = "_${_thorium_profile_label}"
++    if (current_cpu == "x86") {
++      thorium_windows_installer_label = "WIN32_${_thorium_profile_label}"
++    } else {
++      thorium_windows_installer_label = _thorium_profile_label
++    }
 +  }
 +}
 diff --git a/build/config/win/BUILD.gn b/build/config/win/BUILD.gn

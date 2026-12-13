@@ -65,17 +65,19 @@ Default output names are:
 
 ```text
 thorium-browser_VERSION_VARIANT.zip  # Linux
-Thorium_[WIN32_]PROFILE_VERSION.zip  # Windows
+Thorium_[LEGACY_][WIN32_]PROFILE_VERSION.zip  # Windows
 ```
 
-These names follow the release asset convention. Linux x64 variants use their
-SIMD profile (`AVX`, `AVX2`, `AVX512`, `SSE3`, or `SSE4`), while Linux ARM64
-and 32-bit x86 archives use `arm64` and `i386`. Windows uses the profile spelling
-in the installer filename and reads the payload executable's PE machine field;
-32-bit x86 archives receive the `WIN32_` prefix. Windows SSE2 is supported as a
-32-bit compatibility profile. If a profile cannot be inferred and no
-`--profile` is supplied, the packager fails instead of publishing a
-non-standard fallback name.
+Linux x64 variants use their SIMD profile, while Linux ARM64 and 32-bit x86
+archives use `arm64` and `i386`. The packager preserves profile labels such as
+`SSE4.2`, `AVX-FMA` and `AVX2-min`. If it cannot infer a required profile, supply
+`--profile` with the release label.
+
+Windows archives get `WIN32_` for an x86 payload, based on the PE machine
+field of `thorium.exe`. Keep the `thorium_LEGACY_` installer prefix when
+packaging a [Windows Legacy release](../../docs/ABOUT_RELEASES.md#windows-legacy-releases).
+If the installer has been renamed without that prefix, use `--output` to
+specify the full Legacy ZIP filename.
 
 Packaging takes place in an isolated temporary directory. The input package is
 never modified, and the final ZIP replaces its destination only after it has

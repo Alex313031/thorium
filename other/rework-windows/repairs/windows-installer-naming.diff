@@ -1,0 +1,15 @@
+diff --git a/chrome/installer/mini_installer/BUILD.gn b/chrome/installer/mini_installer/BUILD.gn
+--- a/chrome/installer/mini_installer/BUILD.gn
++++ b/chrome/installer/mini_installer/BUILD.gn
+@@ -338,9 +338,9 @@
+ }
+
+-_thorium_mini_installer_target = "thorium_mini_installer"
++_thorium_mini_installer_target = "thorium_LEGACY_mini_installer"
+ if (current_cpu == "arm64") {
+   _thorium_mini_installer_target = "thorium_ARM64_installer"
+ } else if (thorium_windows_installer_label != "") {
+   _thorium_mini_installer_target =
+-      "thorium_${thorium_windows_installer_label}_mini_installer"
++      "thorium_LEGACY_${thorium_windows_installer_label}_mini_installer"
+ }

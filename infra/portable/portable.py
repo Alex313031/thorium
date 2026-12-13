@@ -27,12 +27,15 @@ MINIMUM_PYTHON = (3, 11)
 VERSION_PATTERN = re.compile(r"(?<!\d)(\d+\.\d+\.\d+\.\d+)(?!\d)")
 RELEASE_PROFILES = (
     "AVX512",
+    "AVX2-min",
     "AVX2",
-    "SSE2",
+    "AVX-FMA",
+    "AVX",
+    "SSE4.2",
     "SSE4",
     "SSE3",
+    "SSE2",
     "ARM64",
-    "AVX",
 )
 
 
@@ -58,9 +61,9 @@ def environment_path(value: str) -> Path:
 
 
 def profile_argument(value: str) -> str:
-    profile = value.upper()
-    if profile in RELEASE_PROFILES:
-        return profile
+    for profile in RELEASE_PROFILES:
+        if value.upper() == profile.upper():
+            return profile
     allowed = ", ".join(RELEASE_PROFILES)
     raise argparse.ArgumentTypeError(
         f"unsupported profile {value!r}; choose one of: {allowed}"
@@ -414,9 +417,10 @@ def windows_version_directory(staging: Path) -> Path:
 
 
 def inferred_profile(package: Path) -> str | None:
-    filename_parts = set(re.split(r"[_-]", package.stem.upper()))
-    for profile in RELEASE_PROFILES:
-        if profile in filename_parts:
+    # A hyphen can delimit a profile or be part of one, as in AVX2-min.
+    for profile in sorted(RELEASE_PROFILES, key=len, reverse=True):
+        pattern = rf"(?:^|[_-]){re.escape(profile)}(?:$|[_-])"
+        if re.search(pattern, package.stem, re.IGNORECASE):
             return profile
     return None
 
@@ -496,6 +500,8 @@ def default_output(
     release_variant: str,
 ) -> Path:
     if platform_name == "windows":
+        if package.name.lower().startswith("thorium_legacy_"):
+            release_variant = f"LEGACY_{release_variant}"
         name = f"Thorium_{release_variant}_{version}.zip"
     elif platform_name == "linux":
         name = f"thorium-browser_{version}_{release_variant}.zip"

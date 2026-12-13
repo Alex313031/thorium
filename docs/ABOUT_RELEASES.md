@@ -62,6 +62,19 @@ every release. Consult the assets and release notes for the specific version:
 ARM64 builds do not use x86 SSE/AVX profiles. Select the package matching the
 operating system and architecture instead.
 
+## Windows Legacy releases
+
+The [Windows Legacy builds](../other/rework-windows/README.md) for XP through
+8.1 use two release presets. Each has an installer and a portable ZIP.
+
+| Preset | Installer | Portable ZIP |
+| --- | --- | --- |
+| x86 SSE2 | `thorium_LEGACY_WIN32_SSE2_mini_installer.exe` | `Thorium_LEGACY_WIN32_SSE2_VERSION.zip` |
+| x64 SSE3 | `thorium_LEGACY_SSE3_mini_installer.exe` | `Thorium_LEGACY_SSE3_VERSION.zip` |
+
+Regular Windows builds omit `LEGACY_`. Both editions use the same installation
+and user data paths.
+
 ## Choosing a build
 
 1. Match the operating system and architecture first.
