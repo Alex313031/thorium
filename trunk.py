@@ -29,7 +29,7 @@ from chromium_sync import (
 )
 # The pinned Chromium revision lives in version.py, which stays the single
 # file to edit when bumping Thorium to a new Chromium release.
-from version import THORIUM_VERSION
+from version import THORIUM_VERSION, default_thorium_root
 
 
 EXIT_FAILURE = 111
@@ -51,13 +51,6 @@ def default_chromium_src() -> Path:
     if os.name == "nt":
         return Path("C:/src/chromium/src")
     return Path.home() / "chromium" / "src"
-
-
-def default_thorium_root() -> Path:
-    configured = os.environ.get("THOR_DIR")
-    if configured:
-        return environment_path(configured)
-    return Path.home() / "thorium"
 
 
 def default_depot_tools() -> Path:
@@ -127,7 +120,7 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
         type=environment_path,
         default=default_thorium_root(),
         metavar="PATH",
-        help="Thorium repository root (default: THOR_DIR or ~/thorium)",
+        help="Thorium repository root (default: THOR_DIR or this script's directory)",
     )
     parser.add_argument(
         "--depot-tools",
@@ -311,7 +304,7 @@ def synchronize(
         )
         run([git, "clean", "-ffd"], chromium_src)
 
-    prepare_dependencies(gclient, git, chromium_src, run)
+    prepare_dependencies(gclient, git, chromium_src, run, thorium_root=thorium_root)
     sync_dependencies(git, gclient, chromium_src, shallow=shallow, run=run)
 
     print("\nDone! You can now run 'version.py'.")

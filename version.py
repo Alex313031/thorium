@@ -122,8 +122,8 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
         default=default_thorium_root(),
         metavar="PATH",
         help=(
-            "Thorium repository root, which provides the gclient template "
-            "(default: THOR_DIR or this script's directory)"
+            "Thorium repository root for the gclient template and Widevine "
+            "overlays (default: THOR_DIR or this script's directory)"
         ),
     )
     parser.add_argument(
@@ -234,6 +234,8 @@ def download(
 def prepare_checkout(
     chromium_src: Path,
     depot_tools: Path,
+    *,
+    thorium_root: Path | None = None,
 ) -> None:
     chromium_src = chromium_src.expanduser().resolve()
     depot_tools = depot_tools.expanduser().resolve()
@@ -263,7 +265,13 @@ def prepare_checkout(
     checkout_revision(git, chromium_src, checkout_ref, run)
     run([git, "clean", "-ffd"], chromium_src)
 
-    prepare_dependencies(gclient, git, chromium_src, run)
+    prepare_dependencies(
+        gclient,
+        git,
+        chromium_src,
+        run,
+        thorium_root=thorium_root or default_thorium_root(),
+    )
     sync_dependencies(git, gclient, chromium_src, shallow=shallow, run=run)
     install_sysroots(chromium_src)
 
@@ -298,7 +306,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                 shallow=not args.full_history,
             )
         else:
-            prepare_checkout(args.chromium_src, args.depot_tools)
+            prepare_checkout(
+                args.chromium_src, args.depot_tools, thorium_root=args.thorium_root
+            )
     except (VersionError, CheckoutError) as error:
         print(f"{Path(sys.argv[0]).name}: {error}", file=sys.stderr)
         return EXIT_FAILURE

@@ -6,6 +6,7 @@
 
 import argparse
 import ast
+import filecmp
 import os
 from pathlib import Path
 import platform
@@ -479,13 +480,70 @@ def sync_command(gclient: str, *, shallow: bool) -> list[str]:
     return command
 
 
+def _clean_widevine_directory(overlay: Path, destination: Path) -> int:
+    """Compare only the files supplied by setup, without following redirects."""
+    if not overlay.is_dir() or not destination.is_dir():
+        return 0
+    if overlay.resolve() != overlay or destination.resolve() != destination:
+        return 0
+    if os.path.lexists(destination / ".git"):
+        return 0
+
+    removed = 0
+    for source in overlay.iterdir():
+        target = destination / source.name
+        if source.name == ".git" or source.is_symlink() or target.is_symlink():
+            continue
+        if source.is_dir():
+            count = _clean_widevine_directory(source, target)
+            if count and not any(target.iterdir()):
+                target.rmdir()
+            removed += count
+        elif source.is_file() and target.is_file() and not source.samefile(target):
+            if not filecmp.cmp(source, target, shallow=False):
+                print(f"Keeping non-matching Widevine file: {target}")
+                continue
+            target.unlink()
+            removed += 1
+    return removed
+
+
+def clean_widevine_overlays(
+    git: str, chromium_src: Path, thorium_root: Path
+) -> int:
+    """Remove unchanged setup.py copies from uninitialized Widevine gitlinks."""
+    # git clean skips the contents of these gitlinks. The setup manifest may
+    # already be gone with out/thorium, so compare against both copy sources.
+    chromium_src = chromium_src.resolve()
+    thorium_root = thorium_root.expanduser().resolve()
+    cdm = "third_party/widevine/cdm"
+    modules = [f"{cdm}/{os_name}" for os_name in ("chromeos", "linux", "mac", "win")]
+    entries = capture([git, "ls-tree", "-z", "HEAD", "--", *modules], chromium_src)
+    removed = 0
+    for entry in entries.split("\0"):
+        metadata, _, name = entry.partition("\t")
+        if name not in modules or not metadata.startswith("160000 commit "):
+            continue
+        for layer in ("src", "arm"):
+            removed += _clean_widevine_directory(
+                thorium_root / layer / name, chromium_src / name
+            )
+    if removed:
+        print(f"Removed {removed} Thorium Widevine overlay files")
+    return removed
+
+
 def prepare_dependencies(
     gclient: str,
     git: str,
     chromium_src: Path,
     run: Callable[[Sequence[str], Path], None],
+    *,
+    thorium_root: Path | None = None,
 ) -> None:
     """Prepare existing Git dependencies of the selected Chromium revision."""
+    if thorium_root is not None:
+        clean_widevine_overlays(git, chromium_src, thorium_root)
     print("\nPreparing dependency checkouts for gclient sync", flush=True)
     run(
         [

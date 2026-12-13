@@ -118,6 +118,12 @@ Before synchronization, both `version.py` and `trunk.py` quit unfinished Git
 rebases and detach dependency checkouts so switching between release and trunk
 revisions does not rebase local branches. Local branch refs are retained;
 unfinished rebase state and tracked edits are discarded.
+
+Git skips uninitialized Widevine submodules during cleanup. Both scripts
+remove files there only when their contents match Thorium's `src` or `arm`
+overlays. This works even after `out/thorium` has been removed. Extra files
+and locally modified copies inside those directories are preserved.
+
 `setup.py` then copies Thorium overlays, applies the ordered patch series, and
 merges GRD/XTB translations. Do not run either command over Chromium work you
 need to preserve.
