@@ -3792,6 +3792,22 @@ index dbb546b6ddc2b..b1be720c2dc7e 100644
  };
  
  #endif  // CHROME_RENDERER_SANDBOX_STATUS_EXTENSION_ANDROID_H_
+diff --git a/chrome/test/data/webui/cr_components/searchbox/BUILD.gn b/chrome/test/data/webui/cr_components/searchbox/BUILD.gn
+index fbaa65f859eaf..87b1ceb661ad5 100644
+--- a/chrome/test/data/webui/cr_components/searchbox/BUILD.gn
++++ b/chrome/test/data/webui/cr_components/searchbox/BUILD.gn
+@@ -4,8 +4,9 @@
+ 
+ import("//chrome/test/data/webui/build_webui_tests.gni")
+ 
+-# TODO(crbug.com/513275771): Enable for Android.
+-assert(!is_android || is_desktop_android)
++# TODO(crbug.com/513275771): Enable for upstream mobile Android.
++# Thorium's Android WebUI NTP also depends on these shared Searchbox tests.
++assert(!is_android || is_desktop_android_thorium)
+ assert(!is_ios)
+ 
+ build_webui_tests("build") {
 diff --git a/chrome/version.gni b/chrome/version.gni
 index e058a1b0d02e8..04c593fe63781 100644
 --- a/chrome/version.gni
