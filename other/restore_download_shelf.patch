@@ -989,7 +989,7 @@ index b5dbe96ea4347..b35918a9c0a21 100644
        ui::kColorSysNeutralContainer};
    mixer[kColorFindBarBackground] = {ui::kColorSysSurface};
 diff --git a/chrome/browser/ui/color/win/native_chrome_color_mixer_win.cc b/chrome/browser/ui/color/win/native_chrome_color_mixer_win.cc
-index 697d33f5abdc6..5abb8b73383a7 100644
+index f7ffd981d1d1d..9e94158022008 100644
 --- a/chrome/browser/ui/color/win/native_chrome_color_mixer_win.cc
 +++ b/chrome/browser/ui/color/win/native_chrome_color_mixer_win.cc
 @@ -148,6 +148,8 @@ ui::ColorTransform GetCaptionForegroundColor(

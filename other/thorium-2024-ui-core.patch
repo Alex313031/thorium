@@ -162,6 +162,28 @@ index 0f6b3e5e387c5..a3b3e7e5c7139 100644
    mixer[kColorTabBackgroundInactiveHoverFrameInactive] = {
        ui::AlphaBlend(kColorTabBackgroundActiveFrameInactive,
                       kColorTabBackgroundInactiveFrameInactive,
+diff --git a/chrome/browser/ui/color/win/native_chrome_color_mixer_win.cc b/chrome/browser/ui/color/win/native_chrome_color_mixer_win.cc
+index 697d33f5abdc6..f7ffd981d1d1d 100644
+--- a/chrome/browser/ui/color/win/native_chrome_color_mixer_win.cc
++++ b/chrome/browser/ui/color/win/native_chrome_color_mixer_win.cc
+@@ -275,6 +275,17 @@ void AddNativeNonHighContrastColors(ui::ColorMixer& mixer,
+   // roles can continue to work as expected while respecting platform frame
+   // overrides.
+   const FrameTransforms frame_transforms = GetFrameTransforms(key);
++  if (features::IsThorium2024()) {
++    // Legacy frames have their own defaults, independent of the material
++    // header palette. Explicit system/theme overrides still apply to them.
++    if (frame_transforms.active) {
++      mixer[ui::kColorFrameActive] = {ui::kColorSysHeader};
++    }
++    if (frame_transforms.inactive) {
++      mixer[ui::kColorFrameInactive] = {ui::kColorSysHeaderInactive};
++    }
++  }
++
+   if (frame_transforms.active) {
+     mixer[ui::kColorSysHeader] = frame_transforms.active.value();
+     mixer[ui::kColorSysOnHeaderDivider] =
 diff --git a/chrome/browser/ui/layout_constants.cc b/chrome/browser/ui/layout_constants.cc
 index 01c89d9f34609..974d4c2a8378d 100644
 --- a/chrome/browser/ui/layout_constants.cc
@@ -2294,10 +2316,22 @@ index f592bd2f106fe..6d7a66009dac5 100644
  BASE_DECLARE_FEATURE(kGlassFrame);
  COMPONENT_EXPORT(UI_BASE_FEATURES)
 diff --git a/ui/color/color_mixers.cc b/ui/color/color_mixers.cc
-index 582a733e38453..866167be8602d 100644
+index 582a733e38453..9af3d374e9908 100644
 --- a/ui/color/color_mixers.cc
 +++ b/ui/color/color_mixers.cc
-@@ -30,8 +30,15 @@ void AddColorMixers(ColorProvider* provider, const ColorProviderKey& key) {
+@@ -5,6 +5,11 @@
+ #include "ui/color/color_mixers.h"
+ 
+ #include "ui/base/ui_base_features.h"
++#include "ui/color/color_id.h"
++#include "ui/color/color_mixer.h"
++#include "ui/color/color_provider.h"
++#include "ui/color/color_provider_key.h"
++#include "ui/color/color_recipe.h"
+ #include "ui/color/core_default_color_mixer.h"
+ #include "ui/color/css_system_color_mixer.h"
+ #include "ui/color/fluent_ui_color_mixer.h"
+@@ -30,8 +35,25 @@ void AddColorMixers(ColorProvider* provider, const ColorProviderKey& key) {
  #endif
    AddCoreDefaultColorMixer(provider, key);
    AddNativeCoreColorMixer(provider, key);
@@ -2308,6 +2342,16 @@ index 582a733e38453..866167be8602d 100644
 +    // after the material one so that its recipes are the ones that apply.
 +    AddMaterialUiColorMixer(provider, key);
 +    AddUiColorMixer(provider, key);
++
++    // Modern color themes do not need a legacy theme pack. Apply their frame
++    // colors without changing the legacy control accents or unthemed frame
++    // defaults. Native and custom theme mixers can still override these.
++    if (key.user_color_source == ColorProviderKey::UserColorSource::kAccent &&
++        key.user_color.has_value()) {
++      ColorMixer& frame_mixer = provider->AddMixer();
++      frame_mixer[kColorFrameActive] = {kColorSysHeader};
++      frame_mixer[kColorFrameInactive] = {kColorSysHeaderInactive};
++    }
 +  } else {
 +    AddUiColorMixer(provider, key);
 +    AddMaterialUiColorMixer(provider, key);
