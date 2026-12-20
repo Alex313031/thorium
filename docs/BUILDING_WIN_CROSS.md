@@ -100,6 +100,20 @@ python3 build.py --dry-run --expect-os win --expect-cpu x64
 python3 build.py --expect-os win --expect-cpu x64
 ```
 
+The default Windows target builds the browser installer. Optional tools are
+built and packaged separately, including from WSL:
+
+```shell
+python3 build.py --target thorium_tools
+python3 infra/tools/package_tools.py --out-dir "$CR_DIR/out/thorium"
+```
+
+Add `--legacy` to the packaging command when the output was built with REWORK.
+The packager consumes existing files and does not execute Windows binaries.
+See the [tools packaging guide](../infra/tools/README.md) for the ZIP contents
+and architecture restrictions. `--target thorium_all` retains the complete
+browser-and-tools build; Windows `--no-installer` builds only the browser.
+
 Use `arm64` or `x86` when the selected args require it. A successful compile
 does not imply that Windows signing, crash reporting, every test target, or all
 installer behavior has been validated; test produced artifacts on the target

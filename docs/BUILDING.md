@@ -176,7 +176,7 @@ cd "$THOR_DIR"
 python3 build.py --expect-os linux --expect-cpu x64
 ```
 
-Linux builds run separate phases for `thorium_all`, the DEB package, and the
+Linux builds run separate phases for `thorium`, the DEB package, and the
 RPM package. Separate phases intentionally reduce the chance that one packaging
 failure hides another target's result. Useful alternatives include:
 
@@ -184,10 +184,27 @@ failure hides another target's result. Useful alternatives include:
 python3 build.py --dry-run --expect-os linux --expect-cpu x64
 python3 build.py --no-installer --expect-os linux --expect-cpu x64
 python3 build.py --target thorium_all
+python3 build.py --target thorium_tools
 python3 build.py -j 16
 ```
 
 The packages and build products are written under `out/thorium`.
+
+The default desktop build and `--no-installer` build only the browser.
+`thorium_all` also builds optional tools; `thorium_tools` builds those tools
+without requesting the browser. DEB, RPM, portable ZIP and AppImage payloads
+exclude Shell, ChromeDriver, the PAK utility and the external test ClearKey CDM.
+Browser DevTools, policy support, normal PAK resources and Widevine are retained.
+
+After building `thorium_tools`, create independent Tools and Shell ZIPs with:
+
+```shell
+python3 infra/tools/package_tools.py --out-dir "$CR_DIR/out/thorium"
+```
+
+See [Tools packaging](../infra/tools/README.md) for supported architectures,
+runtime dependencies and output names. Android keeps its existing separate
+browser, Shell and WebView APKs; ChromeOS keeps its existing build targets.
 
 ## Maintenance and cleanup
 

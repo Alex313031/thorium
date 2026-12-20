@@ -28,6 +28,7 @@
 
 # Keep scripts correct
 *.sh text eol=lf
+*.command text eol=lf
 *.bat text eol=crlf
 *.cmd text eol=crlf
 *.rc text eol=crlf

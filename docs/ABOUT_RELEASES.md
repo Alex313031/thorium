@@ -62,6 +62,23 @@ every release. Consult the assets and release notes for the specific version:
 ARM64 builds do not use x86 SSE/AVX profiles. Select the package matching the
 operating system and architecture instead.
 
+## Desktop release packages
+
+Windows/Linux browser installers and portable packages contain the browser and its
+required runtime files. Shell, ChromeDriver, policy templates, PAK tools and
+the external ClearKey test CDM are distributed in separate Tools and Shell
+ZIPs. See [tools packaging](../infra/tools/README.md) for the build targets,
+archive contents and version/architecture labels. Built-in browser developer
+tools, policy support and existing Widevine support remain available.
+
+macOS keeps the browser app and DMG separate from the complete Shell app ZIP
+and Tools ZIP. The browser's normal framework and helpers remain bundled.
+
+PAK is included from verified Windows x86/x64 and Linux x64/ARM64 prebuilts.
+Windows ARM64, Linux x86 and macOS Tools ZIPs omit it. PAK has its own platform
+compatibility requirements. A Windows Legacy label does
+not imply that every separately built helper supports XP or Vista.
+
 ## Windows Legacy releases
 
 The [Windows Legacy builds](../other/rework-windows/README.md) for XP through

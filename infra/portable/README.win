@@ -3,10 +3,9 @@
 Run `THORIUM.BAT` from the extracted directory. The browser is stored under
 `BIN` and its profile is stored under `USER_DATA`.
 
-`THORIUM_SHELL.BAT` uses the version-specific `thorium_shell.exe` path verified
-when the archive was created and stores its profile in
-`USER_DATA\thorium_shell`. Both launchers accept additional command-line
-arguments and URLs.
+`THORIUM.BAT` accepts additional command-line arguments and URLs.
+Thorium Shell, ChromeDriver, PAK tools and policy templates are distributed
+in separate Shell and Tools ZIPs. Extract them into their own directories.
 
 The launchers disable profile encryption and machine binding so the profile can
 move between machines. This reduces local protection for cookies, passwords,

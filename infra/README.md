@@ -13,6 +13,9 @@ instructions are maintained in the
   configurations, `build_debug.py`, and the Thorium UI Debug Shell resources.
 - [`portable`](portable/README.md) creates Linux and Windows portable ZIP
   archives from existing release packages.
+- [`tools`](tools/README.md) creates independent desktop Tools and Shell ZIPs
+  from an existing Windows/Linux/macOS `thorium_tools` build and available,
+  verified native PAK prebuilts.
 - [`macos/package_dmg.py`](macos/package_dmg.py) safely extracts macOS
   application archives and validates complete Mach-O and mounted-DMG payloads
   for the online packaging workflow.

@@ -38,13 +38,10 @@ script:
   - Type=Application
   - Categories=Network;WebBrowser;
   - MimeType=application/pdf;application/rdf+xml;application/rss+xml;application/xhtml+xml;application/xhtml_xml;application/xml;image/gif;image/jpeg;image/png;image/webp;text/html;text/xml;x-scheme-handler/http;x-scheme-handler/https;x-scheme-handler/ftp;
-  - Actions=new-window;new-private-window;content-shell;safe-mode;dark-mode;
+  - Actions=new-window;new-private-window;safe-mode;dark-mode;
   - [Desktop Action new-window]
   - Name=New Window
   - Exec=thorium
-  - [Desktop Action content-shell]
-  - Name=Open Thorium Shell
-  - Exec=thorium-shell %U
   - [Desktop Action safe-mode]
   - Name=Open in Safe Mode
   - Exec=thorium --no-experiments %U

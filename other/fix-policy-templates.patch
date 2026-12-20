@@ -11,6 +11,18 @@ index 7c15eeaa4f875..0368d1ff58208 100644
  #else
  const char kPolicyPath[] = "/etc/chromium/policies";
  #endif  // BUILDFLAG(GOOGLE_CHROME_BRANDING)
+diff --git a/components/policy/resources/policy_templates.gni b/components/policy/resources/policy_templates.gni
+index 855c26604f9c7..3d4c746701a2f 100644
+--- a/components/policy/resources/policy_templates.gni
++++ b/components/policy/resources/policy_templates.gni
+@@ -89,6 +89,7 @@ policy_templates_common_outputs = []
+ foreach(lang, policy_templates_languages) {
+   policy_templates_common_outputs += [
+     "$policy_templates_base_dir/common/html/${lang}/chrome_policy_list.html",
++    "$policy_templates_base_dir/common/html/${lang}/chrome_policy_atomic_groups_list.html",
+   ]
+ }
+ 
 diff --git a/components/policy/tools/template_writers/writer_configuration.py b/components/policy/tools/template_writers/writer_configuration.py
 index 4a4dc51a09cca..e1943a2b1f6c7 100755
 --- a/components/policy/tools/template_writers/writer_configuration.py

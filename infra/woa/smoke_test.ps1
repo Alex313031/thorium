@@ -51,12 +51,11 @@ $cleanupUninstallerStderr =
     Join-Path $resultRoot 'cleanup-uninstaller.stderr.txt'
 
 $result = [ordered]@{
-  SchemaVersion = 6
+  SchemaVersion = 7
   RunnerArchitecture = $env:PROCESSOR_ARCHITECTURE
   Installer = $null
   InstallerSha256 = $null
   InstalledBinaryCount = 0
-  InstalledNonArm64Tools = [System.Collections.Generic.List[object]]::new()
   HeadlessDiagnostic = $null
   HeadlessError = $null
   HeadlessNoSandboxDiagnostic = $null
@@ -148,59 +147,21 @@ function Assert-Arm64Pe {
     [Parameter(Mandatory = $true)]
     [System.IO.FileInfo[]]$Files,
     [Parameter(Mandatory = $true)]
-    [string]$CheckName,
-    [string]$RelativeRoot = '',
-    [hashtable]$AllowedNonArm64Tools = @{}
+    [string]$CheckName
   )
 
   $violations = [System.Collections.Generic.List[string]]::new()
-  $allowed = [System.Collections.Generic.List[object]]::new()
-  $seenAllowedPaths = [System.Collections.Generic.HashSet[string]]::new(
-    [System.StringComparer]::OrdinalIgnoreCase
-  )
   foreach ($file in $Files) {
     $machine = Get-PeMachine -Path $file.FullName
-    $relativePath = ''
-    if ($RelativeRoot) {
-      $relativePath = [System.IO.Path]::GetRelativePath(
-        $RelativeRoot,
-        $file.FullName
-      ).Replace('\', '/')
-    }
-    if ($AllowedNonArm64Tools.ContainsKey($relativePath)) {
-      $allowedMachine = $AllowedNonArm64Tools[$relativePath]
-      $null = $seenAllowedPaths.Add($relativePath)
-      if ($machine -eq $allowedMachine) {
-        $allowed.Add([ordered]@{
-          Path = $relativePath
-          Machine = ('0x{0:X4}' -f $machine)
-        })
-      } else {
-        $violations.Add((
-          '{0}: expected 0x{1:X4}, got 0x{2:X4}' -f
-            $file.FullName, $allowedMachine, $machine
-        ))
-      }
-    } elseif ($machine -ne 0xAA64) {
+    if ($machine -ne 0xAA64) {
       $violations.Add(('{0}: unexpected machine 0x{1:X4}' -f
           $file.FullName, $machine))
     }
   }
-  foreach ($expectedPath in $AllowedNonArm64Tools.Keys) {
-    if (-not $seenAllowedPaths.Contains($expectedPath)) {
-      $violations.Add("Missing architecture-specific packaging tool: $expectedPath")
-    }
-  }
   if ($violations.Count -ne 0) {
-    throw "Installed PE architecture validation failed:`n$($violations -join "`n")"
+    throw "PE architecture validation failed:`n$($violations -join "`n")"
   }
-  $arm64Count = $Files.Count - $allowed.Count
-  $detail = "$arm64Count runtime PE file(s) use machine 0xAA64."
-  if ($allowed.Count -ne 0) {
-    $detail += " $($allowed.Count) architecture-specific packaging tool(s) were accepted."
-  }
-  Add-Check -Name $CheckName -Detail $detail
-  return $allowed
+  Add-Check -Name $CheckName -Detail "$($Files.Count) PE file(s) use machine 0xAA64."
 }
 
 function Write-Utf8File {
@@ -546,7 +507,7 @@ try {
     $artifactRoot,
     $installer.FullName
   ).Replace('\', '/')
-  $null = Assert-Arm64Pe `
+  Assert-Arm64Pe `
     -Files @($installer) `
     -CheckName 'Installer architecture'
 
@@ -600,19 +561,9 @@ try {
   if ($versionDirectories.Count -ne 1) {
     throw "Expected exactly one installed version directory; found $($versionDirectories.Count)."
   }
-  $versionName = $versionDirectories[0].Name
-  $allowedNonArm64Tools = @{
-    "$versionName/pak_mingw32.exe" = 0x014C
-    "$versionName/pak_mingw64.exe" = 0x8664
-  }
-  $acceptedTools = Assert-Arm64Pe `
+  Assert-Arm64Pe `
     -Files $installedBinaries `
-    -CheckName 'Installed payload architecture' `
-    -RelativeRoot $installRoot `
-    -AllowedNonArm64Tools $allowedNonArm64Tools
-  foreach ($tool in $acceptedTools) {
-    $result.InstalledNonArm64Tools.Add($tool)
-  }
+    -CheckName 'Installed payload architecture'
   $result.InstalledBinaryCount = $installedBinaries.Count
 
   $uninstallers = @(

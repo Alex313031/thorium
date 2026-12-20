@@ -84,9 +84,10 @@ py -3.11 build.py --expect-os win --expect-cpu x64
 ```
 
 For Windows ARM64, replace `x64` with `arm64`; for 32-bit variants use `x86`.
-The default Windows build uses separate browser and installer phases. The
-profile-named mini installer and related symbols are written under
-`out\thorium`.
+The default Windows build selects `thorium_installer`, which builds the browser
+and its installer. It does not build Shell, Driver or the other optional tools.
+The profile-named mini installer and related symbols are written under
+`out\thorium`. `--no-installer` selects only `thorium` on Windows.
 
 When an installer target is selected, `build.py` checks the prepared
 translations before starting the first build phase. This also runs with
@@ -100,11 +101,18 @@ Useful validation and development forms are:
 ```powershell
 py -3.11 build.py --dry-run --expect-os win --expect-cpu x64
 py -3.11 build.py --no-installer --expect-os win --expect-cpu x64
+py -3.11 build.py --target thorium_tools
 py -3.11 build.py --target thorium_all
 ```
 
 Run the unpacked browser as `out\thorium\thorium.exe`, or run the generated
 profile-named mini installer.
+
+`thorium_tools` builds Shell, ChromeDriver, policy templates and the external
+ClearKey test CDM. `thorium_all` builds both the browser and tools, without
+creating the browser installer. Use the [tools packager](../infra/tools/README.md)
+to create independent Tools and Shell ZIPs from the existing build output.
+PAK is copied from the repository's verified prebuilts during packaging.
 
 ## Updating and cleanup
 

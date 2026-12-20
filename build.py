@@ -121,7 +121,7 @@ def parse_arguments(argv: Sequence[str]) -> argparse.Namespace:
     target_mode.add_argument(
         "--no-installer",
         action="store_true",
-        help="build thorium_all without the platform installer/package target",
+        help="build thorium on desktop, or thorium_all on other platforms, without packaging",
     )
     target_mode.add_argument(
         "--target",
@@ -235,18 +235,18 @@ def validate_checkout(chromium_src: Path, thorium_root: Path, out_dir: Path) -> 
 
 
 def default_phases(target_os: str, *, no_installer: bool) -> list[list[str]]:
-    if no_installer:
-        return [["thorium_all"]]
     if target_os == "win":
-        return [["thorium_all"], ["thorium_installer"]]
+        return [["thorium" if no_installer else "thorium_installer"]]
+    if no_installer:
+        return [["thorium" if target_os in ("linux", "mac") else "thorium_all"]]
     if target_os == "linux":
         return [
-            ["thorium_all"],
+            ["thorium"],
             ["chrome/installer/linux:stable_deb"],
             ["chrome/installer/linux:stable_rpm"],
         ]
     if target_os == "mac":
-        return [["thorium_all"], ["chrome/installer/mac:mac"]]
+        return [["thorium"], ["chrome/installer/mac:mac"]]
     if target_os == "android":
         # thorium_all currently omits System WebView for x86 and x64, so keep
         # all three legacy Android products explicit for every Android CPU.

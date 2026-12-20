@@ -14,11 +14,11 @@ python3 infra/portable/portable.py \
 ```
 
 The input must be a `thorium-browser` Debian package containing the expected
-`opt/chromium.org/thorium` payload and executable `thorium` and
-`thorium_shell` files. The packager rejects broken links, links that escape the
-payload, and unsupported special files.
+`opt/chromium.org/thorium` payload, executable `thorium` and sandbox helper.
+The packager rejects old DEBs that still bundle optional tools, broken links,
+links that escape the payload, and unsupported special files.
 
-The generated archive contains portable Bash wrapper launchers whose executable
+The generated archive contains a portable Bash launcher whose executable
 bits and package-relative symbolic links are stored in the ZIP. Linux packaging
 requires `dpkg-deb`. Extract the result with a tool that preserves Unix symbolic
 links, such as:
@@ -30,9 +30,8 @@ unzip thorium-browser_VERSION_VARIANT.zip
 `THORIUM-PORTABLE` supports `--temp-profile` and `--safe-mode`, and reads
 additional browser flags from `.config/thorium-flags.conf`. It also removes
 pending crash files older than 30 days when the normal portable profile starts.
-`THORIUM-SHELL` launches the bundled Thorium Content Shell for web-platform
-testing and diagnostics, using a separate profile and cache. The generated
-archive includes these details in `README.txt`.
+The generated archive includes these details in `README.txt`. Shell is now
+distributed in its own ZIP with its own launcher and profile.
 
 ## Windows
 
@@ -47,10 +46,12 @@ py -3.11 infra/portable/portable.py `
   --seven-zip "C:\Program Files\7-Zip\7z.exe"
 ```
 
-The input must be a Thorium mini installer containing one `chrome.7z`, one
-version directory, `thorium.exe`, and one `thorium_shell.exe`. The packager
-validates this layout before publishing the archive. The resulting ZIP includes
-`THORIUM.BAT`, `THORIUM_SHELL.BAT`, and a platform-specific `README.txt`.
+The input must be a browser-only Thorium mini installer containing one
+`chrome.7z`, one version directory and `thorium.exe`. The packager rejects older
+installers that still bundle Shell, Driver, PAK tools or external ClearKey.
+The resulting ZIP includes `THORIUM.BAT` and a platform-specific `README.txt`.
+Shell and developer tools for both platforms are distributed in
+[separate ZIPs](../tools/README.md).
 
 ## Output and validation
 

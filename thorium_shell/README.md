@@ -22,16 +22,14 @@ branding, platform icons, logging name, and Android package output name.
 
 Platform packaging is owned separately:
 
-- [`thorium-linux-installer-packaging.patch`](../other/thorium-linux-installer-packaging.patch)
-  installs the Linux executable, launcher, desktop entry, and icon;
-- [`mini_installer.patch`](../other/mini_installer.patch) includes the Windows
-  executable and icon in the installed version directory;
-- [`infra/portable`](../infra/portable/) provides Linux and Windows portable
-  launchers;
-- [`infra/APPIMAGE`](../infra/APPIMAGE/) provides the AppImage launcher.
+- [`infra/tools`](../infra/tools/README.md) creates independent Windows, Linux
+  and macOS Shell ZIPs with runtime dependencies and launchers;
+- Linux browser DEB/RPM, portable and AppImage packages no longer contain Shell
+  or install its desktop action;
+- Android retains its separate Shell APK.
 
-The files in this directory are therefore active packaging inputs rather than
-standalone copies of Chromium `content_shell` source files.
+This directory retains branding and legacy launcher resources. Current desktop
+ZIP launchers live under `infra/tools/launchers/`.
 
 ## Build
 
@@ -62,29 +60,30 @@ Expected branded products are:
 
 | Platform | Product |
 |---|---|
-| Linux | `thorium_shell`, with the packaged `thorium-shell` launcher |
+| Linux | `thorium_shell`, with the independent ZIP's `THORIUM-SHELL` launcher |
 | Windows | `thorium_shell.exe` |
 | macOS | `Thorium Shell.app` |
 | Android | `Thorium_Shell_arm32.apk`, `Thorium_Shell_arm64.apk`, `Thorium_Shell_x86.apk`, or `Thorium_Shell_x64.apk` |
 
 ## Run
 
-On a packaged Linux installation, run:
+After extracting a Linux Shell ZIP, run:
 
 ```shell
-thorium-shell [arguments]
+./THORIUM-SHELL [arguments]
 ```
 
-The Linux desktop entry also exposes an **Open Thorium Shell** action. This
-desktop action is Linux-specific and should not be expected on Windows,
-macOS, or Android.
+The browser's Linux desktop entry no longer includes an **Open Thorium Shell**
+action. The Shell ZIP is independent of the browser installation.
 
 For an unpackaged build, launch the product directly from the generated output
-directory. Windows installers place `thorium_shell.exe` below Thorium's
-versioned application directory, so scripts should not assume that it resides
-directly in the top-level `Application` directory. The Windows portable bundle
-provides `THORIUM_SHELL.cmd`, which resolves the versioned executable for the
-user.
+directory. Windows Shell ZIPs use `THORIUM_SHELL.BAT`; Linux uses `THORIUM-SHELL`.
+Their runtime files are under `BIN` and launcher profiles under `USER_DATA`.
+On macOS, the ZIP keeps the complete `Thorium Shell.app` and provides
+`THORIUM-SHELL.command` with its own `USER_DATA` profile.
+To build the desktop release inputs, including licenses and runtime metadata,
+use `python3 build.py --target thorium_tools`, then follow the
+[tools packaging instructions](../infra/tools/README.md).
 
 Thorium does not make a compatibility guarantee for driving Thorium Shell with
 ChromeDriver, Puppeteer, or other browser-automation front ends. Use Chromium's

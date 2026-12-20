@@ -20,10 +20,10 @@ Additional arguments and URLs are passed to Thorium. Optional flags can be
 placed one per line in `.config/thorium-flags.conf`; blank lines and lines that
 start with `#` are ignored.
 
-`THORIUM-SHELL` launches the bundled Thorium Content Shell for web-platform
-testing and diagnostics, using a separate profile and cache.
+Content Shell and developer tools are distributed as separate ZIPs. This
+browser archive does not include THORIUM-SHELL, ChromeDriver or the PAK utility.
 
-The `.desktop.example` files are templates. Before installing one under
+The `.desktop.example` file is a template. Before installing it under
 `~/.local/share/applications`, replace every `@PORTABLE_ROOT@` placeholder with
 the absolute path to the extracted portable directory. Install the browser
 template as `thorium-portable.desktop` so its desktop identity matches the

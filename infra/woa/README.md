@@ -10,9 +10,7 @@ The test runs on GitHub's `windows-11-arm` runner and verifies:
 - the installer is an ARM64 PE file;
 - its optional SHA-256 matches;
 - silent per-user installation succeeds;
-- every runtime EXE and DLL is ARM64;
-- the intentionally bundled offline PAK tools are the expected IA-32 and x64
-  binaries in the installed version directory;
+- every installed EXE and DLL is ARM64, with no architecture exceptions;
 - Thorium can render a local page in headless mode without disabling its
   sandbox;
 - native V8 JavaScript, typed arrays, BigInt, regular expressions, and a small
@@ -31,14 +29,15 @@ The harness follows Chromium installer status semantics: first installation
 returns `0`, while a successful `setup.exe --uninstall --force-uninstall`
 returns `19` (`UNINSTALL_SUCCESSFUL`).
 
-Thorium currently bundles `pak_mingw32.exe` and `pak_mingw64.exe` so users can
-inspect and rebuild PAK resources. They are packaging tools, not browser runtime
-components. They are intentionally retained as IA-32 and x64 executables for
-compatibility with the existing public filenames, installer layout, and
-packaging workflows. The architecture check requires these two exact files
-directly under the installed version directory, with PE machines `0x014C` and
-`0x8664` respectively. A missing or incorrectly built PAK tool, or any other
-non-ARM64 EXE or DLL, still fails the test.
+The browser installer no longer bundles PAK tools. The architecture check
+requires machine `0xAA64` for every installed EXE and DLL; it neither requires
+`pak_mingw32.exe` or `pak_mingw64.exe` nor allows their IA-32/x64 architectures.
+PAK is distributed in the independent [Tools ZIP](../tools/README.md) where a
+native prebuilt is available. The Windows ARM64 Tools ZIP currently omits PAK
+because no native ARM64 prebuilt is supplied.
+
+The `smoke-test.json` report uses schema version 7, which removes the obsolete
+`InstalledNonArm64Tools` field.
 
 The headless probe primarily verifies successful native startup, JavaScript
 execution, and rendering using Chromium's normal GPU selection. If

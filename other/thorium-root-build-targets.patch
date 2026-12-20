@@ -1,5 +1,5 @@
 diff --git a/BUILD.gn b/BUILD.gn
-index cdea26b74d26a..5c9f2fa965ac3 100644
+index cdea26b74d26a..6284f2acb5150 100644
 --- a/BUILD.gn
 +++ b/BUILD.gn
 @@ -1,4 +1,4 @@
@@ -8,14 +8,14 @@ index cdea26b74d26a..5c9f2fa965ac3 100644
  # Use of this source code is governed by a BSD-style license that can be
  # found in the LICENSE file.
  
-@@ -75,6 +75,106 @@ if (is_official_build) {
+@@ -75,6 +75,288 @@ if (is_official_build) {
    assert(!is_component_build)
  }
  
 +# Thorium target that simply pulls in the chrome target as a dependency.
 +group("thorium") {
 +  if (!is_android) {
-+    public_deps = [ "//chrome:chrome" ]
++    public_deps = [ "//chrome" ]
 +  } else {
 +    public_deps = [ "//chrome/android:chrome_public_apk" ]
 +  }
@@ -36,74 +36,255 @@ index cdea26b74d26a..5c9f2fa965ac3 100644
 +  } else if (is_win) {
 +    public_deps = [ "//sandbox/win:sandbox" ]
 +  } else {
-+    public_deps = [ "//sandbox:sandbox" ]
++    public_deps = [ "//sandbox" ]
 +  }
 +}
 +
 +# Target to build platform-specific installers.
 +group("thorium_installer") {
 +  testonly = true
-+  deps = [ ":thorium_all" ]
++  if (is_win || is_linux || is_mac) {
++    deps = [ ":thorium" ]
++  } else {
++    deps = [ ":thorium_all" ]
++  }
 +  public_deps = [ "//chrome/installer/util:constants" ]
 +  if (is_win) {
 +    public_deps += [
-+      "//chrome/installer/mini_installer:mini_installer",
-+      "//chrome/installer/setup:setup",
++      "//chrome/installer/mini_installer",
++      "//chrome/installer/setup",
 +    ]
 +  } else if (is_linux) {
 +    public_deps += [ "//chrome/installer/linux:stable" ]
 +  } else if (is_mac) {
-+    public_deps += [ "//chrome/installer/mac:mac" ]
++    public_deps += [ "//chrome/installer/mac" ]
 +  } else if (is_android) {
 +    public_deps += [ "//chrome/android:chrome_public_apk" ]
 +  }
 +}
 +
-+# Thorium target that builds everything for a release build according to the
-+# platform.
-+group("thorium_all") {
++# Optional developer and administrator tools, independent of the browser group.
++group("thorium_tools") {
 +  testonly = true
 +
-+  deps = [ ":thorium" ]
++  deps = []
 +
 +  if (is_win || is_linux || is_mac) {
 +    deps += [
-+      "//chrome/test/chromedriver:chromedriver",
++      "//chrome/test/chromedriver",
 +      "//components/policy:policy_templates",
 +      "//content/shell:thorium_shell",
-+      "//media/cdm/library_cdm/clear_key_cdm:clear_key_cdm",
 +    ]
++    if (enable_library_cdms) {
++      deps += [ "//media/cdm/library_cdm/clear_key_cdm" ]
++    }
 +    if (is_debug) {
 +      deps += [ "//ui/views/examples:thorium_ui_debug_shell" ]
 +    }
 +  }
 +
-+  if (is_linux || is_chromeos) {
-+    deps += [ "//chrome/test/chromedriver:chromedriver" ]
++  if (is_chromeos) {
++    deps += [ "//chrome/test/chromedriver" ]
 +  }
 +
-+  if (is_win) {
++  if (is_win || is_linux || is_mac) {
 +    deps += [
-+      "//chrome:chrome_dll",
-+      "//components/policy:pack_policy_templates",
++      ":thorium_driver_runtime",
++      ":thorium_shell_notices",
++      ":thorium_shell_runtime",
++      ":thorium_tools_license",
 +    ]
++    if (enable_library_cdms) {
++      deps += [
++        ":thorium_clearkey_notices",
++        ":thorium_clearkey_runtime",
++      ]
++    }
++    if (is_win) {
++      deps += [ "//components/policy:pack_policy_templates" ]
++    }
 +  }
 +
 +  if (is_debug || is_mac) {
 +    if (is_mac) {
 +      deps += [ "//third_party/breakpad:minidump_stackwalk" ]
 +    } else if (!is_win || host_os != "win") {
-+      deps += [
-+        "//third_party/breakpad:minidump_stackwalk($host_system_allocator_toolchain)",
-+      ]
++      deps += [ "//third_party/breakpad:minidump_stackwalk($host_system_allocator_toolchain)" ]
 +    }
 +  }
 +
 +  if (is_android) {
-+    deps += [
-+      "//chrome/android:chrome_public_apk",
-+      "//content/shell/android:content_shell_apk",
-+    ]
++    deps += [ "//content/shell/android:content_shell_apk" ]
++  }
++}
++
++# Runtime manifests and bundle metadata for the independent desktop packages.
++if (is_win || is_linux || is_mac) {
++  copy("thorium_tools_license") {
++    sources = [ "//LICENSE" ]
++    outputs = [ "$root_out_dir/LICENSE.thorium_tools" ]
++  }
++  _notice_products = [ "shell" ]
++  if (enable_library_cdms) {
++    _notice_products += [ "clearkey" ]
++  }
++  foreach(_product, _notice_products) {
++    action("thorium_${_product}_notices") {
++      testonly = true
++      if (_product == "shell") {
++        _license_target = "//content/shell:thorium_shell"
++      } else {
++        _license_target =
++            "//media/cdm/library_cdm/clear_key_cdm:clear_key_cdm_bin"
++      }
++      script = "//tools/licenses/licenses.py"
++      _notice = "$root_out_dir/THIRD_PARTY_NOTICES.thorium_${_product}"
++      outputs = [ _notice ]
++      args = [
++        "license_file",
++        rebase_path(_notice, root_build_dir),
++        "--gn-target",
++        _license_target,
++        "--gn-out-dir",
++        ".",
++        "--format",
++        "notice",
++      ]
++      deps = [ _license_target ]
++    }
++  }
++  foreach(_product, _notice_products + [ "driver" ]) {
++    group("thorium_${_product}_runtime") {
++      testonly = true
++      if (_product == "shell" && is_mac) {
++        # The app bundle is the distributable runtime root on macOS. Do not
++        # collect unbundled framework intermediates or source test fixtures.
++        deps = [ "//content/shell:thorium_shell" ]
++      } else {
++        write_runtime_deps = "$root_out_dir/thorium_${_product}.runtime_deps"
++      }
++      if (_product == "shell" && !is_mac) {
++        data_deps = [ "//content/shell:thorium_shell" ]
++        if (is_linux) {
++          data_deps += [ "//sandbox/linux:chrome_sandbox" ]
++        }
++      } else if (_product == "driver") {
++        data_deps = [
++          "//chrome/test/chromedriver:copy_license",
++          "//chrome/test/chromedriver:generate_chromedriver_notices",
++        ]
++        if (is_linux) {
++          # The public server target is a strip action on Linux. Traverse the
++          # executable for runtime libraries/data, and ship its stripped output.
++          data_deps +=
++              [ "//chrome/test/chromedriver:chromedriver_server.unstripped" ]
++          deps = [ "//chrome/test/chromedriver:chromedriver_server" ]
++          data = [ "$root_out_dir/chromedriver" ]
++        } else {
++          data_deps += [ "//chrome/test/chromedriver:chromedriver_server" ]
++        }
++      } else if (_product == "clearkey") {
++        data_deps =
++            [ "//media/cdm/library_cdm/clear_key_cdm:clear_key_cdm_bin" ]
++      }
++    }
++  }
++  if (current_toolchain == default_toolchain) {
++    import("//chrome/version.gni")
++    import("//third_party/icu/config.gni")
++    import("//tools/v8_context_snapshot/v8_context_snapshot.gni")
++    if (!is_win) {
++      import("//components/policy/resources/policy_templates.gni")
++    }
++    if (is_mac) {
++      import("//content/public/app/mac_helpers.gni")
++      import("//ui/gl/features.gni")
++    }
++    _thorium_tools_metadata = {
++      schema_version = 1
++      version = chrome_version_full
++      os = target_os
++      cpu = target_cpu
++      profile = thorium_x86_profile
++      source_root = rebase_path("//", root_build_dir)
++      component = is_component_build
++      debug = is_debug
++      external_clearkey = enable_library_cdms
++      shell_required = []
++      _resource_prefix = ""
++      if (is_mac) {
++        shell_bundle = "Thorium Shell.app"
++        _framework = "$shell_bundle/Contents/Frameworks/Thorium Shell Framework.framework/Versions/C"
++        _resource_prefix = "$_framework/Resources/"
++        shell_required += [
++          "$shell_bundle/Contents/Info.plist",
++          "$shell_bundle/Contents/MacOS/Thorium Shell",
++          "$_framework/Thorium Shell Framework",
++          "$_framework/Helpers/chrome_crashpad_handler",
++          "${_resource_prefix}Info.plist",
++          "${_resource_prefix}gpu_shader_cache.bin",
++          "$_framework/Libraries/libvk_swiftshader.dylib",
++          "$_framework/Libraries/vk_swiftshader_icd.json",
++          "$_framework/Libraries/libvulkan.dylib",
++        ]
++        if (!use_static_angle) {
++          shell_required += [
++            "$_framework/Libraries/libEGL.dylib",
++            "$_framework/Libraries/libGLESv2.dylib",
++          ]
++        }
++        foreach(_helper, content_mac_helpers + content_mac_aperitif_helpers) {
++          _helper_name = "Thorium Shell Helper" + _helper[2]
++          shell_required += [
++            "$_framework/Helpers/$_helper_name.app/Contents/Info.plist",
++            "$_framework/Helpers/$_helper_name.app/Contents/MacOS/$_helper_name",
++          ]
++        }
++      } else if (is_win) {
++        shell_required += [ "thorium_shell.exe" ]
++      } else {
++        shell_required += [
++          "thorium_shell",
++          "chrome_sandbox",
++        ]
++      }
++      shell_required += [ "${_resource_prefix}content_shell.pak" ]
++      if (icu_use_data_file) {
++        shell_required += [ "${_resource_prefix}icudtl.dat" ]
++      }
++      if (v8_use_external_startup_data) {
++        if (use_v8_context_snapshot) {
++          shell_required += [ "$_resource_prefix$v8_context_snapshot_filename" ]
++        }
++        if (!use_v8_context_snapshot || include_both_v8_snapshots) {
++          shell_required += [ "${_resource_prefix}snapshot_blob.bin" ]
++        }
++      }
++      if (!is_win) {
++        policy_root = rebase_path(policy_templates_base_dir, root_build_dir)
++        _policy_files = policy_templates_common_outputs
++        if (is_mac) {
++          _policy_files += policy_templates_mac_outputs
++        } else {
++          _policy_files += policy_templates_linux_outputs
++        }
++        policy_files = rebase_path(_policy_files, root_build_dir)
++      }
++    }
++    write_file("$root_out_dir/thorium_tools_metadata.json",
++               _thorium_tools_metadata,
++               "json")
++  }
++}
++
++# Preserve the complete build entry point, including platform-specific products.
++group("thorium_all") {
++  testonly = true
++  deps = [
++    ":thorium",
++    ":thorium_tools",
++  ]
++  if (is_android) {
 +    if (current_cpu == "arm") {
 +      deps += [ "//android_webview:system_webview_apk" ]
 +    } else if (current_cpu == "arm64") {
@@ -112,10 +293,11 @@ index cdea26b74d26a..5c9f2fa965ac3 100644
 +  }
 +  public_deps = deps
 +}
++
  # The `gn_all` target is used to list all of the main targets in the build, so
  # that we can figure out which BUILD.gn files to process, following the process
  # described at the top of this file.
-@@ -199,7 +299,7 @@ group("gn_all") {
+@@ -199,7 +481,7 @@ group("gn_all") {
          "//components/url_formatter/tools:format_url",
          "//components/viz:viz_perftests",
          "//components/viz:viz_unittests",
@@ -124,16 +306,17 @@ index cdea26b74d26a..5c9f2fa965ac3 100644
          "//content/test:content_browsertests",
          "//content/test:content_unittests",
          "//device:device_unittests",
-@@ -321,7 +421,7 @@ group("gn_all") {
+@@ -320,8 +602,8 @@ group("gn_all") {
+       deps += [
          ":views_examples",
          "//ui/views:views_unittests",
++        "//ui/views/examples:thorium_ui_debug_shell",
          "//ui/views/examples:views_examples_unittests",
 -        "//ui/views/examples:views_examples_with_content",
-+        "//ui/views/examples:thorium_ui_debug_shell",
        ]
      }
  
-@@ -1243,7 +1343,7 @@ if (use_blink && !is_cronet_build) {
+@@ -1243,7 +1525,7 @@ if (use_blink && !is_cronet_build) {
      data_deps = [
        ":layout_test_data_mojo_bindings",
        ":layout_test_data_mojo_bindings_lite",
@@ -142,7 +325,7 @@ index cdea26b74d26a..5c9f2fa965ac3 100644
        "//content/test:mojo_bindings_web_test_mojom_js_data_deps",
        "//content/test:mojo_web_test_bindings_js_data_deps",
        "//device/bluetooth/public/mojom:fake_bluetooth_interfaces_js_data_deps",
-@@ -1540,9 +1640,9 @@ if (use_blink && !is_cronet_build) {
+@@ -1540,9 +1822,9 @@ if (use_blink && !is_cronet_build) {
  # modulemaps requires building targets on linux-x86
  if (!running_modularize) {
    # TODO(cassew): Add more OS's that don't support x86.
@@ -150,12 +333,12 @@ index cdea26b74d26a..5c9f2fa965ac3 100644
 -      target_os != "ios" && target_os != "mac" &&
 -      (target_os != "linux" || use_libfuzzer || !build_with_chromium)
 +  # 32-bit Linux builds enabled by Thorium.
-+  is_valid_x86_target = target_os != "ios" && target_os != "mac" ||
++  is_valid_x86_target = (target_os != "ios" && target_os != "mac") ||
 +                        (use_libfuzzer || !build_with_chromium)
  
    # Note: v8_target_cpu == arm allows using the V8 arm simulator on x86 for
    # fuzzing.
-@@ -1606,7 +1706,7 @@ if (!is_ios && !is_android && !is_castos && !is_cronet_build) {
+@@ -1606,7 +1888,7 @@ if (!is_ios && !is_android && !is_castos && !is_cronet_build) {
      write_runtime_deps = "${root_out_dir}/${target_name}.runtime_deps"
  
      data_deps = [

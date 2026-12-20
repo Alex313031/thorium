@@ -3,9 +3,9 @@ index ced6119c5a71edba16fe863676ce4c73083c8f17..8943052abd2c128937ce4f87ee95b661
 --- a/chrome/installer/mini_installer/chrome.release
 +++ b/chrome/installer/mini_installer/chrome.release
 @@ -30,6 +30,7 @@
+ chrome_pwa_launcher.exe: %(VersionDir)s\
+ chrome_renderer.dll: %(VersionDir)s\
  chrome_wer.dll: %(VersionDir)s\
- content_resources.pak: %(VersionDir)s\
- content_shell.pak: %(VersionDir)s\
 +d3dcompiler_43.dll: %(VersionDir)s\
  d3dcompiler_47.dll: %(VersionDir)s\
  eventlog_provider.dll: %(VersionDir)s\

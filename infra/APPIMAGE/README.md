@@ -30,6 +30,11 @@ python3 appimage.py build
 The resulting AppImage is written to `out/` and named after the DEB, for
 example `out/Thorium_Browser_VERSION_SSE3.AppImage`.
 
+Use a browser-only DEB from the split packaging flow. Older DEBs that bundle
+Shell, ChromeDriver, PAK or the external test ClearKey CDM are rejected.
+Shell and tools are available as [separate ZIPs](../tools/README.md); the
+AppImage no longer installs a Shell launcher or desktop action.
+
 The automatically selected package must be the only matching DEB in the
 directory. When more than one package exists, pass the intended path
 explicitly.
@@ -64,7 +69,6 @@ python3 appimage.py extract out/Thorium_Browser_VERSION_SSE3.AppImage --force
 
 - `files/product_logo_22.png` and `files/product_logo_512.png` provide icon
   sizes not supplied by the packaged payload.
-- `files/thorium-shell` wraps `thorium_shell` for use inside the AppImage.
 - `Thorium.yml` is the Thorium `pkg2appimage` recipe.
 - `out/` contains generated and extracted artifacts.
 

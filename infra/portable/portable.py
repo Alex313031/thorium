@@ -52,7 +52,6 @@ class LinuxPackageMetadata:
 @dataclass(frozen=True)
 class WindowsPackageMetadata:
     version: str
-    shell: Path
     architecture: str
 
 
@@ -264,6 +263,27 @@ def inspect_linux_package(package: Path, dpkg_deb: str) -> LinuxPackageMetadata:
     return LinuxPackageMetadata(version_match.group(1), architecture)
 
 
+def verify_browser_payload(root: Path, platform_name: str) -> None:
+    """Do not silently republish an older installer that still bundles tools."""
+    bundled_tools = {"content_shell.pak", "shell_resources.pak"}
+    if platform_name == "windows":
+        bundled_tools.update({"thorium_shell.exe", "thorium_shell.ico", "chromedriver.exe",
+                              "pak_mingw32.exe", "pak_mingw64.exe", "pack.bat", "unpack.bat",
+                              "clearkeycdm.dll"})
+    elif platform_name == "linux":
+        bundled_tools.update({"thorium_shell", "thorium_shell.png", "thorium-shell",
+                              "chromedriver", "pak", "libclearkeycdm.so"})
+    else:
+        raise PortableError(f"unsupported browser payload platform: {platform_name}")
+    unexpected = sorted(path.relative_to(root).as_posix() for path in root.rglob("*")
+                        if path.name.lower() in bundled_tools)
+    if unexpected:
+        raise PortableError(
+            "this package still bundles developer tools; use a browser-only "
+            "package from the split packaging flow. Found: " + ", ".join(unexpected)
+        )
+
+
 def extract_linux(
     package: Path,
     staging: Path,
@@ -292,11 +312,7 @@ def extract_linux(
     if not sandbox.is_file() or sandbox.is_symlink():
         raise PortableError("Chrome sandbox helper is missing from the DEB payload")
     sandbox.chmod(stat.S_IMODE(sandbox.stat().st_mode) & 0o777)
-    shell = staging / "thorium_shell"
-    if not shell.is_file() or shell.is_symlink():
-        raise PortableError("Thorium Content Shell is missing from the DEB payload")
-    if not shell.stat().st_mode & 0o111:
-        raise PortableError("Thorium Content Shell file in the DEB is not executable")
+    verify_browser_payload(staging, "linux")
 
 
 def find_unique(
@@ -349,14 +365,9 @@ def extract_windows(
     if not browser.is_file() or browser.is_symlink():
         raise PortableError("Thorium browser executable is missing from the installer")
     version_directory = windows_version_directory(staging)
-    shell = version_directory / "thorium_shell.exe"
-    if not shell.is_file() or shell.is_symlink():
-        raise PortableError(
-            "Thorium Content Shell is missing from the Windows version directory"
-        )
+    verify_browser_payload(staging / "BIN", "windows")
     return WindowsPackageMetadata(
         version_directory.name,
-        shell.relative_to(staging),
         windows_executable_architecture(browser),
     )
 
@@ -565,21 +576,15 @@ def copy_support_files(
         files = (
             ("README.linux", "README.txt"),
             ("launchers/linux-browser.sh", "THORIUM-PORTABLE"),
-            ("launchers/linux-shell.sh", "THORIUM-SHELL"),
             (
                 "desktop/thorium-portable.desktop.in",
                 "thorium-portable.desktop.example",
-            ),
-            (
-                "desktop/thorium-shell.desktop.in",
-                "thorium-shell.desktop.example",
             ),
         )
     else:
         files = (
             ("README.win", "README.txt"),
             ("launchers/windows-browser.cmd", "THORIUM.BAT"),
-            ("launchers/windows-shell.cmd", "THORIUM_SHELL.BAT"),
         )
     for source_name, destination_name in files:
         source = portable_dir / source_name
@@ -587,28 +592,15 @@ def copy_support_files(
             raise PortableError(f"portable support file is missing: {source}")
         shutil.copy2(source, staging / destination_name)
     if isinstance(metadata, WindowsPackageMetadata):
-        placeholder = b"@THORIUM_SHELL_RELATIVE@"
-        launcher = staging / "THORIUM_SHELL.BAT"
-        launcher_contents = launcher.read_bytes()
-        if launcher_contents.count(placeholder) != 1:
-            raise PortableError(
-                "Windows Shell launcher must contain exactly one "
-                "@THORIUM_SHELL_RELATIVE@ placeholder"
-            )
-        relative_shell = metadata.shell.as_posix().replace("/", "\\")
-        launcher.write_bytes(
-            launcher_contents.replace(placeholder, relative_shell.encode("ascii"))
-        )
-        for name in ("THORIUM.BAT", "THORIUM_SHELL.BAT"):
+        for name in ("THORIUM.BAT",):
             path = staging / name
             contents = path.read_bytes().replace(b"\r\n", b"\n").replace(
                 b"\r", b"\n"
             )
             path.write_bytes(contents.replace(b"\n", b"\r\n"))
     else:
-        for name in ("THORIUM-PORTABLE", "THORIUM-SHELL"):
-            path = staging / name
-            path.chmod(path.stat().st_mode | 0o111)
+        path = staging / "THORIUM-PORTABLE"
+        path.chmod(path.stat().st_mode | 0o111)
 
 
 def process_state(process_id: int) -> tuple[bool, str | None]:

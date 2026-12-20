@@ -185,8 +185,14 @@ This command removes only `pak_src/target/`.
 ## Bundling
 
 `setup.py` copies the appropriate Linux binary and the Windows helper files to
-Chromium's `out/thorium` directory. The Windows mini installer then includes
-the two Windows executables. Android builds do not bundle the PAK utility.
+Chromium's `out/thorium` directory. Windows releases include both Windows
+executables and their wrappers in the independent
+[Tools ZIP](../infra/tools/README.md), using the checked-in binaries and checksum
+manifest directly. Linux Tools ZIPs include the native x64 or ARM64 prebuilt
+as `pak/pak`. Windows mini installers and Linux DEB/RPM, portable and AppImage
+packages exclude the utility, including copies left in the output directory
+by earlier builds. macOS, Linux x86 and Windows ARM64 have no corresponding
+prebuilt and omit PAK from their Tools ZIPs. Android does not bundle it.
 
 The same setup step copies this directory's canonical
 [`README.chromium`](README.chromium), [`LICENSE`](LICENSE), and

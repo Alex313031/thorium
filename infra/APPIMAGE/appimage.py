@@ -14,6 +14,8 @@ import sys
 import tempfile
 from typing import Sequence
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from infra.portable.portable import PortableError, verify_browser_payload
 
 MINIMUM_PYTHON = (3, 11)
 PACKAGE_GLOB = "thorium-browser_*.deb"
@@ -101,6 +103,10 @@ def copy_payload(extracted: Path, payload: Path, resources: Path) -> None:
         relative_product_dir = product_dir.relative_to(extracted)
         raise AppImageError(f"DEB does not contain {relative_product_dir}")
 
+    try:
+        verify_browser_payload(product_dir, "linux")
+    except PortableError as error:
+        raise AppImageError(str(error)) from error
     shutil.copytree(product_dir, payload, dirs_exist_ok=True, symlinks=True)
     for obsolete in (payload / "cron", payload / "thorium-browser"):
         if obsolete.is_dir() and not obsolete.is_symlink():
@@ -108,14 +114,12 @@ def copy_payload(extracted: Path, payload: Path, resources: Path) -> None:
         elif obsolete.exists() or obsolete.is_symlink():
             obsolete.unlink()
 
-    for name in ("product_logo_512.png", "product_logo_22.png", "thorium-shell"):
+    for name in ("product_logo_512.png", "product_logo_22.png"):
         source = resources / name
         if not source.is_file():
             raise AppImageError(f"required AppImage resource is missing: {source}")
         destination = payload / name
         shutil.copy2(source, destination)
-        if name == "thorium-shell":
-            destination.chmod(destination.stat().st_mode | 0o111)
 
 
 def read_package_version(dpkg_deb: Path, package: Path) -> str:

@@ -81,6 +81,27 @@ python3 create_dmg.py
 To package `Chromium.app` instead, use `python3 create_dmg.py --product
 chromium`. The script is macOS-only and uses Chromium's `pkg-dmg` tool.
 
+The default build now requests the browser and its installer, without Shell,
+ChromeDriver or the other optional tools. `--no-installer` builds `thorium`;
+`--target thorium_all` retains the complete build. The browser's framework,
+helpers, runtime policy manifest and normal resources remain part of its app.
+
+Build and package the optional tools separately:
+
+```shell
+python3 build.py --expect-os mac --expect-cpu arm64 --target thorium_tools
+python3 infra/tools/package_tools.py --out-dir "$CR_DIR/out/thorium"
+```
+
+Use `--expect-cpu x64` for Intel. Packaging can run on macOS or on the Linux
+cross-build host. The Shell ZIP contains the complete `Thorium Shell.app`,
+including framework links, helpers and runtime libraries; it does not depend
+on `Thorium.app`. The Tools ZIP includes Driver, macOS policy templates and,
+when enabled, the external test ClearKey CDM. There is no macOS PAK prebuilt.
+The ZIP packager does not sign or notarize applications. Finish any release
+signing before archiving; the existing browser DMG workflow is unchanged.
+See [Tools packaging](../infra/tools/README.md) for details.
+
 ### Package a Linux-built application on GitHub Actions
 
 When cross-building the application on Linux, preserve its executable modes and
