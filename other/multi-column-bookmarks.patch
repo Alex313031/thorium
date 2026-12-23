@@ -86,7 +86,7 @@ index cc36829c8c9e8..291f6bd5431cc 100644
        GetBookmarkMergedSurfaceService();
    CHECK_LE(start_child_index, service->GetChildrenCount(folder),
 diff --git a/ui/views/controls/menu/menu_controller.cc b/ui/views/controls/menu/menu_controller.cc
-index 15f97c6ab1845..4f5940fc3c8ab 100644
+index 15f97c6ab1845..b17bfe4051fa6 100644
 --- a/ui/views/controls/menu/menu_controller.cc
 +++ b/ui/views/controls/menu/menu_controller.cc
 @@ -308,6 +308,9 @@ gfx::Rect GetChildMenuAnchorBounds(MenuItemView* item) {
@@ -164,7 +164,7 @@ index 15f97c6ab1845..4f5940fc3c8ab 100644
        if (base::i18n::IsRTL()) {
          OpenSubmenuChangeSelectionIfCan();
        } else {
-@@ -3282,6 +3310,90 @@ void MenuController::StopCancelAllTimer() {
+@@ -3282,6 +3310,102 @@ void MenuController::StopCancelAllTimer() {
    cancel_all_timer_.Stop();
  }
  
@@ -181,9 +181,8 @@ index 15f97c6ab1845..4f5940fc3c8ab 100644
 +  auto* container = submenu->GetScrollViewContainer();
 +  const gfx::Rect& work_area = state_.monitor_bounds;
 +  // Keep specialized pinned/combobox/system menus on their existing path.
-+  if (work_area.IsEmpty() || ShouldIgnoreScreenBoundsForMenus() ||
-+      IsCombobox() || use_ash_system_ui_layout_ || submenu->use_scroll_bar() ||
-+      !container->pinned_header_region().empty() ||
++  if (work_area.IsEmpty() || IsCombobox() || use_ash_system_ui_layout_ ||
++      submenu->use_scroll_bar() || !container->pinned_header_region().empty() ||
 +      !container->pinned_footer_region().empty()) {
 +    submenu->SetMultiColumnLayoutBounds(gfx::Size(), 400);
 +    return std::nullopt;
@@ -196,39 +195,52 @@ index 15f97c6ab1845..4f5940fc3c8ab 100644
 +  const int max_column_width =
 +      std::clamp(item->GetDelegate()->GetMaxWidthForMenu(item), 1, 400);
 +  const int overlap = MenuConfig::instance().submenu_horizontal_overlap;
-+  const int left_space = std::clamp(anchor_bounds.x() - work_area.x() + overlap,
-+                                    0, work_area.width()) +
-+                         outside.width();
-+  const int right_space =
-+      std::clamp(work_area.right() - anchor_bounds.right() + overlap, 0,
-+                 work_area.width()) +
-+      outside.width();
++  const bool use_screen_coordinates = !ShouldIgnoreScreenBoundsForMenus();
++  // Wayland supplies a display size, but the anchor is parent-local. Use the
++  // size alone and let the compositor slide/flip the popup using its anchor.
 +  int max_width = work_area.width() + outside.width();
 +  int max_height = work_area.height() + outside.height();
 +  bool allow_multiple_columns = true;
-+  const int anchor_offset = MenuItemView::IsBubble(state_.anchor)
-+                                ? MenuConfig::instance().touchable_anchor_offset
-+                                : 0;
-+  const int above =
-+      std::clamp(anchor_bounds.y() - work_area.y() - anchor_offset, 0,
-+                 work_area.height()) +
-+      outside.height();
-+  const int below =
-+      std::clamp(work_area.bottom() - anchor_bounds.bottom() - anchor_offset, 0,
-+                 work_area.height()) +
-+      outside.height();
 +  if (item->GetParentMenuItem()) {
++    // Without a screen position, at least half the width outside the anchor
++    // row is available on one side. Reserving the row keeps it reachable even
++    // when the parent menu itself spans several columns.
++    int side_width =
++        std::max(0, work_area.width() - anchor_bounds.width()) / 2 + overlap +
++        outside.width();
++    if (use_screen_coordinates) {
++      const int left_space =
++          std::clamp(anchor_bounds.x() - work_area.x() + overlap, 0,
++                     work_area.width()) +
++          outside.width();
++      const int right_space =
++          std::clamp(work_area.right() - anchor_bounds.right() + overlap, 0,
++                     work_area.width()) +
++          outside.width();
++      side_width = std::max(left_space, right_space);
++    }
 +    // Fit beside the originating column, so the submenu is directly reachable.
 +    // On very narrow displays, overlap is unavoidable; keep a usable single
 +    // column and clamp to screen.
-+    const int side_width = std::max(left_space, right_space);
 +    if (side_width >= std::min(max_column_width, 160) + insets.width()) {
 +      max_width = side_width;
 +    } else {
 +      max_width = std::min(max_width, max_column_width + insets.width());
 +      allow_multiple_columns = false;
 +    }
-+  } else {
++  } else if (use_screen_coordinates) {
++    const int anchor_offset =
++        MenuItemView::IsBubble(state_.anchor)
++            ? MenuConfig::instance().touchable_anchor_offset
++            : 0;
++    const int above =
++        std::clamp(anchor_bounds.y() - work_area.y() - anchor_offset, 0,
++                   work_area.height()) +
++        outside.height();
++    const int below =
++        std::clamp(work_area.bottom() - anchor_bounds.bottom() - anchor_offset,
++                   0, work_area.height()) +
++        outside.height();
 +    using MenuPosition = MenuItemView::MenuPosition;
 +    if (item->actual_menu_position() == MenuPosition::kAboveBounds) {
 +      max_height = above;
@@ -255,7 +267,7 @@ index 15f97c6ab1845..4f5940fc3c8ab 100644
  gfx::Rect MenuController::CalculateMenuBounds(
      MenuItemView* item,
      MenuOpenDirection preferred_open_direction,
-@@ -3303,8 +3415,11 @@ gfx::Rect MenuController::CalculateMenuBounds(
+@@ -3303,8 +3427,11 @@ gfx::Rect MenuController::CalculateMenuBounds(
    SetAnchorParametersForItem(item, anchor_bounds.origin(), anchor);
  
    const auto* const scroll_view_container = submenu->GetScrollViewContainer();
@@ -269,7 +281,7 @@ index 15f97c6ab1845..4f5940fc3c8ab 100644
  
    const gfx::Rect& monitor_bounds = state_.monitor_bounds;
  
-@@ -3314,8 +3429,10 @@ gfx::Rect MenuController::CalculateMenuBounds(
+@@ -3314,8 +3441,10 @@ gfx::Rect MenuController::CalculateMenuBounds(
    }
  
    // Don't let the menu go too wide or too tall.
@@ -282,7 +294,7 @@ index 15f97c6ab1845..4f5940fc3c8ab 100644
    if (!monitor_bounds.IsEmpty()) {
      menu_bounds.set_width(
          std::min(menu_bounds.width(), monitor_bounds.width()));
-@@ -3486,10 +3603,17 @@ gfx::Rect MenuController::CalculateBubbleMenuBounds(
+@@ -3486,10 +3615,19 @@ gfx::Rect MenuController::CalculateBubbleMenuBounds(
    SubmenuView* submenu = item->GetSubmenu();
    CHECK(submenu);
    const auto* const scroll_view_container = submenu->GetScrollViewContainer();
@@ -292,6 +304,8 @@ index 15f97c6ab1845..4f5940fc3c8ab 100644
 -                               item->GetDelegate()->GetMaxWidthForMenu(item)));
 +  const auto multi_column_size =
 +      CalculateMultiColumnMenuSize(item, anchor_bounds, /*bubble_menu=*/true);
++  const bool compositor_positioned =
++      multi_column_size && ShouldIgnoreScreenBoundsForMenus();
 +  gfx::Size menu_size = multi_column_size
 +                            ? *multi_column_size
 +                            : scroll_view_container->GetPreferredSize({});
@@ -304,7 +318,87 @@ index 15f97c6ab1845..4f5940fc3c8ab 100644
  
    // For comboboxes, ensure the menu is at least as wide as the anchor.
    const gfx::Insets border_insets =
-@@ -3692,7 +3816,12 @@ gfx::Rect MenuController::CalculateBubbleMenuBounds(
+@@ -3512,7 +3650,7 @@ gfx::Rect MenuController::CalculateBubbleMenuBounds(
+     if (!monitor_bounds.IsEmpty()) {
+       int max_width = monitor_bounds.width() + border_insets.width();
+       int max_height = monitor_bounds.height() + border_insets.height();
+-      if (!IsContextMenu()) {
++      if (!IsContextMenu() && !compositor_positioned) {
+         // In case of bubbles, the maximum width is limited by the space
+         // between the display corner and the target area + the tip size.
+         const bool is_bubble_menu =
+@@ -3593,7 +3731,8 @@ gfx::Rect MenuController::CalculateBubbleMenuBounds(
+       case MenuAnchorPosition::kBubbleBottomLeft:
+       case MenuAnchorPosition::kTopRight:
+       case MenuAnchorPosition::kBottomCenter:
+-        x = x_menu_on_left + border_insets.left() >= monitor_bounds.x()
++        x = compositor_positioned ||
++                    x_menu_on_left + border_insets.left() >= monitor_bounds.x()
+                 ? x_menu_on_left
+                 : x_menu_on_right;
+         break;
+@@ -3601,8 +3740,9 @@ gfx::Rect MenuController::CalculateBubbleMenuBounds(
+       case MenuAnchorPosition::kBubbleRight:
+       case MenuAnchorPosition::kBubbleBottomRight:
+       case MenuAnchorPosition::kTopLeft:
+-        x = x_menu_on_right + menu_size.width() - border_insets.right() <=
+-                    monitor_bounds.right()
++        x = compositor_positioned || x_menu_on_right + menu_size.width() -
++                                             border_insets.right() <=
++                                         monitor_bounds.right()
+                 ? x_menu_on_right
+                 : x_menu_on_left;
+         break;
+@@ -3610,9 +3750,11 @@ gfx::Rect MenuController::CalculateBubbleMenuBounds(
+ 
+     // Choose the most appropriate y coordinate.
+     const bool able_to_show_menu_below =
++        compositor_positioned ||
+         y_menu_below + menu_size.height() - border_insets.bottom() <=
+-        monitor_bounds.bottom();
++            monitor_bounds.bottom();
+     const bool able_to_show_menu_above =
++        compositor_positioned ||
+         y_menu_above + border_insets.top() >= monitor_bounds.y();
+     switch (state_.anchor) {
+       case MenuAnchorPosition::kBubbleLeft:
+@@ -3659,16 +3801,18 @@ gfx::Rect MenuController::CalculateBubbleMenuBounds(
+         break;
+     }
+ 
+-    // The above adjustments may have shifted a large menu off the screen.
+-    // Clamp the menu origin to the valid range.
+-    const int x_min = monitor_bounds.x() - border_insets.left();
+-    const int x_max =
+-        monitor_bounds.right() - menu_size.width() + border_insets.right();
+-    const int y_min = monitor_bounds.y() - border_insets.top();
+-    const int y_max =
+-        monitor_bounds.bottom() - menu_size.height() + border_insets.bottom();
+-    x = std::clamp(x, x_min, x_max);
+-    y = std::clamp(y, y_min, y_max);
++    // Parent-local coordinates cannot be clamped to a display rectangle. The
++    // compositor applies the anchor constraints for Wayland column menus.
++    if (!compositor_positioned) {
++      const int x_min = monitor_bounds.x() - border_insets.left();
++      const int x_max =
++          monitor_bounds.right() - menu_size.width() + border_insets.right();
++      const int y_min = monitor_bounds.y() - border_insets.top();
++      const int y_max =
++          monitor_bounds.bottom() - menu_size.height() + border_insets.bottom();
++      x = std::clamp(x, x_min, x_max);
++      y = std::clamp(y, y_min, y_max);
++    }
+   } else {
+     // This is a sub-menu, position it relative to the parent menu.
+     // If the layout is RTL, then a 'leading' menu is positioned to the left of
+@@ -3687,19 +3831,26 @@ gfx::Rect MenuController::CalculateBubbleMenuBounds(
+     const int x_right = anchor_bounds.right() - border_insets.left() -
+                         menu_config.submenu_horizontal_overlap;
+     if (create_on_right) {
+-      if (monitor_bounds.width() == 0 || x_right <= x_max) {
++      if (compositor_positioned || monitor_bounds.width() == 0 ||
++          x_right <= x_max) {
+         // Enough room on the right, show normally.
          x = x_right;
        } else if (x_left >= x_min) {
          // Enough room on the left, show there.
@@ -318,7 +412,27 @@ index 15f97c6ab1845..4f5940fc3c8ab 100644
          x = x_left;
        } else {
          // No room on either side. Flush the menu to the right edge.
-@@ -3870,17 +3999,18 @@ void MenuController::MoveSelectionToFirstOrLastItem(
+         x = x_max;
+       }
+     } else {
+-      if (monitor_bounds.width() == 0 || x_left >= x_min) {
++      if (compositor_positioned || monitor_bounds.width() == 0 ||
++          x_left >= x_min) {
+         // Enough room on the left, show normally.
+         x = x_left;
+       } else if (x_right <= x_max) {
+@@ -3729,7 +3880,9 @@ gfx::Rect MenuController::CalculateBubbleMenuBounds(
+     auto y_min = monitor_bounds.y() - border_insets.top();
+     auto y_max =
+         monitor_bounds.bottom() + border_insets.bottom() - menu_size.height();
+-    y = std::clamp(y, y_min, y_max);
++    if (!compositor_positioned) {
++      y = std::clamp(y, y_min, y_max);
++    }
+   }
+ 
+   return gfx::Rect({x, y}, menu_size);
+@@ -3870,17 +4023,18 @@ void MenuController::MoveSelectionToFirstOrLastItem(
  MenuItemView* MenuController::FindInitialSelectableMenuItem(
      MenuItemView* parent,
      SelectionIncrementDirectionType direction) {
@@ -340,7 +454,7 @@ index 15f97c6ab1845..4f5940fc3c8ab 100644
        if (child->IsTraversableByKeyboard()) {
          return child;
        }
-@@ -3889,6 +4019,22 @@ MenuItemView* MenuController::FindInitialSelectableMenuItem(
+@@ -3889,6 +4043,22 @@ MenuItemView* MenuController::FindInitialSelectableMenuItem(
    return nullptr;
  }
  
@@ -363,7 +477,7 @@ index 15f97c6ab1845..4f5940fc3c8ab 100644
  void MenuController::OpenSubmenuChangeSelectionIfCan() {
    ScopedDeletionGuard guard(AsWeakPtr());
    MenuItemView* item = pending_state_.item;
-@@ -4521,7 +4667,7 @@ void MenuController::SetNextHotTrackedView(
+@@ -4521,7 +4691,7 @@ void MenuController::SetNextHotTrackedView(
        return;
      }
      // Stop on the next keyboard-traversable item.
@@ -372,6 +486,24 @@ index 15f97c6ab1845..4f5940fc3c8ab 100644
      if (child->IsTraversableByKeyboard()) {
        SetInitialHotTrackedView(child, direction);
        return;
+@@ -4659,6 +4829,17 @@ void MenuController::SetAnchorParametersForItem(MenuItemView* item,
+       }
+     }
+   }
++  if (item->GetSubmenu()->use_multiple_columns() &&
++      ShouldIgnoreScreenBoundsForMenus()) {
++    // A column menu may use the display's full height. Allow sliding it before
++    // resizing, and allow horizontal resizing if the compositor's usable area
++    // is smaller than the reported work area. SubmenuView reflows to the actual
++    // width and retains vertical scrolling when the contents still overflow.
++    anchor->constraint_adjustment =
++        anchor->constraint_adjustment |
++        ui::OwnedWindowConstraintAdjustment::kAdjustmentSlideY |
++        ui::OwnedWindowConstraintAdjustment::kAdjustmentResizeX;
++  }
+ }
+ 
+ base::CallbackListSubscription MenuController::AddAnnotationCallback(
 diff --git a/ui/views/controls/menu/menu_controller.h b/ui/views/controls/menu/menu_controller.h
 index 28616e2672819..236a6b800eb75 100644
 --- a/ui/views/controls/menu/menu_controller.h

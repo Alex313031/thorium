@@ -218,9 +218,10 @@ overlay-derived, or still need separate provenance review.
 - [`multi-column-bookmarks.patch`](../other/multi-column-bookmarks.patch) - Adds
   `chrome://flags/#multi-column-bookmarks` (default off; restart required) for
   Views bookmark menus. Columns fit the display work area, with vertical
-  scrolling, keyboard navigation, drag-and-drop and live updates. Native macOS
-  menus and specialized or window-manager-positioned menus keep their existing
-  layout.
+  scrolling, keyboard navigation, drag-and-drop and live updates. Wayland uses
+  the owning window's display size and compositor positioning, with reflow and
+  scrolling if the compositor reduces the popup size. Native macOS menus and
+  specialized menus keep their existing layout.
 - [`add-flag-for-open-omnibox-url-in-new-tab.patch`](../other/add-flag-for-open-omnibox-url-in-new-tab.patch)
 - [`disable-qr-code-generator.patch`](../other/disable-qr-code-generator.patch) — Adds a user-facing flag that disables QR-code sharing entry points while preserving Chromium's enterprise policy as an independent upper bound.
 - [`hide-cast-context-menu.patch`](../other/hide-cast-context-menu.patch) — Adds a user-facing flag that hides Cast from rendered-page context menus without disabling Media Router or other Cast entry points.
