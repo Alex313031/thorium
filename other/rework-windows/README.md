@@ -72,11 +72,12 @@ If an older REWORK build modified `third_party/rust-toolchain`, restore the
 pinned package before running setup. Host tools keep using the original sources.
 To return to a regular build, use a clean checkout of the pinned Chromium revision.
 
-The regular Thorium series supplies ANGLE's D3D9 backend and HLSL 3 support.
-REWORK adds its overlay, video-texture and WGL integration on top. On an
-existing M159 tree, setup recognizes earlier patch outputs
-by their [recorded hashes](previous-outputs.tsv) and reapplies the current
-patches to the pinned sources.
+The regular Thorium series supplies ANGLE's D3D9 backend and HLSL 3 support,
+including the fix that preserves staging pixels when recreating D3D9Ex
+textures without render-target storage. REWORK adds its overlay, video-texture
+and WGL integration on top. On an existing M159 tree, setup recognizes earlier
+patch outputs by their [recorded hashes](previous-outputs.tsv) and reapplies
+the current patches to the pinned sources.
 
 ## Verify
 

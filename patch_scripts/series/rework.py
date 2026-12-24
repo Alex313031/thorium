@@ -167,10 +167,6 @@ SWIFTSHADER_INPUTS = {
     "ui/gl/init/gl_initializer_win.cc": "37583d85135d853c41c494744f30d1e5287a345a86e91f8bce1fdb9178f51ee7",
 }
 
-ANGLE_D3D9_IMAGE_INPUTS = {
-    "third_party/angle/src/libANGLE/renderer/d3d/d3d9/Image9.cpp": "4767abdba303adb562c49329961f446cdd513ffcf13780d3e9a7944c2c8dc460",
-}
-
 XP_GRAPHICS_INPUTS = {
     "third_party/angle/src/libANGLE/renderer/d3d/d3d9/Image9.cpp": "3667ae68f985ef5141374139f19b3ee26e199a4e38128b2fe2adf7e92c025434",
     "media/base/win/mf_initializer.cc": "9f793a42afbaebf7963a412845ac535cf389d34c9c607728a43afa3ca99a27e6",
@@ -224,7 +220,6 @@ REPAIRS = (
     (CPU_PROBE_INPUTS, "windows-cpu-probe.diff"),
     (MEDIA_FOUNDATION_INPUTS, "windows-media-foundation.diff"),
     (SWIFTSHADER_INPUTS, "windows-swiftshader.diff"),
-    (ANGLE_D3D9_IMAGE_INPUTS, "windows-angle-d3d9-image.diff"),
     (XP_GRAPHICS_INPUTS, "windows-xp-graphics.diff"),
     (SWIFTSHADER_COUNTER_INPUTS, "windows-swiftshader-counters.diff"),
     (LEGACY_UNINSTALL_INPUTS, "windows-legacy-uninstall.diff"),

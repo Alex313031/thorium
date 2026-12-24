@@ -5760,10 +5760,10 @@ index 0000000000..a44118ff34
 +#endif  // LIBANGLE_RENDERER_D3D_D3D9_FRAMBUFFER9_H_
 diff --git a/src/libANGLE/renderer/d3d/d3d9/Image9.cpp b/src/libANGLE/renderer/d3d/d3d9/Image9.cpp
 new file mode 100644
-index 0000000000..2d52b9ed02
+index 0000000000..426ab6a61f
 --- /dev/null
 +++ b/src/libANGLE/renderer/d3d/d3d9/Image9.cpp
-@@ -0,0 +1,1044 @@
+@@ -0,0 +1,1055 @@
 +//
 +// Copyright 2002 The ANGLE Project Authors. All rights reserved.
 +// Use of this source code is governed by a BSD-style license that can be
@@ -6782,6 +6782,17 @@ index 0000000000..2d52b9ed02
 +        {
 +            ANGLE_TRY(CopyLockableSurfaces(context9, destSurface, sourceSurface.Get()));
 +        }
++        mDirty = true;
++        return angle::Result::Continue;
++    }
++
++    if (!source->isRenderTarget())
++    {
++        // D3D9Ex uses DEFAULT rather than MANAGED storage even for textures
++        // without render-target usage. These textures are uploaded from the
++        // retained staging image; GPU writes require render-target storage.
++        // There is no render target to read back. Preserve the staging pixels
++        // and arrange for them to be uploaded when the storage is recreated.
 +        mDirty = true;
 +        return angle::Result::Continue;
 +    }

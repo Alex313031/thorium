@@ -1783,7 +1783,7 @@ third_party/angle/src/libANGLE/renderer/d3d/d3d9/Fence9.cpp	-	aec581b1521705171b
 third_party/angle/src/libANGLE/renderer/d3d/d3d9/Fence9.h	-	0b520bb6296ca17f873a6a7156ea096abebbbf152422259de8848bc2f2614f1c	=	
 third_party/angle/src/libANGLE/renderer/d3d/d3d9/Framebuffer9.cpp	-	31d052a68200bdbf2dcd1dc08ac3a7e0fa8bfdfa0a313210416ee32e917b457d	=	
 third_party/angle/src/libANGLE/renderer/d3d/d3d9/Framebuffer9.h	-	d72d378b8a0777f5ea329adff3c396b24095efea0be0f54632e5f799efab0be3	=	
-third_party/angle/src/libANGLE/renderer/d3d/d3d9/Image9.cpp	-	4767abdba303adb562c49329961f446cdd513ffcf13780d3e9a7944c2c8dc460	9b5ee0ab8cd40843bf284e6020172fa5cf74a7bce78ca2bbaee59c69756a7650	
+third_party/angle/src/libANGLE/renderer/d3d/d3d9/Image9.cpp	-	3667ae68f985ef5141374139f19b3ee26e199a4e38128b2fe2adf7e92c025434	9b5ee0ab8cd40843bf284e6020172fa5cf74a7bce78ca2bbaee59c69756a7650	
 third_party/angle/src/libANGLE/renderer/d3d/d3d9/Image9.h	-	5ed94259e044f7ce6c6eb917811c70d2085bf7fdeba9bbd15ed53f2327cc9d48	=	
 third_party/angle/src/libANGLE/renderer/d3d/d3d9/IndexBuffer9.cpp	-	4bd24072bf839f7ce808ef49505a701b72630adc9cb1ff7b261fd566a287cb67	=	
 third_party/angle/src/libANGLE/renderer/d3d/d3d9/IndexBuffer9.h	-	1e167844881087d396e80b018a5c3ff56b3f1bc3b36e95f70f82dc455319ee92	=	
