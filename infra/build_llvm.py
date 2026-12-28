@@ -5,30 +5,35 @@
 """Build RobRich999's optimized LLVM toolchain from an x86-64 Linux host."""
 
 import argparse
+from contextlib import contextmanager
 import datetime
 import os
+from pathlib import Path
 import platform
 import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import urllib.request
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from infra.paths import (
+    CHROMIUM_SRC_HELP,
+    default_chromium_src,
+    environment_path,
+)
+from infra.build_tools import normalize_exit_status
 
 # Keep the runtime layout version used by the supplied build script.
 CLANG_VERSION = "24"
 
 
-def default_chromium_src():
-    configured = os.environ.get('CR_DIR') or os.environ.get('CR_SRC_DIR')
-    return configured or os.path.join(os.path.expanduser('~'), 'chromium', 'src')
-
-
 def configure_paths(chromium_src):
     """Locate build inputs and outputs without replacing Chromium's scripts."""
     global CHROMIUM_DIR, LLVM_DIR, OUTPUT_DIR, CHROMIUM_UPDATE_SCRIPT
-    global DEPS_SRC_DIR, DEPS_INSTALL_DIR, WIN_RT_SRC_DIR
-    global CFI_IGNORELIST_SRC_FILE, REVISION_SRC_FILE
-    global TEMP_BACKUP_DIR, TEMP_CFI_BACKUP, TEMP_REVISION_BACKUP
+    global DEPS_SRC_DIR, DEPS_INSTALL_DIR
 
     CHROMIUM_DIR = os.path.abspath(os.path.expanduser(os.path.expandvars(chromium_src)))
     LLVM_DIR = os.path.join(CHROMIUM_DIR, 'third_party', 'llvm')
@@ -36,12 +41,6 @@ def configure_paths(chromium_src):
     CHROMIUM_UPDATE_SCRIPT = os.path.join(CHROMIUM_DIR, 'tools', 'clang', 'scripts', 'update.py')
     DEPS_SRC_DIR = os.path.join(CHROMIUM_DIR, 'third_party', 'llvm-deps-src')
     DEPS_INSTALL_DIR = os.path.join(CHROMIUM_DIR, 'third_party', 'llvm-deps-install')
-    WIN_RT_SRC_DIR = os.path.join(OUTPUT_DIR, 'lib', 'clang', CLANG_VERSION, 'lib', 'windows')
-    CFI_IGNORELIST_SRC_FILE = os.path.join(OUTPUT_DIR, 'lib', 'clang', CLANG_VERSION, 'share', 'cfi_ignorelist.txt')
-    REVISION_SRC_FILE = os.path.join(OUTPUT_DIR, 'cr_build_revision')
-    TEMP_BACKUP_DIR = os.path.join(CHROMIUM_DIR, 'third_party', 'llvm-build-win-rt-backup')
-    TEMP_CFI_BACKUP = os.path.join(CHROMIUM_DIR, 'third_party', 'llvm-cfi-ignorelist-backup')
-    TEMP_REVISION_BACKUP = os.path.join(CHROMIUM_DIR, 'third_party', 'llvm-cr-revision-backup')
 
 
 configure_paths(default_chromium_src())
@@ -61,7 +60,7 @@ HOST_LLD = "/usr/bin/lld"
 HOST_GCC = "/usr/bin/gcc"
 HOST_GCCXX = "/usr/bin/g++"
 
-def sync_upstream_chromium_llvm():
+def sync_upstream_chromium_llvm(destination):
     """Step 0: Invokes Chromium's native toolchain sync mechanism to align baseline tools and dependencies."""
     if not os.path.exists(CHROMIUM_UPDATE_SCRIPT):
         print(f"\u274c Error: Upstream sync hook missing at: {CHROMIUM_UPDATE_SCRIPT}")
@@ -70,7 +69,9 @@ def sync_upstream_chromium_llvm():
 
     print("--> Syncing baseline Chromium LLVM environment via update.py hook...")
     try:
-        subprocess.check_call([sys.executable, CHROMIUM_UPDATE_SCRIPT])
+        subprocess.check_call([
+            sys.executable, CHROMIUM_UPDATE_SCRIPT, '--output-dir', str(destination)
+        ])
         print("--> Upstream toolchain alignment synchronization complete.")
     except subprocess.CalledProcessError as e:
         print(f"\u274c Error: Upstream Chromium LLVM update script failed with exit code: {e.returncode}")
@@ -306,34 +307,133 @@ def build_custom_dependencies(sysroot_path, cflags, ldflags, cc, cxx, ccache_bin
     ] + suppression_args + ([f'-DCMAKE_LINKER={HOST_LLD}'] if ldflags else []), cwd=libxml2_build)
     subprocess.check_call(['ninja', 'install'], cwd=libxml2_build)
 
-def backup_windows_compiler_rt():
-    """Takes a temporary backup of Chromium's windows compiler-rt libraries, cfi ignorelists, and revision strings."""
-    print(f"--> Backing up Windows compiler-rt libs from: {WIN_RT_SRC_DIR}")
-    if os.path.exists(TEMP_BACKUP_DIR):
-        shutil.rmtree(TEMP_BACKUP_DIR)
-    if os.path.exists(WIN_RT_SRC_DIR):
-        shutil.copytree(WIN_RT_SRC_DIR, TEMP_BACKUP_DIR)
-        print("--> Windows Runtime Library backup complete.")
-    else:
-        print("\u26a0\ufe0f Warning: Windows runtime directories missing in active layout. Skipping runtime preserve block.")
+class LlvmBuildError(RuntimeError):
+    """An expected LLVM installation or archive failure."""
 
-    print(f"--> Backing up Chromium CFI ignorelist file from: {CFI_IGNORELIST_SRC_FILE}")
-    if os.path.exists(TEMP_CFI_BACKUP):
-        os.remove(TEMP_CFI_BACKUP)
-    if os.path.exists(CFI_IGNORELIST_SRC_FILE):
-        shutil.copy2(CFI_IGNORELIST_SRC_FILE, TEMP_CFI_BACKUP)
-        print("--> CFI ignorelist backup complete.")
-    else:
-        print("\u26a0\ufe0f Warning: cfi_ignorelist.txt file missing in active layout. Skipping CFI preserve block.")
 
-    print(f"--> Staging GN build system revision token from: {REVISION_SRC_FILE}")
-    if os.path.exists(REVISION_SRC_FILE):
-        shutil.copy2(REVISION_SRC_FILE, TEMP_REVISION_BACKUP)
-        print("--> GN Tracking Revision metadata backup complete.")
-    else:
-        print("\u26a0\ufe0f Warning: cr_build_revision tracking file absent in baseline. Sync baseline before building.")
+@contextmanager
+def toolchain_lock():
+    # The builder is Linux-only. Keep the lock file so its inode remains stable.
+    import fcntl
 
-def run_cmake_and_build(sysroot_path, cflags, ldflags, cc, cxx, ccache_bin=None):
+    parent = Path(OUTPUT_DIR).parent
+    parent.mkdir(parents=True, exist_ok=True)
+    with (parent / '.thorium-llvm.lock').open('a') as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as error:
+            raise LlvmBuildError('another LLVM build is using this checkout') from error
+        yield
+
+
+def validate_toolchain(directory):
+    directory = Path(directory)
+    for name in ('clang', 'clang++', 'ld.lld', 'llvm-ar'):
+        executable = directory / 'bin' / name
+        if not executable.is_file() or not os.access(executable, os.X_OK):
+            raise LlvmBuildError(f'incomplete LLVM installation: {executable}')
+    if not (directory / 'lib/clang' / CLANG_VERSION).is_dir():
+        raise LlvmBuildError(f'Clang {CLANG_VERSION} resource directory is missing: {directory}')
+    if not (directory / 'cr_build_revision').is_file():
+        raise LlvmBuildError(f'Chromium revision metadata is missing: {directory}')
+    for name in ('clang', 'ld.lld'):
+        subprocess.check_call([str(directory / 'bin' / name), '--version'])
+
+
+def previous_installation():
+    output = Path(OUTPUT_DIR)
+    return output.with_name(output.name + '.thorium-previous')
+
+
+def recover_installation():
+    """Finish an interrupted directory swap before starting another build."""
+    output = Path(OUTPUT_DIR)
+    previous = previous_installation()
+    for directory in (output, previous):
+        if directory.is_symlink() or (directory.exists() and not directory.is_dir()):
+            raise LlvmBuildError(f'not a toolchain directory: {directory}')
+    if not previous.exists():
+        return
+    if output.exists():
+        # The new directory was published, but cleanup was interrupted. Verify
+        # it before discarding the retained installation.
+        validate_toolchain(output)
+        shutil.rmtree(previous)
+    else:
+        print(f'--> Recovering previous LLVM installation: {previous}')
+        os.replace(previous, output)
+
+
+def publish_toolchain(staged):
+    """Replace the live directory only after staging and validation succeed."""
+    staged = Path(staged)
+    output = Path(OUTPUT_DIR)
+    previous = previous_installation()
+    if previous.exists() or previous.is_symlink():
+        raise LlvmBuildError(f'previous installation still requires recovery: {previous}')
+    if output.is_symlink() or (output.exists() and not output.is_dir()):
+        raise LlvmBuildError(f'not a toolchain directory: {output}')
+    validate_toolchain(staged)
+    try:
+        if output.exists():
+            os.replace(output, previous)
+        os.replace(staged, output)
+    except BaseException:
+        # Handle cancellation as well as filesystem errors. The backup lives
+        # outside the temporary directory, so a failed rollback remains recoverable.
+        if previous.exists() and not output.exists():
+            try:
+                os.replace(previous, output)
+            except OSError as error:
+                raise LlvmBuildError(
+                    f'could not restore the previous toolchain; retained at {previous}: {error}'
+                ) from error
+        raise
+    if previous.exists():
+        shutil.rmtree(previous)
+
+
+def read_clang_package_revision(stamp):
+    """Read the package pin; trailing comma-separated entries are target OSes."""
+    try:
+        return Path(stamp).read_text(encoding='utf-8').partition(',')[0].strip()
+    except (OSError, UnicodeError):
+        return ''
+
+
+def preserve_chromium_files(staged, baseline):
+    """Copy baseline files, falling back only to an installation of the same pin."""
+    staged, baseline = Path(staged), Path(baseline)
+    current = Path(OUTPUT_DIR)
+    baseline_stamp = baseline / 'cr_build_revision'
+    revision = read_clang_package_revision(baseline_stamp)
+    if not revision:
+        raise LlvmBuildError(f'missing or unreadable Clang package revision: {baseline_stamp}')
+    current_matches = read_clang_package_revision(current / 'cr_build_revision') == revision
+    resources = Path('lib/clang') / CLANG_VERSION
+    protected = (
+        resources / 'lib/windows',
+        resources / 'share/cfi_ignorelist.txt',
+    )
+    # Legacy loose backups were not saved transactionally with their revision
+    # marker, so that marker cannot establish their provenance. Leave them intact.
+    for relative in protected:
+        source = baseline / relative
+        if not source.exists() and current_matches:
+            source = current / relative
+        if not source.exists():
+            continue
+        destination = staged / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        if source.is_dir():
+            shutil.copytree(source, destination, dirs_exist_ok=True, symlinks=True)
+        else:
+            shutil.copy2(source, destination)
+    # Always use the newly synchronized pin, never a stale backup's revision.
+    shutil.copy2(baseline_stamp, staged / 'cr_build_revision')
+
+
+def run_cmake_and_build(sysroot_path, cflags, ldflags, cc, cxx, destdir, ccache_bin=None):
     """Step 2: Highly optimized LLVM build configuration pass. Libxml2 completely enabled, zstd/zlib forced static."""
     build_dir = os.path.join(CHROMIUM_DIR, 'third_party', 'llvm-bootstrap')
     if not os.path.exists(build_dir):
@@ -407,9 +507,6 @@ def run_cmake_and_build(sysroot_path, cflags, ldflags, cc, cxx, ccache_bin=None)
             '-DLLVM_LINK_LLVM_DYLIB=ON',
         ]
 
-    # Target path must be the final positional argument to CMake
-    cmake_args.append(os.path.join(LLVM_DIR, 'llvm'))
-
     if ldflags:
         cmake_args.append(f'-DCMAKE_LINKER={HOST_LLD}')
 
@@ -420,18 +517,24 @@ def run_cmake_and_build(sysroot_path, cflags, ldflags, cc, cxx, ccache_bin=None)
             f'-DCMAKE_CXX_COMPILER_LAUNCHER={ccache_bin}'
         ]
 
+    cmake_args.append(os.path.join(LLVM_DIR, 'llvm'))
     print(f"--> Configuring Stripped LLVM via Designated Toolchain...")
     subprocess.check_call(cmake_args, cwd=build_dir)
 
     print("--> Compiling and Installing Optimized LLVM...")
-    if os.path.exists(OUTPUT_DIR):
-        shutil.rmtree(OUTPUT_DIR)
-
-    subprocess.check_call(['numactl', '--interleave=all', 'ninja', 'install'], cwd=build_dir)
+    # Keep the final prefix embedded in LLVM, but redirect installation into
+    # a same-filesystem staging tree using CMake's DESTDIR support.
+    environment = os.environ.copy()
+    environment['DESTDIR'] = str(destdir)
+    subprocess.check_call(
+        ['numactl', '--interleave=all', 'ninja', 'install'],
+        cwd=build_dir, env=environment,
+    )
     print("--> LLVM build and install completed.")
 
     # Create a relative symlink mapping mt.exe to llvm-mt for the Chromium build system toolchain
-    output_bin_dir = os.path.join(OUTPUT_DIR, 'bin')
+    staged = Path(destdir) / Path(OUTPUT_DIR).relative_to('/')
+    output_bin_dir = staged / 'bin'
     llvm_mt_path = os.path.join(output_bin_dir, 'llvm-mt')
     mt_exe_path = os.path.join(output_bin_dir, 'mt.exe')
 
@@ -440,84 +543,63 @@ def run_cmake_and_build(sysroot_path, cflags, ldflags, cc, cxx, ccache_bin=None)
         if os.path.exists(mt_exe_path) or os.path.islink(mt_exe_path):
             os.remove(mt_exe_path)
         os.symlink('llvm-mt', mt_exe_path)
+    return staged
 
-def restore_windows_compiler_rt():
-    """Step 3: Copy the Windows runtime files, CFI ignorelists, and tracking metadata back into the newly built installation layout."""
-    base_clang_lib = os.path.join(OUTPUT_DIR, 'lib', 'clang')
-    resolved_version_dir = None
-
-    if os.path.exists(base_clang_lib):
-        subdirs = os.listdir(base_clang_lib)
-        if subdirs:
-            resolved_version_dir = os.path.join(base_clang_lib, subdirs[0])
-
-    if os.path.exists(TEMP_BACKUP_DIR):
-        target_win_dir = os.path.join(OUTPUT_DIR, 'lib', 'clang', CLANG_VERSION, 'lib', 'windows')
-        if resolved_version_dir:
-            target_win_dir = os.path.join(resolved_version_dir, 'lib', 'windows')
-
-        print(f"--> Restoring Windows compiler-rt libs to: {target_win_dir}")
-        os.makedirs(os.path.dirname(target_win_dir), exist_ok=True)
-        if os.path.exists(target_win_dir):
-            shutil.rmtree(target_win_dir)
-
-        shutil.copytree(TEMP_BACKUP_DIR, target_win_dir)
-        shutil.rmtree(TEMP_BACKUP_DIR)
-        print("--> Windows compiler-rt layout fully restored.")
-
-    if os.path.exists(TEMP_CFI_BACKUP):
-        target_cfi_file = os.path.join(OUTPUT_DIR, 'lib', 'clang', CLANG_VERSION, 'share', 'cfi_ignorelist.txt')
-        if resolved_version_dir:
-            target_cfi_file = os.path.join(resolved_version_dir, 'share', 'cfi_ignorelist.txt')
-
-        print(f"--> Restoring Chromium CFI ignorelist file to: {target_cfi_file}")
-        os.makedirs(os.path.dirname(target_cfi_file), exist_ok=True)
-        shutil.copy2(TEMP_CFI_BACKUP, target_cfi_file)
-        os.remove(TEMP_CFI_BACKUP)
-        print("--> CFI ignorelist layout fully restored.")
-
-    if os.path.exists(TEMP_REVISION_BACKUP):
-        print(f"--> Restoring GN build system token to: {REVISION_SRC_FILE}")
-        shutil.copy2(TEMP_REVISION_BACKUP, REVISION_SRC_FILE)
-        os.remove(TEMP_REVISION_BACKUP)
-        print("--> GN Tracking Revision metadata fully synchronized.")
-
-    if os.path.exists(DEPS_SRC_DIR):
-        shutil.rmtree(DEPS_SRC_DIR)
 
 def create_distribution_archive(target_output_dir):
-    """Compresses the freshly completed custom build directory into a highly compressed .tar.xz payload."""
-    if not os.path.exists(OUTPUT_DIR):
-        print(f"\u274c Error: Cannot archive. Toolchain build output missing at: {OUTPUT_DIR}")
-        return
-
-    os.makedirs(target_output_dir, exist_ok=True)
-
-    timestamp = datetime.datetime.now().strftime("%Y%m%d")
-    arch = platform.machine()
-    archive_name = f"chromium-custom-llvm-{arch}-{timestamp}.tar.xz"
-    archive_path = os.path.join(target_output_dir, archive_name)
-
-    print(f"--> Compressing toolchain to distribution archive: {archive_path}...")
-
-    parent_dir = os.path.dirname(OUTPUT_DIR)
-    base_folder = os.path.basename(OUTPUT_DIR)
-
-    try:
+    """Publish a complete archive; preserve any earlier archive on failure."""
+    source = Path(OUTPUT_DIR)
+    target = Path(target_output_dir).resolve()
+    if not source.is_dir():
+        raise LlvmBuildError(f'cannot archive missing toolchain: {source}')
+    if target.is_relative_to(source.resolve()):
+        raise LlvmBuildError('archive output directory must be outside the toolchain')
+    target.mkdir(parents=True, exist_ok=True)
+    timestamp = datetime.datetime.now().strftime('%Y%m%d')
+    archive = target / f'chromium-custom-llvm-{platform.machine()}-{timestamp}.tar.xz'
+    print(f'--> Compressing toolchain: {archive}')
+    with tempfile.TemporaryDirectory(prefix='.thorium-llvm-archive-', dir=target) as temporary:
+        staged = Path(temporary) / archive.name
         subprocess.check_call([
-            'tar',
-            '-cJf', archive_path,
-            '-C', parent_dir,
-            base_folder
+            'tar', '-cJf', str(staged), '-C', str(source.parent), source.name
         ])
-        print(f"\U0001f389 Distribution archive compiled successfully: {archive_name}")
-    except subprocess.CalledProcessError as e:
-        print(f"\u274c Error: Packaging distribution archive failed with exit code: {e.returncode}")
+        os.replace(staged, archive)
+    print(f'--> Archive created: {archive}')
+    return archive
+
+
+def build_toolchain(args):
+    cc, cxx = verify_and_get_toolchain(args.compiler)
+    ccache_bin = verify_ccache() if args.ccache else None
+    with toolchain_lock():
+        recover_installation()
+        with tempfile.TemporaryDirectory(
+            prefix='.thorium-llvm-', dir=Path(OUTPUT_DIR).parent
+        ) as temporary:
+            temporary = Path(temporary)
+            baseline = temporary / 'baseline'
+            sync_upstream_chromium_llvm(baseline)
+            sysroot_path = resolve_gclient_sysroot()
+            cflags, ldflags = get_compilation_flags(sysroot_path, args.compiler)
+            manage_local_checkout(skip_checkout=args.skip_checkout)
+            build_custom_dependencies(sysroot_path, cflags, ldflags, cc, cxx, ccache_bin=ccache_bin)
+            staged = run_cmake_and_build(
+                sysroot_path, cflags, ldflags, cc, cxx,
+                temporary / 'install', ccache_bin=ccache_bin,
+            )
+            preserve_chromium_files(staged, baseline)
+            publish_toolchain(staged)
+        # Keep dependency sources on build/publication failure for diagnosis.
+        if os.path.exists(DEPS_SRC_DIR):
+            shutil.rmtree(DEPS_SRC_DIR)
+        if args.archive_out:
+            create_distribution_archive(args.archive_out)
+
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--chromium-src', metavar='DIR', default=default_chromium_src(),
-                        help="Chromium src directory (default: CR_DIR, CR_SRC_DIR, or ~/chromium/src).")
+    parser.add_argument('--chromium-src', type=environment_path, metavar='DIR', default=default_chromium_src(),
+                        help=CHROMIUM_SRC_HELP)
     parser.add_argument('--dry-run', action='store_true',
                         help="Validate the checkout and show build settings without downloading or building.")
     parser.add_argument('--compiler', choices=['clang', 'gcc'], default='clang',
@@ -526,7 +608,7 @@ def main(argv=None):
                         help="Skip updating or changing the third_party/llvm local checkout directory.")
     parser.add_argument('--ccache', action='store_true',
                         help="Enable ccache compilation acceleration for dependencies and LLVM bootstrap phases.")
-    parser.add_argument('--archive-out', type=str, metavar='DIR', default=None,
+    parser.add_argument('--archive-out', type=environment_path, metavar='DIR', default=None,
                         help="Compress the built LLVM environment into a redistributable tar.xz archive inside the specified directory.")
     args = parser.parse_args(argv)
 
@@ -537,6 +619,8 @@ def main(argv=None):
         parser.error(f'not a Chromium src checkout: {CHROMIUM_DIR}')
     if args.archive_out:
         args.archive_out = os.path.abspath(os.path.expanduser(args.archive_out))
+        if Path(args.archive_out).resolve().is_relative_to(Path(OUTPUT_DIR).resolve()):
+            parser.error('archive output directory must be outside the toolchain')
     if args.dry_run:
         print(f"Chromium source: {CHROMIUM_DIR}")
         print(f"Host compiler: {args.compiler}")
@@ -548,27 +632,18 @@ def main(argv=None):
             print(f"Archive directory: {args.archive_out}")
         return 0
 
-    cc, cxx = verify_and_get_toolchain(args.compiler)
-    ccache_bin = verify_ccache() if args.ccache else None
-
-    # Sync baseline toolchain environment first
-    sync_upstream_chromium_llvm()
-
-    # Dynamic target environment resolution
-    sysroot_path = resolve_gclient_sysroot()
-    cflags, ldflags = get_compilation_flags(sysroot_path, args.compiler)
-
-    # Core compilation process execution
-    backup_windows_compiler_rt()
-    manage_local_checkout(skip_checkout=args.skip_checkout)
-    build_custom_dependencies(sysroot_path, cflags, ldflags, cc, cxx, ccache_bin=ccache_bin)
-    run_cmake_and_build(sysroot_path, cflags, ldflags, cc, cxx, ccache_bin=ccache_bin)
-    restore_windows_compiler_rt()
-
-    if args.archive_out:
-        create_distribution_archive(os.path.abspath(args.archive_out))
-
-    print("\n\U0001f389 Success! Custom native-driven performance LLVM toolchain processing sequence finalized.")
+    try:
+        build_toolchain(args)
+    except subprocess.CalledProcessError as error:
+        print(f'error: command failed with exit code {error.returncode}: {error.cmd}', file=sys.stderr)
+        return normalize_exit_status(error.returncode)
+    except (LlvmBuildError, OSError) as error:
+        print(f'error: {error}', file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        print('error: LLVM build interrupted', file=sys.stderr)
+        return 130
+    print('\nLLVM build completed successfully.')
     return 0
 
 if __name__ == '__main__':

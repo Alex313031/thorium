@@ -21,6 +21,13 @@ import tempfile
 from typing import Sequence
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
+from infra.paths import (
+    CHROMIUM_SRC_HELP,
+    THORIUM_ROOT_HELP,
+    default_chromium_src,
+    default_thorium_root,
+    environment_path,
+)
 from infra.resource_aliases import ResourceAliasError, copy_resource_tree
 
 
@@ -554,29 +561,19 @@ def build(
     return output_car, output_icns
 
 
-def default_chromium_src() -> Path:
-    configured = os.environ.get("CR_DIR")
-    if configured:
-        return Path(os.path.expandvars(configured)).expanduser()
-    return Path.home() / "chromium" / "src"
-
-
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--repo-root",
-        type=Path,
-        default=Path(__file__).resolve().parents[4],
-        help="Thorium repository root (default: inferred from this script)",
+        type=environment_path,
+        default=default_thorium_root(),
+        help=THORIUM_ROOT_HELP,
     )
     parser.add_argument(
         "--chromium-src",
-        type=Path,
+        type=environment_path,
         default=default_chromium_src(),
-        help=(
-            "Chromium src directory used to read mac_sdk.gni "
-            "(default: CR_DIR or ~/chromium/src)"
-        ),
+        help=CHROMIUM_SRC_HELP,
     )
     parser.add_argument(
         "--minimum-deployment-target",

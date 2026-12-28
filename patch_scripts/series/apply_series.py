@@ -10,6 +10,16 @@ import sys
 import tempfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from infra.paths import (
+    CHROMIUM_SRC_HELP,
+    THORIUM_ROOT_HELP,
+    default_chromium_src,
+    default_thorium_root,
+    environment_path,
+)
+
 
 @dataclasses.dataclass(frozen=True)
 class SeriesEntry:
@@ -17,30 +27,6 @@ class SeriesEntry:
     conditions: tuple[str, ...]
     apply_root: str
     patch_path: str
-
-
-def repo_root_from_script() -> Path:
-    return Path(__file__).resolve().parents[2]
-
-
-def env_path(value: str) -> Path:
-    return Path(os.path.expandvars(value)).expanduser()
-
-
-def default_thorium_root() -> Path:
-    if os.environ.get("THOR_DIR"):
-        return env_path(os.environ["THOR_DIR"])
-    return repo_root_from_script()
-
-
-def default_source_tree() -> Path:
-    for name in ("CR_DIR", "CR_SRC_DIR", "CHROMIUM_SRC", "CHROMIUM_SRC_DIR"):
-        value = os.environ.get(name)
-        if value:
-            return env_path(value)
-    if os.name == "nt":
-        return Path(r"C:\src\chromium\src")
-    return Path.home() / "chromium" / "src"
 
 
 def parse_series(path: Path) -> list[SeriesEntry]:
@@ -84,6 +70,18 @@ def selected(entry: SeriesEntry, enabled_conditions: set[str]) -> bool:
     if not entry.conditions:
         return True
     return set(entry.conditions).issubset(enabled_conditions)
+
+
+def validate_conditions(entries: list[SeriesEntry], conditions: set[str]) -> None:
+    """Reject selectors that are not declared in the chosen series."""
+    available = {condition for entry in entries for condition in entry.conditions}
+    unknown = conditions - available
+    if unknown:
+        choices = ", ".join(sorted(available)) or "none"
+        raise ValueError(
+            f"unknown condition(s): {', '.join(sorted(unknown))}; "
+            f"conditions declared in this series: {choices}"
+        )
 
 
 def run_git(apply_dir: Path, args: list[str], env: dict[str, str] | None = None) -> int:
@@ -174,29 +172,35 @@ def validate_entries(entries: list[SeriesEntry], thorium_root: Path, source_tree
 def main(argv: list[str]) -> int:
     default_root = default_thorium_root()
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--thorium-root", type=Path, default=default_root, help="Thorium repository root. Defaults to THOR_DIR or the repository containing this script.")
+    parser.add_argument("--thorium-root", type=environment_path, default=default_root, help=THORIUM_ROOT_HELP)
     parser.add_argument(
         "--source-tree",
-        type=Path,
+        type=environment_path,
         default=None,
-        help="Chromium source tree. Defaults to CR_DIR, CR_SRC_DIR, CHROMIUM_SRC, or CHROMIUM_SRC_DIR; then falls back to C:\\src\\chromium\\src on Windows or ~/chromium/src elsewhere.",
+        help=CHROMIUM_SRC_HELP,
     )
-    parser.add_argument("--series", type=Path, default=Path("patch_scripts/series/series"))
-    parser.add_argument("--condition", action="append", default=[], help="Enable a build profile or the optional windows-legacy series.")
+    parser.add_argument("--series", type=environment_path, default=Path("patch_scripts/series/series"))
+    parser.add_argument("--condition", action="append", default=[], help="Enable a condition declared in the series, or the optional windows-legacy layer.")
     parser.add_argument("--apply", action="store_true", help="Apply patches with git apply --reject.")
     args = parser.parse_args(argv)
     enabled_conditions = {item.lower() for item in args.condition}
     windows_legacy = "windows-legacy" in enabled_conditions
     if (not windows_legacy and len(args.condition) > 1) or len(enabled_conditions - {"windows-legacy"}) > 1:
         parser.error("only one --condition value is supported per run")
-    if windows_legacy and enabled_conditions - {"windows-legacy", "sse2", "sse3", "sse4", "avx2", "avx512"}:
-        parser.error("windows-legacy requires a Windows x86/x64 desktop profile")
-
     thorium_root = args.thorium_root.resolve()
-    source_tree = (args.source_tree or default_source_tree()).resolve()
+    source_tree = (args.source_tree or default_chromium_src()).resolve()
     series_path = args.series if args.series.is_absolute() else thorium_root / args.series
 
-    entries = parse_series(series_path)
+    pinned = series_path.resolve() == (thorium_root / "patch_scripts/series/series").resolve()
+    if windows_legacy and not pinned:
+        parser.error("windows-legacy uses the pinned Thorium series")
+    try:
+        entries = parse_series(series_path)
+        validate_conditions(entries, enabled_conditions - {"windows-legacy"})
+    except (OSError, ValueError) as exc:
+        parser.error(str(exc))
+    if windows_legacy and enabled_conditions - {"windows-legacy", "sse2"}:
+        parser.error("windows-legacy can only be used alone or with sse2")
     entries = [entry for entry in entries if selected(entry, enabled_conditions)]
 
     errors = validate_entries(entries, thorium_root, source_tree)
@@ -205,9 +209,6 @@ def main(argv: list[str]) -> int:
             print(f"error: {error}", file=sys.stderr)
         return 2
 
-    pinned = series_path.resolve() == (thorium_root / "patch_scripts/series/series").resolve()
-    if windows_legacy and not pinned:
-        parser.error("windows-legacy uses the pinned Thorium series")
     if pinned:
         if __package__:
             from . import rework

@@ -22,6 +22,10 @@ import time
 from typing import Sequence
 import zipfile
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from infra.paths import environment_path
+
 
 MINIMUM_PYTHON = (3, 11)
 VERSION_PATTERN = re.compile(r"(?<!\d)(\d+\.\d+\.\d+\.\d+)(?!\d)")
@@ -53,10 +57,6 @@ class LinuxPackageMetadata:
 class WindowsPackageMetadata:
     version: str
     architecture: str
-
-
-def environment_path(value: str) -> Path:
-    return Path(os.path.expandvars(value)).expanduser()
 
 
 def profile_argument(value: str) -> str:

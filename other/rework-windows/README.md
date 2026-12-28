@@ -39,7 +39,7 @@ scope above. Choose one preset per architecture. Use the listed flags with
 | Target Windows versions | GN preset | `setup.py` flags |
 | --- | --- | --- |
 | XP SP3, Vista, 7, 8, 8.1 (x86) | [x86 SSE2](../SSE2/win32_SSE2_args.gn) | `--windows-legacy --sse2` |
-| XP Professional x64 SP2, Vista, 7, 8, 8.1 (x64) | [x64 SSE3](../SSE3/win64_SSE3_args.gn) | `--windows-legacy --sse3` |
+| XP Professional x64 SP2, Vista, 7, 8, 8.1 (x64) | [x64 SSE3](../SSE3/win64_SSE3_args.gn) | `--windows-legacy` |
 
 SSE3 is the lowest native x64 preset. On an SSE2-only AMD64 processor, use the
 x86 SSE2 build under WOW64. On CPUs with SSE4.1 or SSE4.2, the matching
@@ -93,7 +93,7 @@ After syncing Chromium and its pinned dependencies, run `setup.py` from the
 Thorium checkout with the flags for your preset. For example, for x64 SSE3 run
 
 ```cmd
-py -3.11 setup.py --thorium-root . --chromium-src D:\src\chromium\src --windows-legacy --sse3
+py -3.11 setup.py --thorium-root . --chromium-src D:\src\chromium\src --windows-legacy
 ```
 
 Setup applies Thorium's regular patches first, then REWORK, and includes the
@@ -130,7 +130,7 @@ as `refresh_series.py`. To select a different checkout, pass `--source-tree PATH
 python3 patch_scripts\series\refresh_rework_states.py
 ```
 
-This replays the SSE3 and SSE2 series from Git objects, the Thorium overlays
+This replays the default and SSE2 series from Git objects, the Thorium overlays
 and the installed Rust sysroot in temporary directories. It runs the setup
 translation checks and reports stale manifests with a nonzero exit code.
 Once both profiles replay successfully, add `--write` to refresh
@@ -145,8 +145,8 @@ For a changed repair input, review the preimage reported for that file in
 published outputs that setup can recover from the pinned sources.
 
 To check both patch series, use a Chromium tree with the Thorium overlays
-already in place. For a SIMD build, add the matching condition, such as
-`--condition sse2`.
+already in place. Add `--condition sse2` for the SSE2 source patch; other SIMD
+profiles use the default patch set and are selected in GN.
 
 ```cmd
 py -3.11 patch_scripts\series\apply_series.py --thorium-root . --source-tree D:\src\chromium\src --condition windows-legacy

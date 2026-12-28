@@ -27,6 +27,11 @@ instructions are maintained in the
 The Python tools require Python 3.11 or newer. Their `--help` output is the
 authoritative command-line reference.
 
+Shared Python helpers live in [`paths.py`](paths.py) for checkout and
+depot_tools paths, and [`build_tools.py`](build_tools.py) for GN queries,
+command invocation and Ninja environment settings. Import these modules
+directly when adding a build or maintenance entry point.
+
 ## Optimized LLVM build
 
 After syncing Chromium, preview the build settings:
@@ -38,14 +43,16 @@ python3 infra/build_llvm.py --chromium-src /path/to/chromium/src --dry-run
 Omit `--dry-run` to build. The script accepts `--compiler clang` (default)
 or `--compiler gcc`, `--ccache`, `--skip-checkout`, and `--archive-out DIR`.
 Relative archive directories are resolved from the caller's working directory.
-`--chromium-src` selects the checkout; its default is `CR_DIR`, `CR_SRC_DIR`, or
-`~/chromium/src`. Use `--help` to see all options.
+`--chromium-src` selects the checkout using the shared
+[path rules](../docs/BUILDING.md#paths-and-environment). Use `--help` to see all
+options.
 
 This script is based on RobRich999's supplied `LLVM_Optimized_AVX2/build.py`,
 with path selection and dry-run support added for use from the Thorium repository.
 It uses the system compiler in `/usr/bin`, CMake, Ninja, `numactl`, and the
 gclient-managed amd64 Debian sysroot. Enabling
-`--ccache` also requires ccache. It synchronizes Chromium's baseline toolchain,
+`--ccache` also requires ccache. It synchronizes Chromium's baseline toolchain
+into a temporary directory,
 checks out the LLVM revision selected by `tools/clang/scripts/update.py`, and
 builds its own zlib, zstd, and libxml2 dependencies. `--skip-checkout` preserves
 only the LLVM source checkout; baseline toolchain synchronization still runs.
@@ -53,8 +60,30 @@ only the LLVM source checkout; baseline toolchain synchronization still runs.
 This builder enables only LLVM's X86 backend and uses `-march=native`, so the
 resulting tools target the build host's CPU capabilities. Clang builds enable
 ThinLTO. The former bootstrap, PGO, BOLT, and force-head command-line options
-are no longer supported. The script backs up and restores Chromium's Windows
-compiler-rt libraries, CFI ignorelist, and revision metadata around installation.
+are no longer supported. Installation uses `DESTDIR` staging while retaining
+the final install prefix. Windows compiler-rt files and the CFI ignorelist are
+copied from the synchronized baseline, falling back to the installed toolchain
+when absent only if its Clang package revision matches the baseline, including
+the package subrevision. Target OS entries in the revision marker do not affect
+that comparison. Missing or unreadable markers are not eligible for fallback.
+Revision metadata comes from the new baseline. Legacy loose recovery files are
+left intact and are not used automatically because their version provenance
+cannot be established.
+
+The existing toolchain remains available during compilation. After the new
+installation passes validation, the script swaps directories and removes the
+previous installation. A failed swap restores the previous directory; if
+restoration fails, it remains at `Release+Asserts.thorium-previous` for recovery
+on the next run. Concurrent runs against the same checkout are rejected.
+Staging needs additional disk space for the baseline package and new installation.
+After successful toolchain replacement, `third_party/llvm-deps-src` is removed
+before optional archiving. Build or replacement failures retain these dependency
+sources for diagnosis.
+
+Archives are written to a temporary location and published only after `tar`
+succeeds. An archive failure returns a nonzero status and preserves any existing
+archive; the newly installed toolchain remains installed. Archive output must
+be outside the toolchain directory.
 
 Chromium's original `tools/clang/scripts/build.py` remains available to its
 Rust builders and other tools that import its Python helper API. The custom

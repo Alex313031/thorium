@@ -1194,10 +1194,10 @@ index 69de6ef807a93..8ff58067613f1 100644
        "download_ui_context_menu_view.cc",
 diff --git a/chrome/browser/ui/views/download/download_item_view.cc b/chrome/browser/ui/views/download/download_item_view.cc
 new file mode 100644
-index 0000000000000..b0e533720fccb
+index 0000000000000..6496d6f628a7e
 --- /dev/null
 +++ b/chrome/browser/ui/views/download/download_item_view.cc
-@@ -0,0 +1,1386 @@
+@@ -0,0 +1,1377 @@
 +// Copyright 2026 The Chromium Authors and Alex313031
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -1673,7 +1673,6 @@ index 0000000000000..b0e533720fccb
 +    // TODO(shaktisahu): Make DragDownloadItem work with a model.
 +    DragDownloadItem(model_->GetDownloadItem(), file_icon,
 +                     widget ? widget->GetNativeView() : gfx::NativeView());
-+    RecordDownloadShelfDragInfo(DownloadDragInfo::DRAG_STARTED);
 +  }
 +  return true;
 +}
@@ -1722,14 +1721,6 @@ index 0000000000000..b0e533720fccb
 +    shelf_->RemoveDownloadView(this);
 +    // WARNING: |this| has been deleted!
 +    return;
-+  }
-+
-+  // OnDownloadUpdated can be called multiple times while the state is complete.
-+  // One example of this is if the file gets removed.
-+  if (!has_download_completion_been_logged_ &&
-+      model_->GetState() == download::DownloadItem::COMPLETE) {
-+    RecordDownloadShelfDragInfo(DownloadDragInfo::DOWNLOAD_COMPLETE);
-+    has_download_completion_been_logged_ = true;
 +  }
 +}
 +
@@ -2586,10 +2577,10 @@ index 0000000000000..b0e533720fccb
 +END_METADATA
 diff --git a/chrome/browser/ui/views/download/download_item_view.h b/chrome/browser/ui/views/download/download_item_view.h
 new file mode 100644
-index 0000000000000..21811f0927226
+index 0000000000000..ffc68ebbe99bc
 --- /dev/null
 +++ b/chrome/browser/ui/views/download/download_item_view.h
-@@ -0,0 +1,332 @@
+@@ -0,0 +1,328 @@
 +// Copyright 2015 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -2911,10 +2902,6 @@ index 0000000000000..21811f0927226
 +  bool announce_accessible_alert_soon_ = false;
 +
 +  float current_scale_;
-+
-+  // Whether the download's completion has already been logged. This is used to
-+  // avoid inaccurate repeated logging.
-+  bool has_download_completion_been_logged_ = false;
 +
 +  // Method factory used to delay reenabling of the item when opening the
 +  // downloaded file.

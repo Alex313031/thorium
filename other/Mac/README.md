@@ -12,11 +12,11 @@ described in the [macOS build guide](../../docs/BUILDING_MAC.md).
 Prepare the Chromium tree from the Thorium repository root with:
 
 ```shell
-python3 setup.py --mac
+python3 setup.py
 ```
 
-The same setup selector is used for both CPU architectures. It does not choose
-or install a GN args file; use the matching file above as Chromium's
+The default setup serves both CPU architectures. It does not choose or install
+a GN args file; use the matching file above as Chromium's
 `out/thorium/args.gn`, then run:
 
 ```shell

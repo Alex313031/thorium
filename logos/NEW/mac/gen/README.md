@@ -24,8 +24,11 @@ brew install imagemagick librsvg
 ## Generate locally
 
 By default, the script reads `mac_deployment_target` from
-`build/config/mac/mac_sdk.gni` in the Chromium checkout selected by `CR_DIR`,
-or from `~/chromium/src` when `CR_DIR` is unset:
+`build/config/mac/mac_sdk.gni` in the Chromium checkout selected by the shared
+[path rules](../../../../docs/BUILDING.md#paths-and-environment): `CR_DIR`,
+`CR_SRC_DIR`, `CHROMIUM_SRC`, `CHROMIUM_SRC_DIR`, then `~/chromium/src`.
+`--chromium-src` overrides these defaults. `--repo-root` selects Thorium;
+otherwise the script uses `THOR_DIR` or its own repository.
 
 ```shell
 CR_DIR=/path/to/chromium/src \

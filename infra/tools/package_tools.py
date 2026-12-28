@@ -20,9 +20,9 @@ from typing import Sequence
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
+from infra.paths import THORIUM_ROOT_HELP, default_thorium_root, environment_path
 from infra.portable.portable import (
     PortableError,
-    environment_path,
     output_lock,
     windows_executable_architecture,
     write_zip,
@@ -503,8 +503,8 @@ def parse_arguments(argv: Sequence[str]) -> argparse.Namespace:
     parser.add_argument("--output-dir", type=environment_path,
                         help="ZIP destination (default: OUT_DIR/packages)")
     parser.add_argument("--kind", choices=("all", "tools", "shell"), default="all")
-    parser.add_argument("--thorium-root", type=environment_path, default=ROOT,
-                        help="Thorium checkout providing PAK prebuilts and package resources")
+    parser.add_argument("--thorium-root", type=environment_path, default=default_thorium_root(),
+                        help=THORIUM_ROOT_HELP)
     parser.add_argument("--expected-version", help="require this browser version in GN metadata")
     parser.add_argument("--legacy", action="store_true",
                         help="label packages from a Windows Legacy/REWORK build")

@@ -11,12 +11,11 @@ import sys
 import tempfile
 import xml.etree.ElementTree as ET
 
-import apply_series
-import rework
-
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 import setup
+from infra.paths import CHROMIUM_SRC_HELP, default_chromium_src, environment_path
+from patch_scripts.series import apply_series, rework
 from version import THORIUM_VERSION
 from patch_scripts.grd_rebase import resource_validation, sync_grd_strings
 
@@ -162,12 +161,6 @@ def replay(tree, profile, stage):
     states = {p: (before[p], ordinary[p], sha(stage / p)) for p in paths}
     run_translations(tree, stage, paths, inputs)
     outputs = {("all", p): sha(stage / p) for p in paths if sha(stage / p) != states[p][2]}
-    for simd in setup.SIMD_PROFILES:
-        plan = setup.profile_copy_plan(simd, ROOT, stage)
-        for source, destination in plan.copies.files:
-            p = destination.relative_to(stage).as_posix()
-            if p in states:
-                outputs[simd, p] = sha(source)
     return states, outputs
 
 
@@ -186,16 +179,16 @@ def tsv(rows):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source-tree", type=Path,
-                        help="Chromium source tree. Defaults match refresh_series.py.")
+    parser.add_argument("--source-tree", type=environment_path,
+                        help=CHROMIUM_SRC_HELP)
     parser.add_argument("--write", action="store_true", help="update the manifests after both replays succeed")
     args = parser.parse_args()
-    tree = (args.source_tree or apply_series.default_source_tree()).resolve()
+    tree = (args.source_tree or default_chromium_src()).resolve()
     print(f"Chromium source tree: {tree}", flush=True)
     if git(tree, "rev-parse", "HEAD") != git(tree, "rev-parse", f"refs/tags/{THORIUM_VERSION}^{{commit}}"):
         raise ValueError(f"sync Chromium {THORIUM_VERSION} first")
     results = []
-    for profile in ("sse3", "sse2"):
+    for profile in ("default", "sse2"):
         print(f"Replaying Chromium {THORIUM_VERSION} ({profile})", flush=True)
         with tempfile.TemporaryDirectory(prefix="thorium-rework-refresh-") as directory:
             results.append(replay(tree, profile, Path(directory)))

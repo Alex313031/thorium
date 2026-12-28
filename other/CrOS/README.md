@@ -16,7 +16,7 @@ thorium_x86_profile = "sse4_1"
 Prepare the Chromium tree from the Thorium repository root:
 
 ```shell
-python3 setup.py --cros
+python3 setup.py
 ```
 
 `setup.py` does not install the GN configuration. Use `cros_args.gn` as the

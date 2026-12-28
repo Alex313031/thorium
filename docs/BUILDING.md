@@ -25,7 +25,7 @@ and `ulimit -Hn`; raise it only within limits allowed by the host.
 By default the Python tools use:
 
 ```text
-Thorium:     ~/thorium
+Thorium:     the repository containing the scripts
 Chromium:    ~/chromium/src
 depot_tools: PATH lookup, then ~/depot_tools
 Output:      ~/chromium/src/out/thorium
@@ -42,6 +42,24 @@ export PATH="$PATH:$DEPOT_TOOLS_DIR"
 
 Use absolute paths. The scripts also accept explicit path options shown by
 `--help`.
+
+Checkout paths are shared by setup, build, maintenance and patch tools.
+Explicit path arguments take precedence over environment variables. Thorium
+uses `THOR_DIR` or the repository containing the scripts. Chromium checks
+`CR_DIR`, `CR_SRC_DIR`, `CHROMIUM_SRC` and `CHROMIUM_SRC_DIR` in that order, then
+uses `~/chromium/src` (`C:\src\chromium\src` on Windows). Paths expand environment
+variables and `~`; they do not depend on the caller's working directory unless
+you supply a relative path.
+
+The macOS icon builder follows these rules as well; its Thorium path option is
+`--repo-root`. Depot_tools lookup is shared by bootstrap, sync and reset tools:
+`--depot-tools`, then `DEPOT_TOOLS_DIR`, then the `gclient` location in `PATH`,
+then `~/depot_tools` (`C:\src\depot_tools` on Windows).
+
+Release and debug builds preserve a custom `NINJA_STATUS` environment variable.
+If unset, both use Thorium's progress format. Both remove `GOPATH` and `GOROOT`
+from the build subprocess environment so Chromium uses its bundled Go toolchain;
+importing the build helpers does not modify the caller's environment.
 
 ## Create or validate the checkout
 
@@ -128,17 +146,25 @@ and locally modified copies inside those directories are preserved.
 merges GRD/XTB translations. Do not run either command over Chromium work you
 need to preserve.
 
-Use a platform or SIMD setup profile when appropriate:
+Use the default setup for desktop, Android, macOS, Windows ARM64 and ChromeOS.
+Only source changes specific to Raspberry Pi, SSE2 or legacy Windows need flags.
+Choose one command:
 
 ```shell
-python3 setup.py --avx2
+python3 setup.py
 python3 setup.py --raspi
-python3 setup.py --android
-python3 setup.py --cros
+python3 setup.py --sse2
+python3 setup.py --windows-legacy
+python3 setup.py --windows-legacy --sse2
 ```
 
-Run `python3 setup.py --help` for the full profile list. SIMD compatibility is
-documented in [the release guide](ABOUT_RELEASES.md).
+`--raspi` (also `--arm64`) and `--sse2` are mutually exclusive;
+`--windows-legacy` can be used alone or with `--sse2`. Use `--chromium-src PATH`
+and `--thorium-root PATH` to override the checkout locations.
+The former `--avx512`, `--avx2`, `--sse4`, `--sse3`, `--mac`/`--macos`, `--woa`,
+`--android` and `--cros` options have been removed. Choose the platform, CPU and
+SIMD profile in `args.gn`; setup does not install that file.
+SIMD compatibility is documented in [the release guide](ABOUT_RELEASES.md).
 All Linux setup profiles use the shared launcher maintained by
 [`thorium-linux-installer-packaging.patch`](../other/thorium-linux-installer-packaging.patch).
 Linux package filenames and launcher SIMD labels follow the actual
@@ -148,9 +174,9 @@ from the target architecture.
 Repeating `setup.py` with the same profile is supported. Before switching to a
 different profile, run `version.py` to restore the pinned clean Chromium tree;
 this is required in particular for profiles that select conditional patches,
-such as `--raspi`, `--woa`, and `--sse2`. The setup ownership manifest can
-clean files copied by an earlier run, but it intentionally does not attempt to
-reverse an already applied conditional patch series.
+such as `--raspi`, `--sse2`, and `--windows-legacy`. The setup ownership manifest
+can clean files copied by an earlier run, but it intentionally does not attempt
+to reverse an already applied conditional patch series.
 
 ## Configure GN
 

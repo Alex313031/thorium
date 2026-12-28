@@ -13,10 +13,10 @@ supplied configurations also disable optional WebRTC AVX2 code.
 Prepare the Chromium tree with:
 
 ```shell
-python3 setup.py --sse4
+python3 setup.py
 ```
 
-The setup option retains the name `--sse4` for this workflow. Select the actual
+Use the default setup for this workflow. Select the actual
 SSE4.1 CPU profile with `thorium_x86_profile = "sse4_1"` in GN; `setup.py` does
 not install a GN args file. The build generates version-page text and Windows
 `thor_ver` from that configuration. See

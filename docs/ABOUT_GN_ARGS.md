@@ -37,9 +37,9 @@ Do not commit private credentials to the repository.
   configurations.
 
 Copy one matching file into the GN editor. Do not merge multiple architecture
-profiles, and keep the selected `setup.py` profile consistent with `args.gn`.
-Setup selects source overlays and conditional patches; it does not install
-GN arguments or choose the build's CPU profile.
+profiles. Setup uses the same default source preparation for most targets;
+only Raspberry Pi, SSE2 and legacy Windows require setup flags. It does not
+install GN arguments or choose the build's CPU profile.
 
 ## Generated product metadata
 

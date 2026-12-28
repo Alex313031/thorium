@@ -18,6 +18,9 @@ These scripts use only the Python standard library. They do not require
 `vpython`, `depot_tools`, or a Chromium checkout's Python wrapper. Python 3.11
 or newer is the supported runtime.
 
+`branding.py` owns the ordered product-name replacements shared by sync and
+merge. XML handling and translation selection remain in their respective tools.
+
 ## Configuration
 
 The files in `config/` are reviewed inputs, not generated setup output:

@@ -43,19 +43,18 @@ force-checks out Thorium's pinned Chromium tag, removes untracked Chromium
 files, synchronizes dependencies, and runs hooks. `setup.py` applies Thorium's
 overlays, patches, and translations.
 
-For a SIMD or ARM64 variant, select exactly one setup profile:
+Windows x64 and ARM64 builds use the default setup. For a 32-bit SSE2 build,
+apply the additional source patch:
 
 ```powershell
-py -3.11 setup.py --avx2
-py -3.11 setup.py --sse3
 py -3.11 setup.py --sse2
-py -3.11 setup.py --woa
 ```
 
 See `py -3.11 setup.py --help` and the [SIMD release guide](ABOUT_RELEASES.md).
 
-For the M159 Windows x86/x64 compatibility port, add `--windows-legacy` to
-the selected desktop setup command. The [REWORK series guide](../other/rework-windows/README.md)
+Select the target CPU and SIMD profile through GN. For the M160 Windows x86/x64
+compatibility port, use `--windows-legacy`, adding `--sse2` for the SSE2 build.
+The [REWORK series guide](../other/rework-windows/README.md)
 covers the pinned donor release, exclusions and static checks.
 
 ## Configure GN

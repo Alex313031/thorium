@@ -74,12 +74,12 @@ are portable across checkout locations.
 
 ## Prepare and build
 
-Prepare the Chromium revision and apply the Android profile from the Thorium
+Prepare the Chromium revision and apply Thorium's source changes from the Thorium
 checkout in this order:
 
 ```shell
 python3 version.py
-python3 setup.py --android
+python3 setup.py
 ```
 
 `version.py` selects the Chromium revision; it does not select the Android

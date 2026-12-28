@@ -25,7 +25,7 @@ AVX-512, and the other x86 profiles are unchanged.
 Prepare the Chromium tree from the Thorium repository root with:
 
 ```shell
-python3 setup.py --avx512
+python3 setup.py
 ```
 
 `setup.py` does not install either GN args file. Copy or review the matching

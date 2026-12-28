@@ -77,6 +77,10 @@ Linux/macOS.
 
 If `--thorium-root` is omitted, the runner uses `THOR_DIR` when set, otherwise
 it uses the repository containing `patch_scripts/series/apply_series.py`.
+These defaults and path expansion are shared with the setup and build tools.
+Both apply and refresh resolve a relative `--series` path against the selected
+Thorium root. Their default is `patch_scripts/series/series` inside that root;
+an absolute `--series` path is used as given.
 
 ## Conditions
 
@@ -94,10 +98,16 @@ Linux/macOS:
 python3 patch_scripts/series/apply_series.py --source-tree /path/to/chromium/src --condition sse2
 ```
 
-Select at most one build variant, such as `sse2` or `raspi`. The apply/check
-runner also accepts `--condition windows-legacy` alone or together with a
-Windows desktop SIMD variant. It checks both layers in a temporary directory
-and verifies their resulting file hashes before writing any patch output.
+Select at most one condition declared in the chosen series. The regular
+Thorium series currently declares `sse2` and `raspi`; custom series may declare
+other names. Both apply and refresh reject unknown names before applying or
+rewriting patches. SIMD selection belongs in GN and is not a patch condition
+unless the series explicitly declares it.
+
+The apply/check runner also accepts `--condition windows-legacy`, alone or with
+`--condition sse2`, for the pinned Thorium series. It checks both layers in a
+temporary directory and verifies their resulting file hashes before writing
+any patch output. Refresh the legacy layer with `refresh_rework_states.py`.
 
 ## Apply
 

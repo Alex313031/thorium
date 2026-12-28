@@ -5,73 +5,35 @@
 """Build Thorium targets for an existing generated Chromium output directory."""
 
 import argparse
-import os
 from pathlib import Path
 import platform
-import shlex
-import shutil
 import subprocess
 import sys
 from typing import Sequence
 
+from infra.build_tools import (
+    BuildError,
+    BuildFailure,
+    build_environment,
+    display_command,
+    find_tool,
+    normalize_exit_status,
+    platform_command,
+    positive_integer,
+    read_gn_argument,
+    resolve_out_dir,
+)
+from infra.paths import (
+    CHROMIUM_SRC_HELP,
+    THORIUM_ROOT_HELP,
+    default_chromium_src,
+    default_thorium_root,
+    environment_path,
+)
+
 
 MINIMUM_PYTHON = (3, 11)
-NINJA_STATUS = "[%r processes, %f/%t @ %o/s | %e sec. ] "
 SUPPORTED_DEFAULT_TARGET_OSES = {"android", "chromeos", "linux", "mac", "win"}
-
-# Unset any system wide Go toolchain, Chromium uses bundled one.
-os.environ.pop("GOPATH", None)
-os.environ.pop("GOROOT", None)
-
-class BuildError(RuntimeError):
-    """An expected build configuration or command failure."""
-
-
-class BuildFailure(BuildError):
-    """A failed autoninja phase whose exit status must be preserved."""
-
-    def __init__(self, phase: int, phase_count: int, returncode: int) -> None:
-        super().__init__(
-            f"build phase {phase}/{phase_count} failed with exit code {returncode}"
-        )
-        self.returncode = returncode
-
-
-def environment_path(value: str) -> Path:
-    return Path(os.path.expandvars(value)).expanduser()
-
-
-def default_chromium_src() -> Path:
-    configured = os.environ.get("CR_DIR")
-    if configured:
-        return environment_path(configured)
-    if os.name == "nt":
-        return Path("C:/src/chromium/src")
-    return Path.home() / "chromium" / "src"
-
-
-def default_thorium_root() -> Path:
-    configured = os.environ.get("THOR_DIR")
-    if configured:
-        return environment_path(configured)
-    return Path(__file__).resolve().parent
-
-
-def positive_integer(value: str) -> int:
-    try:
-        number = int(value)
-    except ValueError as error:
-        raise argparse.ArgumentTypeError("must be an integer") from error
-    if number < 1:
-        raise argparse.ArgumentTypeError("must be greater than zero")
-    return number
-
-
-def normalize_exit_status(returncode: int) -> int:
-    if returncode < 0:
-        return 128 + abs(returncode)
-    return returncode or 1
-
 
 def build_target(value: str) -> str:
     if (
@@ -96,13 +58,13 @@ def parse_arguments(argv: Sequence[str]) -> argparse.Namespace:
         "--chromium-src",
         type=environment_path,
         default=default_chromium_src(),
-        help="Chromium src directory (default: CR_DIR or the platform default)",
+        help=CHROMIUM_SRC_HELP,
     )
     parser.add_argument(
         "--thorium-root",
         type=environment_path,
         default=default_thorium_root(),
-        help="Thorium checkout (default: THOR_DIR or this script's directory)",
+        help=THORIUM_ROOT_HELP,
     )
     parser.add_argument(
         "-C",
@@ -151,73 +113,6 @@ def parse_arguments(argv: Sequence[str]) -> argparse.Namespace:
         help="build all selected targets in one autoninja invocation",
     )
     return parser.parse_args(argv)
-
-
-def resolve_out_dir(chromium_src: Path, out_dir: Path) -> Path:
-    if not out_dir.is_absolute():
-        out_dir = chromium_src / out_dir
-    return out_dir.resolve()
-
-
-def find_tool(name: str) -> Path:
-    executable = shutil.which(name)
-    if not executable:
-        raise BuildError(
-            f"{name} was not found in PATH; add depot_tools to PATH first"
-        )
-    return Path(executable).resolve()
-
-
-def platform_command(executable: Path, arguments: Sequence[str]) -> list[str]:
-    if os.name == "nt" and executable.suffix.lower() in {".bat", ".cmd"}:
-        python_wrapper = executable.with_suffix(".py")
-        if not python_wrapper.is_file():
-            raise BuildError(
-                f"refusing to invoke batch wrapper without a Python companion: "
-                f"{executable}"
-            )
-        return [sys.executable, str(python_wrapper), *arguments]
-    return [str(executable), *arguments]
-
-
-def display_command(command: Sequence[str]) -> str:
-    if os.name == "nt":
-        return subprocess.list2cmdline(command)
-    return shlex.join(command)
-
-
-def read_gn_argument(
-    gn: Path, chromium_src: Path, out_dir: Path, name: str
-) -> str:
-    command = platform_command(
-        gn,
-        ["args", str(out_dir), f"--list={name}", "--short"],
-    )
-    try:
-        result = subprocess.run(
-            command,
-            check=True,
-            capture_output=True,
-            encoding="utf-8",
-            errors="replace",
-            cwd=chromium_src,
-        )
-    except subprocess.CalledProcessError as error:
-        details = (error.stderr or error.stdout or "").strip()
-        suffix = f": {details}" if details else ""
-        raise BuildError(f"could not read GN argument {name}{suffix}") from error
-    except OSError as error:
-        raise BuildError(f"could not run GN: {error}") from error
-
-    prefix = f"{name} = "
-    for line in result.stdout.splitlines():
-        stripped = line.strip()
-        if stripped.startswith(prefix):
-            value = stripped[len(prefix) :].strip()
-            if len(value) >= 2 and value[0] == value[-1] == '"':
-                return value[1:-1]
-            return value
-    raise BuildError(f"GN did not report a value for {name}")
 
 
 def validate_checkout(chromium_src: Path, thorium_root: Path, out_dir: Path) -> None:
@@ -386,9 +281,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         if arguments.dry_run:
             return 0
 
-        environment = os.environ.copy()
-        environment["NINJA_SUMMARIZE_BUILD"] = "1"
-        environment["NINJA_STATUS"] = NINJA_STATUS
+        environment = build_environment()
         for index, (_, command) in enumerate(build_steps, start=1):
             print(f"Starting build phase {index}/{phase_count}...")
             try:

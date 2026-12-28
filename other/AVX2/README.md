@@ -19,7 +19,7 @@ work. Thorium's supplied AVX2 release args use the stricter `avx2_fma` profile.
 Prepare the Chromium tree from the Thorium repository root with:
 
 ```shell
-python3 setup.py --avx2
+python3 setup.py
 ```
 
 `setup.py` does not install either GN args file. Copy or review the matching

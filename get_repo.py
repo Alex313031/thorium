@@ -17,7 +17,17 @@ import sys
 import time
 from typing import Sequence
 
-from trunk import CHROMIUM_NESTED_CHECKOUTS
+from chromium_sync import CHROMIUM_NESTED_CHECKOUTS
+
+from infra.paths import (
+    CHROMIUM_SRC_HELP,
+    DEPOT_TOOLS_HELP,
+    THORIUM_ROOT_HELP,
+    default_chromium_src,
+    default_depot_tools,
+    default_thorium_root,
+    environment_path,
+)
 
 
 DEPOT_TOOLS_URL = (
@@ -35,38 +45,6 @@ class BootstrapError(RuntimeError):
     """An expected repository bootstrap failure."""
 
 
-def environment_path(value: str) -> Path:
-    return Path(os.path.expandvars(value)).expanduser()
-
-
-def default_chromium_src() -> Path:
-    configured = os.environ.get("CR_DIR")
-    if configured:
-        return environment_path(configured)
-    if os.name == "nt":
-        return Path("C:/src/chromium/src")
-    return Path.home() / "chromium" / "src"
-
-
-def default_thorium_root() -> Path:
-    configured = os.environ.get("THOR_DIR")
-    if configured:
-        return environment_path(configured)
-    return Path.home() / "thorium"
-
-
-def default_depot_tools() -> Path:
-    configured = os.environ.get("DEPOT_TOOLS_DIR")
-    if configured:
-        return environment_path(configured)
-    gclient = shutil.which("gclient")
-    if gclient:
-        return Path(gclient).resolve().parent
-    if os.name == "nt":
-        return Path("C:/src/depot_tools")
-    return Path.home() / "depot_tools"
-
-
 def parse_args(argv: Sequence[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Download depot_tools, Thorium, Chromium, and prerequisites.",
@@ -80,24 +58,21 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
         type=environment_path,
         default=default_chromium_src(),
         metavar="PATH",
-        help="Chromium src directory (default: CR_DIR or the platform default)",
+        help=CHROMIUM_SRC_HELP,
     )
     parser.add_argument(
         "--thorium-root",
         type=environment_path,
         default=default_thorium_root(),
         metavar="PATH",
-        help="Thorium checkout (default: THOR_DIR or ~/thorium)",
+        help=THORIUM_ROOT_HELP,
     )
     parser.add_argument(
         "--depot-tools",
         type=environment_path,
         default=default_depot_tools(),
         metavar="PATH",
-        help=(
-            "depot_tools checkout (default: DEPOT_TOOLS_DIR, the gclient "
-            "location, or the platform default)"
-        ),
+        help=DEPOT_TOOLS_HELP,
     )
     parser.add_argument(
         "--no-history",

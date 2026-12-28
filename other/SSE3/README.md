@@ -14,7 +14,7 @@ low-baseline configurations also disable optional WebRTC AVX2 code.
 Prepare the Chromium tree with:
 
 ```shell
-python3 setup.py --sse3
+python3 setup.py
 ```
 
 `setup.py` does not install a GN args file. Review and use the file matching the

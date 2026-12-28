@@ -13,9 +13,9 @@ built rather than a version frozen in this document.
 - A case-sensitive-compatible Chromium checkout path without problematic
   spaces.
 
-The scripts default to `~/thorium`, `~/chromium/src`, and depot_tools found in
-`PATH` or `~/depot_tools`. Override them with `THOR_DIR`, `CR_DIR`, and
-`DEPOT_TOOLS_DIR`.
+The scripts use their own Thorium repository, `~/chromium/src`, and depot_tools
+found in `PATH` or `~/depot_tools`. Override them with `THOR_DIR`, `CR_DIR`, and
+`DEPOT_TOOLS_DIR`; see the shared [path rules](BUILDING.md#paths-and-environment).
 
 ## Prepare the checkout
 
@@ -24,13 +24,13 @@ git clone --recursive https://github.com/Alex313031/thorium.git ~/thorium
 cd ~/thorium
 python3 get_repo.py
 python3 version.py
-python3 setup.py --mac
+python3 setup.py
 ```
 
 Install Xcode and other macOS prerequisites before `get_repo.py`; that helper
 does not install them. `version.py` resets Chromium to Thorium's pinned tag and
-runs profile-download hooks. `setup.py --mac` applies the common and macOS
-Thorium overlays.
+runs profile-download hooks. `setup.py` applies Thorium's overlays, patches
+and translations for both macOS architectures.
 
 The Chromium solution's `.gclient` entry must contain
 `"checkout_pgo_profiles": True`. `get_repo.py` sets it automatically. Chromium
@@ -50,8 +50,8 @@ Use:
 - [`other/Mac/mac_ARM_args.gn`](../other/Mac/mac_ARM_args.gn) for Apple Silicon
   ARM64.
 
-For Linux x64 cross-builds targeting ARM64, `setup.py --mac` applies the required
-V8 configuration automatically. No additional V8 overrides are needed in the
+For Linux x64 cross-builds targeting ARM64, the common patch series includes
+the required V8 configuration. No additional V8 overrides are needed in the
 release or debug `args.gn`.
 
 Confirm the selected target before building:

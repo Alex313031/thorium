@@ -56,13 +56,12 @@ Then run the following commands from the Thorium checkout in this order:
 ```shell
 python3 version.py
 python3 setup.py --raspi  # Raspberry Pi ARM64
-# Or use: python3 setup.py --woa
-# Or use: python3 setup.py --android
+# For Windows ARM64 or Android, use: python3 setup.py
 ```
 
 `version.py` selects the Chromium revision and runs Chromium's hooks. Select
-the platform profile with `setup.py`; run `python3 setup.py --help` for all
-available profiles.
+the target platform and CPU in `args.gn`. Raspberry Pi additionally needs the
+`--raspi` setup flag for its source patches and Widevine files.
 
 The `--arm64` setup option is retained as an alias for `--raspi`; it does not
 select an arbitrary ARM64 platform.

@@ -76,7 +76,9 @@ python3 version.py
 python3 setup.py
 ```
 
-For Windows ARM64 or a SIMD variant, use the matching setup profile instead.
+Windows ARM64 and SIMD variants use the same setup, except that SSE2 builds
+require `--sse2`. Select the target CPU and SIMD profile in GN. Legacy Windows
+builds additionally require `--windows-legacy`.
 Then configure Chromium with the matching args file:
 
 ```shell

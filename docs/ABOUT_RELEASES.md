@@ -46,7 +46,7 @@ python3 check_simd.py --args-file /path/to/chromium/src/out/thorium/args.gn
 ```
 
 The GN configurations in [`other/AVX2`](../other/AVX2) use the stricter
-`avx2_fma` profile. `setup.py --avx2` prepares the source tree; the effective
+`avx2_fma` profile. `setup.py` prepares the source tree; the effective
 CPU profile and generated labels come from the build's GN configuration.
 A CPU with AVX2 but without FMA or F16C is therefore not compatible with a
 build using these supplied configurations.

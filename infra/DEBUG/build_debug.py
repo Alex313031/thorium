@@ -8,16 +8,36 @@ import argparse
 import os
 from pathlib import Path
 import platform
-import shlex
 import shutil
 import subprocess
 import sys
 import tempfile
 from typing import Sequence
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from infra.build_tools import (
+    BuildError as DebugBuildError,
+    BuildFailure,
+    build_environment,
+    display_command,
+    find_tool,
+    normalize_exit_status,
+    platform_command,
+    positive_integer,
+    read_gn_argument,
+    resolve_out_dir,
+)
+from infra.paths import (
+    CHROMIUM_SRC_HELP,
+    THORIUM_ROOT_HELP,
+    default_chromium_src,
+    default_thorium_root,
+    environment_path,
+)
+
 
 MINIMUM_PYTHON = (3, 11)
-NINJA_STATUS = "[%r processes, %f/%t @ %o/s | %e sec. ] "
 PACKAGE_NAME = "Thorium_UI_Debug_Shell"
 
 FULL_TARGETS = {
@@ -92,52 +112,8 @@ ICON_NAMES = (
 )
 
 
-class DebugBuildError(RuntimeError):
-    """An expected debug build or packaging failure."""
-
-
-class BuildFailure(DebugBuildError):
-    """A failed autoninja phase whose status should be preserved."""
-
-    def __init__(self, phase: int, phase_count: int, returncode: int) -> None:
-        super().__init__(
-            f"build phase {phase}/{phase_count} failed with exit code {returncode}"
-        )
-        self.returncode = returncode
-
-
 class PackageRollbackFailure(DebugBuildError):
     """A package installation failure that requires manual recovery."""
-
-
-def environment_path(value: str) -> Path:
-    return Path(os.path.expandvars(value)).expanduser()
-
-
-def default_chromium_src() -> Path:
-    configured = os.environ.get("CR_DIR")
-    if configured:
-        return environment_path(configured)
-    if os.name == "nt":
-        return Path("C:/src/chromium/src")
-    return Path.home() / "chromium" / "src"
-
-
-def default_thorium_root() -> Path:
-    configured = os.environ.get("THOR_DIR")
-    if configured:
-        return environment_path(configured)
-    return Path(__file__).resolve().parents[2]
-
-
-def positive_integer(value: str) -> int:
-    try:
-        number = int(value)
-    except ValueError as error:
-        raise argparse.ArgumentTypeError("must be an integer") from error
-    if number < 1:
-        raise argparse.ArgumentTypeError("must be greater than zero")
-    return number
 
 
 def parse_arguments(argv: Sequence[str]) -> argparse.Namespace:
@@ -159,14 +135,14 @@ def parse_arguments(argv: Sequence[str]) -> argparse.Namespace:
         type=environment_path,
         default=default_chromium_src(),
         metavar="PATH",
-        help="Chromium src directory (default: CR_DIR or the platform default)",
+        help=CHROMIUM_SRC_HELP,
     )
     parser.add_argument(
         "--thorium-root",
         type=environment_path,
         default=default_thorium_root(),
         metavar="PATH",
-        help="Thorium checkout (default: THOR_DIR or this repository)",
+        help=THORIUM_ROOT_HELP,
     )
     parser.add_argument(
         "-C",
@@ -204,74 +180,6 @@ def parse_arguments(argv: Sequence[str]) -> argparse.Namespace:
         help="validate and print build commands without building or packaging",
     )
     return parser.parse_args(argv)
-
-
-def resolve_out_dir(chromium_src: Path, out_dir: Path) -> Path:
-    if not out_dir.is_absolute():
-        out_dir = chromium_src / out_dir
-    return out_dir.resolve()
-
-
-def find_tool(name: str) -> Path:
-    executable = shutil.which(name)
-    if not executable:
-        raise DebugBuildError(
-            f"{name} was not found in PATH; add depot_tools to PATH first"
-        )
-    return Path(executable).resolve()
-
-
-def platform_command(executable: Path, arguments: Sequence[str]) -> list[str]:
-    if os.name == "nt" and executable.suffix.lower() in {".bat", ".cmd"}:
-        python_wrapper = executable.with_suffix(".py")
-        if not python_wrapper.is_file():
-            raise DebugBuildError(
-                "refusing to invoke a batch wrapper without its Python companion: "
-                f"{executable}"
-            )
-        return [sys.executable, str(python_wrapper), *arguments]
-    return [str(executable), *arguments]
-
-
-def display_command(command: Sequence[str]) -> str:
-    if os.name == "nt":
-        return subprocess.list2cmdline(command)
-    return shlex.join(command)
-
-
-def read_gn_argument(
-    gn: Path, chromium_src: Path, out_dir: Path, name: str
-) -> str:
-    command = platform_command(
-        gn,
-        ("args", str(out_dir), f"--list={name}", "--short"),
-    )
-    try:
-        result = subprocess.run(
-            command,
-            cwd=chromium_src,
-            check=True,
-            capture_output=True,
-            encoding="utf-8",
-            errors="replace",
-        )
-    except subprocess.CalledProcessError as error:
-        details = (error.stderr or error.stdout or "").strip()
-        suffix = f": {details}" if details else ""
-        raise DebugBuildError(f"could not read GN argument {name}{suffix}") from error
-    except OSError as error:
-        raise DebugBuildError(f"could not run GN: {error}") from error
-
-    prefix = f"{name} = "
-    for line in result.stdout.splitlines():
-        value = line.strip()
-        if not value.startswith(prefix):
-            continue
-        value = value[len(prefix) :].strip()
-        if len(value) >= 2 and value[0] == value[-1] == '"':
-            return value[1:-1]
-        return value
-    raise DebugBuildError(f"GN did not report a value for {name}")
 
 
 def validate_configuration(
@@ -321,12 +229,6 @@ def validate_configuration(
     return chromium_src, thorium_root, out_dir
 
 
-def normalize_exit_status(returncode: int) -> int:
-    if returncode < 0:
-        return 128 + abs(returncode)
-    return returncode
-
-
 def selected_targets(target_os: str, mode: str) -> tuple[str, ...]:
     return (FULL_TARGETS if mode == "full" else SHELL_TARGETS)[target_os]
 
@@ -342,11 +244,7 @@ def build_targets(
     dry_run: bool,
 ) -> None:
     phases = [list(targets)] if single_pass else [[target] for target in targets]
-    environment = None
-    if not dry_run:
-        environment = os.environ.copy()
-        environment["NINJA_SUMMARIZE_BUILD"] = "1"
-        environment.setdefault("NINJA_STATUS", NINJA_STATUS)
+    environment = None if dry_run else build_environment()
     relative_out = os.path.relpath(out_dir, chromium_src)
 
     for phase, phase_targets in enumerate(phases, start=1):

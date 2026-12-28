@@ -14,7 +14,16 @@ import subprocess
 import sys
 import tempfile
 
-import apply_series
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from infra.paths import (
+    CHROMIUM_SRC_HELP,
+    THORIUM_ROOT_HELP,
+    default_chromium_src,
+    default_thorium_root,
+    environment_path,
+)
+from patch_scripts.series import apply_series
 
 
 def run_git(
@@ -112,24 +121,24 @@ def refresh_allowed(
 
 
 def main(argv: list[str]) -> int:
-    default_root = apply_series.default_thorium_root()
+    default_root = default_thorium_root()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--thorium-root",
-        type=Path,
+        type=environment_path,
         default=default_root,
-        help="Thorium repository root. Defaults to THOR_DIR or this repository.",
+        help=THORIUM_ROOT_HELP,
     )
     parser.add_argument(
         "--source-tree",
-        type=Path,
+        type=environment_path,
         default=None,
-        help="Chromium source tree. Defaults match apply_series.py.",
+        help=CHROMIUM_SRC_HELP,
     )
     parser.add_argument(
         "--series",
-        type=Path,
-        default=default_root / "patch_scripts" / "series" / "series",
+        type=environment_path,
+        default=Path("patch_scripts/series/series"),
     )
     parser.add_argument(
         "--condition",
@@ -156,17 +165,23 @@ def main(argv: list[str]) -> int:
         parser.error("--all-conditions cannot be combined with --write")
 
     thorium_root = args.thorium_root.resolve()
-    source_tree = (args.source_tree or apply_series.default_source_tree()).resolve()
+    source_tree = (args.source_tree or default_chromium_src()).resolve()
     series_path = args.series if args.series.is_absolute() else thorium_root / args.series
 
-    all_entries = apply_series.parse_series(series_path)
+    requested_condition = args.condition[0].lower() if args.condition else None
+    try:
+        all_entries = apply_series.parse_series(series_path)
+        apply_series.validate_conditions(
+            all_entries, {requested_condition} if requested_condition is not None else set()
+        )
+    except (OSError, ValueError) as exc:
+        parser.error(str(exc))
     unlisted = sorted(other_patch_paths(thorium_root) - listed_patch_paths(all_entries))
     if unlisted:
         for patch_path in unlisted:
             print(f"error: patch is not listed in series: {patch_path}", file=sys.stderr)
         return 2
 
-    requested_condition = args.condition[0].lower() if args.condition else None
     if args.all_conditions:
         entries = all_entries
     elif requested_condition is not None:

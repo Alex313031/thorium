@@ -13,25 +13,18 @@ import stat
 import sys
 from typing import Sequence
 
+from infra.paths import (
+    CHROMIUM_SRC_HELP,
+    default_chromium_src,
+    environment_path,
+)
+
 
 EXIT_FAILURE = 111
 
 
 class CleanError(RuntimeError):
     """An expected build cleanup failure."""
-
-
-def environment_path(value: str) -> Path:
-    return Path(os.path.expandvars(value)).expanduser()
-
-
-def default_chromium_src() -> Path:
-    configured = os.environ.get("CR_DIR")
-    if configured:
-        return environment_path(configured)
-    if os.name == "nt":
-        return Path("C:/src/chromium/src")
-    return Path.home() / "chromium" / "src"
 
 
 def parse_args(argv: Sequence[str]) -> argparse.Namespace:
@@ -46,7 +39,7 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
         type=environment_path,
         default=default_chromium_src(),
         metavar="PATH",
-        help="Chromium src directory (default: CR_DIR or the platform default)",
+        help=CHROMIUM_SRC_HELP,
     )
     parser.add_argument(
         "--dry-run",

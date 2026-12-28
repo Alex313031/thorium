@@ -29,7 +29,17 @@ from chromium_sync import (
 )
 # The pinned Chromium revision lives in version.py, which stays the single
 # file to edit when bumping Thorium to a new Chromium release.
-from version import THORIUM_VERSION, default_thorium_root
+from version import THORIUM_VERSION
+
+from infra.paths import (
+    CHROMIUM_SRC_HELP,
+    DEPOT_TOOLS_HELP,
+    THORIUM_ROOT_HELP,
+    default_chromium_src,
+    default_depot_tools,
+    default_thorium_root,
+    environment_path,
+)
 
 
 EXIT_FAILURE = 111
@@ -38,31 +48,6 @@ DEFAULT_TRUNK_REVISION = "main"
 
 class TrunkError(RuntimeError):
     """An expected synchronization failure."""
-
-
-def environment_path(value: str) -> Path:
-    return Path(os.path.expandvars(value)).expanduser()
-
-
-def default_chromium_src() -> Path:
-    configured = os.environ.get("CR_DIR")
-    if configured:
-        return environment_path(configured)
-    if os.name == "nt":
-        return Path("C:/src/chromium/src")
-    return Path.home() / "chromium" / "src"
-
-
-def default_depot_tools() -> Path:
-    configured = os.environ.get("DEPOT_TOOLS_DIR")
-    if configured:
-        return environment_path(configured)
-    gclient = shutil.which("gclient")
-    if gclient:
-        return Path(gclient).resolve().parent
-    if os.name == "nt":
-        return Path("C:/src/depot_tools")
-    return Path.home() / "depot_tools"
 
 
 def parse_args(argv: Sequence[str]) -> argparse.Namespace:
@@ -113,24 +98,21 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
         type=environment_path,
         default=default_chromium_src(),
         metavar="PATH",
-        help="Chromium src directory (default: CR_DIR or the platform default)",
+        help=CHROMIUM_SRC_HELP,
     )
     parser.add_argument(
         "--thorium-root",
         type=environment_path,
         default=default_thorium_root(),
         metavar="PATH",
-        help="Thorium repository root (default: THOR_DIR or this script's directory)",
+        help=THORIUM_ROOT_HELP,
     )
     parser.add_argument(
         "--depot-tools",
         type=environment_path,
         default=default_depot_tools(),
         metavar="PATH",
-        help=(
-            "depot_tools directory (default: DEPOT_TOOLS_DIR, the gclient "
-            "location, or the platform default)"
-        ),
+        help=DEPOT_TOOLS_HELP,
     )
     return parser.parse_args(argv)
 

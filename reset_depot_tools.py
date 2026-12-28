@@ -20,6 +20,8 @@ import subprocess
 import sys
 import time
 
+from infra.paths import DEPOT_TOOLS_HELP, default_depot_tools, environment_path
+
 
 DEPOT_TOOLS_URL = (
     "https://chromium.googlesource.com/chromium/tools/depot_tools.git"
@@ -28,24 +30,6 @@ DEPOT_TOOLS_URL = (
 
 class ResetError(RuntimeError):
     """An expected depot_tools reset failure."""
-
-
-def environment_path(value: str) -> Path:
-    return Path(os.path.expandvars(value)).expanduser()
-
-
-def default_depot_tools() -> Path:
-    configured = os.environ.get("DEPOT_TOOLS_DIR")
-    if configured:
-        return environment_path(configured)
-
-    gclient = shutil.which("gclient")
-    if gclient:
-        return Path(gclient).resolve().parent
-
-    if os.name == "nt":
-        return Path("C:/src/depot_tools")
-    return Path.home() / "depot_tools"
 
 
 def parse_args() -> argparse.Namespace:
@@ -60,10 +44,7 @@ def parse_args() -> argparse.Namespace:
         "--depot-tools",
         type=environment_path,
         default=default_depot_tools(),
-        help=(
-            "depot_tools directory (default: DEPOT_TOOLS_DIR, the gclient "
-            "location, or the platform default)"
-        ),
+        help=DEPOT_TOOLS_HELP,
     )
     parser.add_argument(
         "--dry-run",
