@@ -182,6 +182,7 @@ other/add-quick-extension-toggle-menu.patch
 other/fix-extensions-menu-scrollbar.patch
 other/enable-android-devtools-frontend.patch
 other/android-extensions-opt-in-ui.patch
+other/fix-android-ntp-startup-hang.patch
 other/developer-crx-installation.patch
 
 # 90 - Windows GDI text rendering and native font fallbacks (default off).

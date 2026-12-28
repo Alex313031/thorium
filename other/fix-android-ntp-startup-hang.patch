@@ -1,0 +1,188 @@
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java b/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
+index 6e9659d02bb89..7bf158e6fe1f4 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
+@@ -383,7 +383,6 @@ import org.chromium.chrome.browser.ui.vertical_tabs.VerticalTabUtils.LayoutSwitc
+ import org.chromium.chrome.browser.url_constants.ExtensionsUrlOverrideRegistry;
+ import org.chromium.chrome.browser.url_constants.UrlConstantResolver;
+ import org.chromium.chrome.browser.url_constants.UrlConstantResolverFactory;
+-import org.chromium.chrome.browser.url_constants.UrlOverrideUtils;
+ import org.chromium.chrome.browser.usage_stats.UsageStatsService;
+ import org.chromium.chrome.browser.util.BrowserUiUtils;
+ import org.chromium.chrome.browser.util.ChromeAccessibilityUtil;
+@@ -2844,26 +2843,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+             // If initial tab creation is pending, this will instead be handled when we create the
+             // initial tab in #createInitialTab.
+             if (!mPendingInitialTabCreation) {
+-                Tab currentTab = getActivityTab();
+-                boolean isTabNtp = isTabRegularNtp(currentTab);
+-                boolean isTabWebUiNtp = UrlOverrideUtils.isWebUiNtpOverrideEnabled();
+-                assumeNonNull(currentTab);
+-                if (isTabNtp && !currentTab.isNativePage() && !isTabWebUiNtp) {
+-                    // This will be a NTP, but the native page hasn't been created yet. Need to wait
+-                    // for this to be created before allowing the toolbar to draw. The WebUI NTP is
+-                    // not a native Tab, so we don't wait for it to be created, otherwise it hangs
+-                    // the rendering thread.
+-                    currentTab.addObserver(
+-                            new TabObserver() {
+-                                @Override
+-                                public void onContentChanged(Tab tab) {
+-                                    tab.removeObserver(this);
+-                                    mAppLaunchDrawBlocker.onActiveTabAvailable();
+-                                }
+-                            });
+-                } else {
+-                    mAppLaunchDrawBlocker.onActiveTabAvailable();
+-                }
++                mAppLaunchDrawBlocker.onActiveTabRestored(getActivityTab());
+ 
+                 // During Activity recreation, delay unblocking pre-draw until the native
+                 // compositor swaps the first frame to avoid a blank page flash.
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/native_page/NativePageFactory.java b/chrome/android/java/src/org/chromium/chrome/browser/native_page/NativePageFactory.java
+index d191ff6706f1b..11d0edd7affd0 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/native_page/NativePageFactory.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/native_page/NativePageFactory.java
+@@ -8,9 +8,7 @@ import static org.chromium.build.NullUtil.assumeNonNull;
+ import static org.chromium.chrome.browser.url_constants.UrlOverrideUtils.isBookmarksPageOverrideEnabled;
+ import static org.chromium.chrome.browser.url_constants.UrlOverrideUtils.isHistoryPageOverrideEnabled;
+ import static org.chromium.chrome.browser.url_constants.UrlOverrideUtils.isIncognitoBookmarksPageOverrideEnabled;
+-import static org.chromium.chrome.browser.url_constants.UrlOverrideUtils.isIncognitoNtpOverrideEnabled;
+-import static org.chromium.chrome.browser.url_constants.UrlOverrideUtils.isNtpOverrideEnabled;
+-import static org.chromium.chrome.browser.url_constants.UrlOverrideUtils.isWebUiNtpOverrideEnabled;
++import static org.chromium.chrome.browser.url_constants.UrlOverrideUtils.isNativeNtpUrl;
+ 
+ import android.app.Activity;
+ import android.content.Context;
+@@ -593,10 +591,7 @@ public class NativePageFactory {
+ 
+         String host = url.getHost();
+         return switch (host) {
+-            case UrlConstants.NTP_HOST ->
+-                    isIncognito
+-                            ? isIncognitoNtpOverrideEnabled()
+-                            : (isNtpOverrideEnabled() || isWebUiNtpOverrideEnabled());
++            case UrlConstants.NTP_HOST -> !isNativeNtpUrl(url, isIncognito);
+             case UrlConstants.BOOKMARKS_HOST ->
+                     isIncognito
+                             ? isIncognitoBookmarksPageOverrideEnabled()
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ui/AppLaunchDrawBlocker.java b/chrome/android/java/src/org/chromium/chrome/browser/ui/AppLaunchDrawBlocker.java
+index 3181ee8150f09..c27588095252a 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/ui/AppLaunchDrawBlocker.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/ui/AppLaunchDrawBlocker.java
+@@ -16,6 +16,7 @@ import org.chromium.base.ThreadUtils;
+ import org.chromium.base.metrics.RecordHistogram;
+ import org.chromium.base.supplier.MonotonicObservableSupplier;
+ import org.chromium.build.annotations.NullMarked;
++import org.chromium.build.annotations.Nullable;
+ import org.chromium.chrome.browser.IntentHandler;
+ import org.chromium.chrome.browser.homepage.HomepageManager;
+ import org.chromium.chrome.browser.incognito.IncognitoTabLauncher;
+@@ -28,8 +29,11 @@ import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
+ import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+ import org.chromium.chrome.browser.profiles.Profile;
+ import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
++import org.chromium.chrome.browser.tab.Tab;
++import org.chromium.chrome.browser.tab.TabObserver;
+ import org.chromium.chrome.browser.tabmodel.TabPersistentStore.ActiveTabState;
+ import org.chromium.chrome.browser.tabmodel.TabPersistentStoreImpl;
++import org.chromium.chrome.browser.url_constants.UrlOverrideUtils;
+ import org.chromium.components.embedder_support.util.UrlUtilities;
+ 
+ import java.util.ArrayList;
+@@ -79,6 +83,15 @@ public class AppLaunchDrawBlocker {
+      */
+     private boolean mBlockDrawForInitialTab;
+ 
++    private @Nullable Tab mPendingNativePageTab;
++    private final TabObserver mPendingNativePageObserver =
++            new TabObserver() {
++                @Override
++                public void onContentChanged(Tab tab) {
++                    onActiveTabAvailable();
++                }
++            };
++
+     /** Whether View pre-draw is currently blocked during Activity recreation. */
+     private boolean mBlockDrawForRecreation;
+ 
+@@ -173,6 +186,7 @@ public class AppLaunchDrawBlocker {
+ 
+     /** Unregister lifecycle observers. */
+     public void destroy() {
++        stopObservingPendingNativePage();
+         // This class is per-Activity, but the OnPreDrawListeners that ViewDrawBlocker adds for it
+         // live on the window's ViewTreeObserver. When the Activity is recreated and its window is
+         // preserved for the next instance, a listener whose flag is still set outlives this
+@@ -193,8 +207,35 @@ public class AppLaunchDrawBlocker {
+         mIncognitoRestoreAppLaunchDrawBlocker.destroy();
+     }
+ 
++    /**
++     * Resolves the initial draw block after restoring and selecting the active tab.
++     *
++     * <p>Wait only for an actual native NTP that has not been created yet. A web-based NTP can
++     * already have sent onContentChanged() while its WebContents was restored, before this method
++     * is called. Its subsequent page load need not send another content-change notification.
++     */
++    public void onActiveTabRestored(@Nullable Tab tab) {
++        stopObservingPendingNativePage();
++        if (tab != null
++                && !tab.isIncognito()
++                && !tab.isNativePage()
++                && UrlOverrideUtils.isNativeNtpUrl(tab.getUrl(), /* isIncognito= */ false)) {
++            mPendingNativePageTab = tab;
++            tab.addObserver(mPendingNativePageObserver);
++        } else {
++            onActiveTabAvailable();
++        }
++    }
++
++    private void stopObservingPendingNativePage() {
++        if (mPendingNativePageTab == null) return;
++        mPendingNativePageTab.removeObserver(mPendingNativePageObserver);
++        mPendingNativePageTab = null;
++    }
++
+     /** Should be called when the initial tab is available. */
+     public void onActiveTabAvailable() {
++        stopObservingPendingNativePage();
+         mBlockDrawForInitialTab = false;
+         RecordHistogram.recordTimesHistogram(
+                 "Android.AppLaunchDrawBlocker.ActiveTabAvailable", uptimeMillis() - mStartTime);
+diff --git a/chrome/browser/url_constants/android/java/src/org/chromium/chrome/browser/url_constants/UrlOverrideUtils.java b/chrome/browser/url_constants/android/java/src/org/chromium/chrome/browser/url_constants/UrlOverrideUtils.java
+index 6a76fe2198f42..0f77964524902 100644
+--- a/chrome/browser/url_constants/android/java/src/org/chromium/chrome/browser/url_constants/UrlOverrideUtils.java
++++ b/chrome/browser/url_constants/android/java/src/org/chromium/chrome/browser/url_constants/UrlOverrideUtils.java
+@@ -9,6 +9,8 @@ import org.chromium.build.annotations.NullMarked;
+ import org.chromium.chrome.browser.flags.ChromeFeatureList;
+ import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
+ import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
++import org.chromium.components.embedder_support.util.UrlConstants;
++import org.chromium.url.GURL;
+ 
+ /**
+  * Contains various predicates for whether a given URL is overridden. Hides various registries
+@@ -16,6 +18,23 @@ import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+  */
+ @NullMarked
+ public class UrlOverrideUtils {
++    /**
++     * Returns whether this URL should create a native New Tab Page in the given mode.
++     *
++     * <p>Explicit chrome-native://newtab/ URLs are never overridden. chrome://newtab/ can instead
++     * use an extension, policy URL or WebUI page; those pages must not wait for a NativePage to be
++     * created during startup. Other NTP URLs, such as chrome://new-tab-page/, are also non-native.
++     */
++    public static boolean isNativeNtpUrl(GURL url, boolean isIncognito) {
++        if (!url.isValid() || !UrlConstants.NTP_HOST.equals(url.getHost())) return false;
++        if (UrlConstants.CHROME_NATIVE_SCHEME.equals(url.getScheme())) return true;
++        if (!UrlConstants.CHROME_SCHEME.equals(url.getScheme())) return false;
++
++        return isIncognito
++                ? !isIncognitoNtpOverrideEnabled()
++                : !isNtpOverrideEnabled() && !isWebUiNtpOverrideEnabled();
++    }
++
+     /** Returns true if the NTP is overridden. */
+     public static boolean isNtpOverrideEnabled() {
+         return ExtensionsUrlOverrideRegistry.getNtpOverrideEnabled()
