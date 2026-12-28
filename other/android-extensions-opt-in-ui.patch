@@ -164,10 +164,10 @@ index 0000000000000..a891d606fa8da
 +}
 diff --git a/chrome/browser/resources/extensions/app.ts b/chrome/browser/resources/extensions/app.ts
 new file mode 100644
-index 0000000000000..390a71c48e21a
+index 0000000000000..bf28d0731a48b
 --- /dev/null
 +++ b/chrome/browser/resources/extensions/app.ts
-@@ -0,0 +1,69 @@
+@@ -0,0 +1,63 @@
 +// Copyright 2026 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -195,15 +195,9 @@ index 0000000000000..390a71c48e21a
 +    return getHtml.bind(this)();
 +  }
 +
-+  static override get properties() {
-+    return {
-+      androidExtensionsDisabled_: {type: Boolean, attribute: false},
-+    };
-+  }
-+
 +  // The feature state is fixed for this page load and requires a relaunch to
 +  // change. Do not expose it as a mutable DOM attribute.
-+  protected accessor androidExtensionsDisabled_: boolean =
++  protected readonly androidExtensionsDisabled_: boolean =
 +      loadTimeData.getBoolean('androidExtensionsDisabled');
 +
 +  override connectedCallback() {

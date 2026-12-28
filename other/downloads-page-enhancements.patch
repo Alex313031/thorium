@@ -25,16 +25,25 @@ index 71ae0c1a7626d..e785d05249cd8 100644
    margin-inline-start: 12px;
    margin-inline-end: 12px;
 diff --git a/chrome/browser/resources/downloads/item.html.ts b/chrome/browser/resources/downloads/item.html.ts
-index f06e438b416df..f46ae88c400b0 100644
+index f06e438b416df..c4ea5c84e951b 100644
 --- a/chrome/browser/resources/downloads/item.html.ts
 +++ b/chrome/browser/resources/downloads/item.html.ts
+@@ -2,7 +2,7 @@
+ // Use of this source code is governed by a BSD-style license that can be
+ // found in the LICENSE file.
+ 
+-import {html} from '//resources/lit/v3_0/lit.rollup.js';
++import {html, nothing} from '//resources/lit/v3_0/lit.rollup.js';
+ 
+ import type {DownloadsItemElement} from './item.js';
+ 
 @@ -45,6 +45,11 @@ export function getHtml(this: DownloadsItemElement) {
          <div id="initiator-origin">
            ${this.computeInitiatorOriginText_()}
          </div>
 +        ${this.showFullDownloadUrls_ ? html`
-+          <a id="url" target="_blank"
-+            @click="${this.onUrlClick_}" focus-row-control
++          <a id="url" target="_blank" rel="noopener"
++            href="${this.computeDownloadUrl_() || nothing}" focus-row-control
 +            focus-type="url">${this.data?.url || ''}</a>
 +        ` : ''}
        </div>
@@ -50,26 +59,42 @@ index f06e438b416df..f46ae88c400b0 100644
              aria-haspopup="menu" focus-row-control
              focus-type="actionMenuButton">
 diff --git a/chrome/browser/resources/downloads/item.ts b/chrome/browser/resources/downloads/item.ts
-index 42e0e8f76f86d..e7900b515a8c8 100644
+index 42e0e8f76f86d..142be902f6b75 100644
 --- a/chrome/browser/resources/downloads/item.ts
 +++ b/chrome/browser/resources/downloads/item.ts
-@@ -78,6 +78,7 @@ export class DownloadsItemElement extends DownloadsItemElementBase {
- 
-   static override get properties() {
-     return {
-+      showFullDownloadUrls_: {type: Boolean},
-       data: {type: Object},
-       completelyOnDisk_: {type: Boolean},
-       shouldLinkFilename_: {type: Boolean},
-@@ -120,6 +121,8 @@ export class DownloadsItemElement extends DownloadsItemElementBase {
+@@ -120,6 +120,8 @@ export class DownloadsItemElement extends DownloadsItemElementBase {
    protected accessor shouldLinkFilename_: boolean = true;
    protected readonly webuiRoundedIconsEnabled_: boolean =
        loadTimeData.getBoolean('webuiRoundedIconsEnabled');
-+  protected accessor showFullDownloadUrls_: boolean =
++  protected readonly showFullDownloadUrls_: boolean =
 +      loadTimeData.getBoolean('showFullDownloadUrls');
    override overrideCustomEquivalent: boolean = true;
  
    override willUpdate(changedProperties: PropertyValues<this>) {
+@@ -959,7 +961,7 @@ export class DownloadsItemElement extends DownloadsItemElementBase {
+     }
+   }
+ 
+-  protected computeShowActionMenu_(): boolean {
++  private computeShowActionMenu_(): boolean {
+     if (!this.data) {
+       return false;
+     }
+@@ -1049,6 +1051,14 @@ export class DownloadsItemElement extends DownloadsItemElementBase {
+     }
+   }
+ 
++  protected computeDownloadUrl_(): string {
++    // Match the file link's restrictions for non-normal download states.
++    if (this.displayType_ !== DisplayType.NORMAL) {
++      return '';
++    }
++    return this.data?.url || '';
++  }
++
+   protected computeInitiatorOriginText_(): string {
+     if (!this.data || this.data.displayInitiatorOrigin.length === 0) {
+       return '';
 diff --git a/chrome/browser/ui/ui_features.cc b/chrome/browser/ui/ui_features.cc
 index 48182028f38ae..d4353ef136923 100644
 --- a/chrome/browser/ui/ui_features.cc
