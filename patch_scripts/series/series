@@ -185,6 +185,9 @@ other/android-extensions-opt-in-ui.patch
 other/fix-android-ntp-startup-hang.patch
 other/developer-crx-installation.patch
 
+# 89 - Desktop container tabs, opt-in in settings.
+other/container-tabs.patch
+
 # 90 - Windows GDI text rendering and native font fallbacks (default off).
 third_party/skia: other/windows-gdi-font-rendering-skia.patch
 other/windows-gdi-font-rendering.patch

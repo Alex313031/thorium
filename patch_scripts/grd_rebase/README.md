@@ -42,12 +42,15 @@ The files in `config/` are reviewed inputs, not generated setup output:
   message ownership; used to prevent feature-patch strings from being handled
   by the overlay replacement workflow. Pass a non-default ownership file to
   `sync_grd_strings.py` with `--feature-message-ownership`.
-- `xtb_additions.tsv` contains 4680 reviewed translations across 407 XTB files.
-  56 owner/bundle/ID groups provide all 81 translations. Another 50 groups
+- `xtb_additions.tsv` contains 8244 translation entries across 407 XTB files.
+  100 owner/bundle/ID groups provide all 81 translations. Another 50 groups
   supply individual locales where an upstream translation is missing or its
-  wording needs correction. Other locales use normal ID migration. Chromium bundles
-  may use different locale aliases for the same language, such as `he` or
-  `iw` for Hebrew. Rows are grouped by the explicit `owner` column, then by
+  wording needs correction. Other locales use normal ID migration.
+  Container entries distinguish upstream translations, machine translations
+  and reviewed corrections in `source_path`. Context-specific GRIT meanings
+  keep container labels separate from unrelated printing and profile labels.
+  Chromium bundles may use different locale aliases for the same language,
+  such as `he` or `iw` for Hebrew. Rows are grouped by the explicit `owner` column, then by
   bundle, translation ID, and locale. An owner may be a feature patch path or
   a stable GRD rebase workflow identifier, such as
   `grd_rebase:branding:IDS_VERSION_UI_LICENSE`; translations produced by

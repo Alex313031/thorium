@@ -1,8 +1,8 @@
 diff --git a/chrome/browser/about_flags.cc b/chrome/browser/about_flags.cc
-index e1da0e3ddcc29..d8ea05c28ee99 100644
+index 92aecaf8d4e23..b202e00b71c8f 100644
 --- a/chrome/browser/about_flags.cc
 +++ b/chrome/browser/about_flags.cc
-@@ -8286,6 +8286,12 @@ const FeatureEntry kFeatureEntries[] = {
+@@ -8287,6 +8287,12 @@ const FeatureEntry kFeatureEntries[] = {
       flag_descriptions::kForceHighPerformanceGPUDescription, kOsWin,
       SINGLE_VALUE_TYPE(switches::kForceHighPerformanceGPU)},
  
@@ -37,10 +37,10 @@ index 8d24e9a11854f..83b5143262949 100644
        local_state->GetInteger(prefs::kDynamicCodeSettings) ==
            /*EnabledForBrowser=*/1) {
 diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/chrome_content_browser_client.cc
-index 727bbf32a5bc5..188d1ab7aedd3 100644
+index 2ee20fd945918..0da064c10deff 100644
 --- a/chrome/browser/chrome_content_browser_client.cc
 +++ b/chrome/browser/chrome_content_browser_client.cc
-@@ -5666,7 +5666,10 @@ bool ChromeContentBrowserClient::PreSpawnChild(
+@@ -5683,7 +5683,10 @@ bool ChromeContentBrowserClient::PreSpawnChild(
  
    switch (sandbox_type) {
      case sandbox::mojom::Sandbox::kRenderer:
@@ -53,7 +53,7 @@ index 727bbf32a5bc5..188d1ab7aedd3 100644
      case sandbox::mojom::Sandbox::kNetwork:
        enforce_code_integrity = base::FeatureList::IsEnabled(
 diff --git a/chrome/browser/flag-metadata.json b/chrome/browser/flag-metadata.json
-index 2bf69a9a6d235..7a6ee44983062 100644
+index 9a9a2c12ce9b8..08023451a12be 100644
 --- a/chrome/browser/flag-metadata.json
 +++ b/chrome/browser/flag-metadata.json
 @@ -5356,6 +5356,11 @@
@@ -173,10 +173,10 @@ index 99a9fda1bc8c3..0fcd492ae68a2 100644
    bool dynamic_code_can_be_disabled_ = false;
    // The sandbox policy extension captured on the UI thread at construction.
 diff --git a/content/public/browser/content_browser_client.h b/content/public/browser/content_browser_client.h
-index 2fa1be288622e..6d91b556eb206 100644
+index 1aefb881c44ac..c222978c4befe 100644
 --- a/content/public/browser/content_browser_client.h
 +++ b/content/public/browser/content_browser_client.h
-@@ -1688,6 +1688,9 @@ class CONTENT_EXPORT ContentBrowserClient {
+@@ -1698,6 +1698,9 @@ class CONTENT_EXPORT ContentBrowserClient {
    // Defines flags that can be passed to PreSpawnChild.
    enum ChildSpawnFlags {
      kChildSpawnFlagNone = 0,

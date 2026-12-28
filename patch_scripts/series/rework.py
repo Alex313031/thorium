@@ -67,7 +67,7 @@ LOCALE_RUNTIME_INPUTS = {
 
 LOCALE_INTEGRATION_INPUTS = {
     "base/win/legacy_locale.h": "c98e639e36aa4217dd38572bcaa6e04f72a800dddd43cb579031a8994b1cd589",
-    "chrome/browser/resources/settings/BUILD.gn": "9b159fefa3c600147f634949bf0396988ab069d6b712761df18190fd0f6fc5cf",
+    "chrome/browser/resources/settings/BUILD.gn": "dd3eb748fd769d4c4c2b53e45baf92f0289e6b4b23b81c5e793a33b9e50130e1",
     "chrome/browser/resources/settings/a11y_page/a11y_page.html.ts": "82280fde8cd4ddf1b605f201cd424b7796c94f00adaf752073403bfe0cd970d9",
     "chrome/browser/resources/settings/a11y_page/a11y_page.ts": "71842f68791ed06bb8cac652aee1be12cce1c0812c9b05ab3eab26c844ffedf9",
     "chrome/browser/resources/settings/a11y_page/a11y_page_index.html.ts": "541f304e8671cdc760eb8f0e7634d3b62a4b8797c1b00d96c7ed8ca1ed06f099",
