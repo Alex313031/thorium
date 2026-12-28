@@ -99,6 +99,7 @@ other/disable-middle-click-paste-with-autoscroll.patch
 other/views-menu-delay.patch
 other/new-tab-to-left-context-menu.patch
 other/status-bubble-instant-expand.patch
+other/fix-webui-bubble-focus-after-show.patch
 other/enable-sharing-hub-page-action.patch
 other/thorium-2024-ui-core.patch
 other/thorium-2024-menu-interactions.patch
