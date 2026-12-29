@@ -289,6 +289,10 @@ overlay-derived, or still need separate provenance review.
 
 Both patches derive from [bart-oski's pinned Chromium 157 patch](https://gist.githubusercontent.com/bart-oski/8ada98da488e2fdd64e9e7b79764668c/raw/74f698750e50c3c9585a87e70192d77e3f8346aa/barts-gdi-chrome-157.0.8103.15.patch), retaining its license notices. MacType must load into the drawing process; native fallbacks may still render some fonts. Enabling GDI removes win32k lockdown and the non-system-font restriction for non-PDF GDI renderers, relaxes their startup DLL signing, and disables browser dynamic-code blocking unless managed policy requires it. Delayed mitigations and token lowering remain.
 
+### 91 - New Tab Page search visibility.
+
+- [`ntp-search-visibility.patch`](../other/ntp-search-visibility.patch) — Adds a default-on logo and search box toggle to the built-in NTP's customization panel. Persists per profile, updates open tabs and panels, and preserves the background and shortcuts. Includes translations for all 81 mapped locales.
+
 ### 95 - Conditional / platform-specific overlays that are still active.
 
 - [`linux-widevine-cdm-locations.patch`](../other/linux-widevine-cdm-locations.patch) (condition: `raspi`)

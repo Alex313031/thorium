@@ -1,0 +1,681 @@
+diff --git a/chrome/app/generated_resources.grd b/chrome/app/generated_resources.grd
+index 104dd4473823f..45d6d31a89c43 100644
+--- a/chrome/app/generated_resources.grd
++++ b/chrome/app/generated_resources.grd
+@@ -7453,6 +7453,9 @@ Keep your key file in a safe place. You will need it to create new versions of y
+       <message name="IDS_NTP_CUSTOMIZE_SHOW_FOOTER_LABEL" desc="The label for the option to show footer in the customization menu on the New Tab Page">
+         Show footer on new tab page
+       </message>
++      <message name="IDS_NTP_CUSTOMIZE_SHOW_SEARCH_BOX_LABEL" desc="Toggle in the built-in New Tab Page customization side panel. Shows or hides both the search engine logo (including Doodles) and the search box in the page. Does not affect the address bar, background image or shortcuts.">
++        Show logo and search box
++      </message>
+       <message name="IDS_NTP_CUSTOMIZE_SHOW_SHORTCUTS_LABEL" desc="The label for the option to show shortcuts in the customization menu on the New Tab Page">
+         Show shortcuts
+       </message>
+diff --git a/chrome/browser/resources/new_tab_page/app.css b/chrome/browser/resources/new_tab_page/app.css
+index 60b3e6366a6dc..2bc14c4522d37 100644
+--- a/chrome/browser/resources/new_tab_page/app.css
++++ b/chrome/browser/resources/new_tab_page/app.css
+@@ -204,6 +204,10 @@ cr-most-visited {
+   z-index: 2;
+ }
+ 
++#searchboxContainer[hidden] {
++  display: none;
++}
++
+ #modules:not([hidden]) {
+   /* We use animation instead of transition to allow a fade-in out of
+      display: none. */
+diff --git a/chrome/browser/resources/new_tab_page/app.html b/chrome/browser/resources/new_tab_page/app.html
+index 349f1471a2e70..3d46638efff41 100644
+--- a/chrome/browser/resources/new_tab_page/app.html
++++ b/chrome/browser/resources/new_tab_page/app.html
+@@ -45,15 +45,18 @@ import {SubmitButtonIconType} from 'chrome://resources/cr_components/composebox/
+           be nicer to use Lit's conditional rendering. However, that breaks
+           StartupBrowserCreatorPickerNoParamsTest.ShowPickerWhenAlreadyLaunched on
+           the msan builder. See crbug.com/40743659. -->
+-      <ntp-logo id="logo" ?single-colored="${this.singleColoredLogo_}"
+-          .theme="${this.theme_}" ?hidden="${!this.logoEnabled_}">
+-      </ntp-logo>
++      ${this.searchBoxVisible_ ? html`
++        <ntp-logo id="logo" ?single-colored="${this.singleColoredLogo_}"
++            .theme="${this.theme_}" ?hidden="${!this.logoEnabled_}">
++        </ntp-logo>
++      ` : ''}
+       ${this.ntpRealboxNextEnabled_ ? html`
+         <div id="scrim"
+             @click="${this.onScrimClick_}"
+             ?hidden="${!this.showScrim_}"></div>
+       ` : ''}
+-      <div id="searchboxContainer"
++      <div id="searchboxContainer" ?hidden="${!this.searchBoxVisible_}"
++          ?inert="${!this.searchBoxVisible_}"
+           @focusin="${this.onSearchboxContainerFocusin_}"
+           @focusout="${this.onSearchboxContainerFocusout_}">
+         <ntp-searchbox id="searchbox" ?is-dark="${this.isThemeDark_()}"
+@@ -107,7 +110,8 @@ import {SubmitButtonIconType} from 'chrome://resources/cr_components/composebox/
+           </ntp-lens-upload-dialog>
+         ` : ''}
+       </div>
+-      ${this.lazyRender_ && this.ntpNextFeaturesEnabled_
++      ${this.searchBoxVisible_ && this.lazyRender_ &&
++      this.ntpNextFeaturesEnabled_
+       && this.isActionChipsVisible_ && this.composeboxEnabled ? html`
+         <ntp-action-chips
+             ?show-background="${this.showActionChipsBackground_()}"
+diff --git a/chrome/browser/resources/new_tab_page/app.ts b/chrome/browser/resources/new_tab_page/app.ts
+index 3c29336b824fa..a2577064fbff7 100644
+--- a/chrome/browser/resources/new_tab_page/app.ts
++++ b/chrome/browser/resources/new_tab_page/app.ts
+@@ -253,6 +253,7 @@ export class AppElement extends AppElementBase {
+       singleColoredLogo_: {type: Boolean},
+ 
+       realboxShown_: {type: Boolean},
++      searchBoxVisible_: {type: Boolean},
+ 
+       /**
+        * Whether the composebox has been opened at least once.
+@@ -398,6 +399,8 @@ export class AppElement extends AppElementBase {
+   private accessor logoColor_: SkColor|null = null;
+   protected accessor singleColoredLogo_: boolean = false;
+   protected accessor realboxShown_: boolean = false;
++  protected accessor searchBoxVisible_: boolean =
++      loadTimeData.getBoolean('searchBoxVisible');
+   private accessor wasComposeboxOpened_: boolean = false;
+   protected accessor showLensUploadDialog_: boolean = false;
+   protected accessor showComposebox_: boolean = false;
+@@ -501,6 +504,7 @@ export class AppElement extends AppElementBase {
+   private setCustomizeChromeSidePanelVisibilityListener_: number|null = null;
+   private setWallpaperSearchButtonVisibilityListener_: number|null = null;
+   private footerVisibilityUpdatedListener_: number|null = null;
++  private searchBoxVisibilityUpdatedListener_: number|null = null;
+   private eventTracker_: EventTracker = new EventTracker();
+   private shouldPrintPerformance_: boolean = false;
+   private backgroundImageLoadStartEpoch_: number = 0;
+@@ -624,6 +628,11 @@ export class AppElement extends AppElementBase {
+               }
+             });
+ 
++    this.searchBoxVisibilityUpdatedListener_ =
++        this.callbackRouter_.searchBoxVisibilityUpdated.addListener(
++            this.onSearchBoxVisibilityUpdated_.bind(this));
++    this.pageHandler_.updateSearchBoxVisibility();
++
+     this.footerVisibilityUpdatedListener_ =
+         this.callbackRouter_.footerVisibilityUpdated.addListener(visible => {
+           this.isFooterVisible_ = visible;
+@@ -716,6 +725,8 @@ export class AppElement extends AppElementBase {
+     this.customizeButtonsCallbackRouter_.removeListener(
+         this.setCustomizeChromeSidePanelVisibilityListener_!);
+     this.callbackRouter_.removeListener(this.footerVisibilityUpdatedListener_!);
++    this.callbackRouter_.removeListener(
++        this.searchBoxVisibilityUpdatedListener_!);
+     if (this.setWidgetPlatformStateListenerId_) {
+       assert(this.widgetPlatformCallbackRouter_);
+       this.widgetPlatformCallbackRouter_.removeListener(
+@@ -962,10 +973,37 @@ export class AppElement extends AppElementBase {
+     return this.theme_ && this.theme_.backgroundImageAttributionUrl || '';
+   }
+ 
++  private onSearchBoxVisibilityUpdated_(visible: boolean) {
++    this.searchBoxVisible_ = visible;
++    if (visible) {
++      return;
++    }
++
++    // Close top-layer UI and release focus before hiding its anchors.
++    this.shadowRoot.querySelector<NtpSearchboxElement>('#searchbox')
++        ?.closeContextMenu();
++    this.shadowRoot.querySelector<NtpComposeboxElement>('#composebox')
++        ?.closeComposebox();
++    const activeElement = this.shadowRoot.activeElement;
++    if (activeElement instanceof HTMLElement &&
++        (activeElement.id === 'logo' ||
++         activeElement.closest('#searchboxContainer, #voiceSearchDialog') ||
++         activeElement.matches('ntp-voice-search-overlay'))) {
++      activeElement.blur();
++    }
++    this.showComposebox_ = false;
++    this.composeboxFocused_ = false;
++    this.containerFocused_ = false;
++    this.showLensUploadDialog_ = false;
++    this.showVoiceSearchOverlay_ = false;
++    this.hasVoiceSearchError = false;
++    this.voiceSearchListening_ = false;
++  }
++
+   private computeRealboxShown_(): boolean {
+     // Do not show the realbox if the upload dialog is showing.
+-    return !!this.theme_ && !this.showLensUploadDialog_ &&
+-        !this.showComposebox_;
++    return this.searchBoxVisible_ && !!this.theme_ &&
++        !this.showLensUploadDialog_ && !this.showComposebox_;
+   }
+ 
+   private computeModulesLoaded_(): boolean {
+@@ -1021,7 +1059,7 @@ export class AppElement extends AppElementBase {
+   }
+ 
+   protected onActionChipClick_(e: CustomEvent<ActionChipClickDetail>) {
+-    if (!this.composeboxEnabled) {
++    if (!this.searchBoxVisible_ || !this.composeboxEnabled) {
+       // Enforce Composebox availability at the receiver even if an event
+       // bypasses the Action Chips render gate.
+       return;
+@@ -1113,6 +1151,9 @@ export class AppElement extends AppElementBase {
+     // <ntp-composebox> may be defined in lazy_load.js, which may not have been
+     // loaded yet if the composebox is opened right after the NTP loads.
+     await WindowProxy.getInstance().ensureLazyLoaded();
++    if (!this.searchBoxVisible_) {
++      return;
++    }
+     if (!this.showComposebox_) {
+       this.showComposebox_ = true;
+       if (this.composeboxOutsideClickEnabled_) {
+@@ -1228,6 +1269,9 @@ export class AppElement extends AppElementBase {
+     // defined in lazy_load.js, which may not have been loaded yet if voice
+     // search is opened right after the NTP loads.
+     await WindowProxy.getInstance().ensureLazyLoaded();
++    if (!this.searchBoxVisible_) {
++      return;
++    }
+     this.voiceSearchActivatedByKeyboard_ = activatedByKeyboard;
+     this.showVoiceSearchOverlay_ = true;
+   }
+@@ -1253,6 +1297,9 @@ export class AppElement extends AppElementBase {
+     // <ntp-lens-upload-dialog> is defined in lazy_load.js, which may not have
+     // been loaded yet if Lens search is opened right after the NTP loads.
+     await WindowProxy.getInstance().ensureLazyLoaded();
++    if (!this.searchBoxVisible_) {
++      return;
++    }
+     this.showLensUploadDialog_ = true;
+   }
+ 
+@@ -1424,7 +1471,7 @@ export class AppElement extends AppElementBase {
+    * voice search.
+    */
+   private onWindowKeydown_(e: KeyboardEvent) {
+-    if (!this.isConnected) {
++    if (!this.isConnected || !this.searchBoxVisible_) {
+       return;
+     }
+     let ctrlKeyPressed = e.ctrlKey;
+diff --git a/chrome/browser/resources/new_tab_page/voice_search_overlay.ts b/chrome/browser/resources/new_tab_page/voice_search_overlay.ts
+index ac7918661a913..b1027f4700ca1 100644
+--- a/chrome/browser/resources/new_tab_page/voice_search_overlay.ts
++++ b/chrome/browser/resources/new_tab_page/voice_search_overlay.ts
+@@ -190,6 +190,7 @@ export class VoiceSearchOverlayElement extends VoiceSearchOverlayElementBase {
+   private voiceRecognition_: SpeechRecognition;
+   private error_: Error|null = null;
+   private timerId_: number|null = null;
++  private animationTimerId_: number|null = null;
+ 
+   constructor() {
+     super();
+@@ -215,6 +216,15 @@ export class VoiceSearchOverlayElement extends VoiceSearchOverlayElementBase {
+     this.start();
+   }
+ 
++  override disconnectedCallback() {
++    super.disconnectedCallback();
++    this.voiceRecognition_.abort();
++    WindowProxy.getInstance().clearTimeout(this.timerId_);
++    this.timerId_ = null;
++    WindowProxy.getInstance().clearTimeout(this.animationTimerId_);
++    this.animationTimerId_ = null;
++  }
++
+   private start() {
+     this.voiceRecognition_.start();
+     this.state_ = State.STARTED;
+@@ -295,17 +305,26 @@ export class VoiceSearchOverlayElement extends VoiceSearchOverlayElementBase {
+   }
+ 
+   private onAudioStart_() {
++    if (!this.isConnected) {
++      return;
++    }
+     this.resetIdleTimer_();
+     this.state_ = State.AUDIO_RECEIVED;
+   }
+ 
+   private onSpeechStart_() {
++    if (!this.isConnected) {
++      return;
++    }
+     this.resetIdleTimer_();
+     this.state_ = State.SPEECH_RECEIVED;
+     this.animateVolume_();
+   }
+ 
+   private onResult_(e: SpeechRecognitionEvent) {
++    if (!this.isConnected) {
++      return;
++    }
+     this.resetIdleTimer_();
+ 
+     switch (this.state_) {
+@@ -391,6 +410,9 @@ export class VoiceSearchOverlayElement extends VoiceSearchOverlayElementBase {
+   }
+ 
+   private onEnd_() {
++    if (!this.isConnected) {
++      return;
++    }
+     switch (this.state_) {
+       case State.STARTED:
+         this.onError_(Error.AUDIO_CAPTURE);
+@@ -414,6 +436,9 @@ export class VoiceSearchOverlayElement extends VoiceSearchOverlayElementBase {
+   }
+ 
+   private onError_(error: Error) {
++    if (!this.isConnected) {
++      return;
++    }
+     recordEnumeration('NewTabPage.VoiceErrors', error, Error.MAX_VALUE + 1);
+     recordEnumeration(
+         'VoiceSearch.Errors.NTP_REALBOX', error, Error.MAX_VALUE + 1);
+@@ -427,6 +452,9 @@ export class VoiceSearchOverlayElement extends VoiceSearchOverlayElementBase {
+   }
+ 
+   private animateVolume_() {
++    if (!this.isConnected) {
++      return;
++    }
+     this.micVolumeLevel_ = 0;
+     this.micVolumeDuration_ = VOLUME_ANIMATION_DURATION_MIN_MS;
+     if (this.state_ !== State.SPEECH_RECEIVED &&
+@@ -438,7 +466,7 @@ export class VoiceSearchOverlayElement extends VoiceSearchOverlayElementBase {
+         VOLUME_ANIMATION_DURATION_MIN_MS +
+         WindowProxy.getInstance().random() *
+             VOLUME_ANIMATION_DURATION_RANGE_MS);
+-    WindowProxy.getInstance().setTimeout(
++    this.animationTimerId_ = WindowProxy.getInstance().setTimeout(
+         this.animateVolume_.bind(this), this.micVolumeDuration_);
+   }
+ 
+diff --git a/chrome/browser/resources/side_panel/customize_chrome/app.css b/chrome/browser/resources/side_panel/customize_chrome/app.css
+index 7d84305c5889b..cd0cd1626d35e 100644
+--- a/chrome/browser/resources/side_panel/customize_chrome/app.css
++++ b/chrome/browser/resources/side_panel/customize_chrome/app.css
+@@ -59,6 +59,24 @@ sp-heading {
+       var(--customize-chrome-max-width) - 2 * var(--sp-body-padding));
+ }
+ 
++#searchVisibility {
++  align-items: center;
++  box-sizing: border-box;
++  cursor: pointer;
++  display: flex;
++  gap: 16px;
++  justify-content: space-between;
++  padding: var(--sp-card-padding);
++}
++
++#searchVisibility cr-toggle {
++  flex-shrink: 0;
++}
++
++#searchVisibility:hover {
++  background-color: var(--cr-hover-background-color);
++}
++
+ #toolbarButton {
+   border: none;
+   color: var(--cr-primary-text-color);
+diff --git a/chrome/browser/resources/side_panel/customize_chrome/app.html.ts b/chrome/browser/resources/side_panel/customize_chrome/app.html.ts
+index 68773b8a56d47..b7dab95373bc7 100644
+--- a/chrome/browser/resources/side_panel/customize_chrome/app.html.ts
++++ b/chrome/browser/resources/side_panel/customize_chrome/app.html.ts
+@@ -35,6 +35,15 @@ export function getHtml(this: AppElement) {
+       </cr-button>
+     ` : ''}
+     ${this.isSourceTabFirstPartyNtp_() ? html`
++      <hr class="sp-cards-separator">
++      <div id="searchVisibility" class="section sp-card"
++          @click="${this.onSearchBoxToggleClick_}">
++        <span id="searchVisibilityLabel">$i18n{showSearchBoxToggle}</span>
++        <cr-toggle aria-labelledby="searchVisibilityLabel"
++            ?checked="${this.searchBoxVisible_}"
++            @change="${this.onSearchBoxToggleChange_}">
++        </cr-toggle>
++      </div>
+       <hr class="sp-cards-separator">
+       <div id="shortcuts" class="section sp-card">
+         <sp-heading hide-back-button>
+diff --git a/chrome/browser/resources/side_panel/customize_chrome/app.ts b/chrome/browser/resources/side_panel/customize_chrome/app.ts
+index 9ec2ca049b633..0df48ec7fb8f4 100644
+--- a/chrome/browser/resources/side_panel/customize_chrome/app.ts
++++ b/chrome/browser/resources/side_panel/customize_chrome/app.ts
+@@ -8,6 +8,7 @@ import 'chrome://resources/cr_elements/cr_button/cr_button.js';
+ import 'chrome://resources/cr_elements/cr_chip/cr_chip.js';
+ import 'chrome://resources/cr_elements/cr_icon/cr_icon.js';
+ import 'chrome://resources/cr_elements/cr_page_selector/cr_page_selector.js';
++import 'chrome://resources/cr_elements/cr_toggle/cr_toggle.js';
+ import 'chrome://resources/cr_elements/icons.html.js';
+ import './appearance.js';
+ import './cards.js';
+@@ -82,6 +83,7 @@ export class AppElement extends AppElementBase {
+       newTabPageType_: {type: Number},
+       showEditTheme_: {type: Boolean},
+       showFooter_: {type: Boolean},
++      searchBoxVisible_: {type: Boolean},
+       showFooterForManagedBrowser_: {type: Boolean},
+     };
+   }
+@@ -101,6 +103,8 @@ export class AppElement extends AppElementBase {
+       NewTabPageType.kFirstPartyWebUI;
+   protected accessor showEditTheme_: boolean = true;
+   protected accessor showFooter_: boolean = false;
++  protected accessor searchBoxVisible_: boolean =
++      loadTimeData.getBoolean('searchBoxVisible');
+   private accessor showFooterForManagedBrowser_: boolean = false;
+   protected readonly toolbarCustomizationEnabled_: boolean =
+       loadTimeData.getBoolean('toolbarCustomizationEnabled');
+@@ -112,6 +116,10 @@ export class AppElement extends AppElementBase {
+     super.connectedCallback();
+ 
+     this.listenerIds_ = [
++      this.apiProxy_.callbackRouter.searchBoxVisibilityUpdated.addListener(
++          (visible: boolean) => {
++            this.searchBoxVisible_ = visible;
++          }),
+       this.apiProxy_.callbackRouter.scrollToSection.addListener(
+           this.onScrollToSection_.bind(this)),
+       this.apiProxy_.callbackRouter.attachedTabStateUpdated.addListener(
+@@ -123,6 +131,7 @@ export class AppElement extends AppElementBase {
+     ];
+ 
+     this.apiProxy_.handler.updateAttachedTabState();
++    this.apiProxy_.handler.updateSearchBoxVisibility();
+     this.apiProxy_.handler.updateFooterSettings();
+ 
+     // We wait for load because `scrollIntoView` above requires the page to be
+@@ -265,6 +274,19 @@ export class AppElement extends AppElementBase {
+     }
+   }
+ 
++  protected onSearchBoxToggleChange_(e: CustomEvent<boolean>) {
++    this.setSearchBoxVisible_(e.detail);
++  }
++
++  protected onSearchBoxToggleClick_() {
++    this.setSearchBoxVisible_(!this.searchBoxVisible_);
++  }
++
++  private setSearchBoxVisible_(visible: boolean) {
++    this.searchBoxVisible_ = visible;
++    this.apiProxy_.handler.setSearchBoxVisible(visible);
++  }
++
+   protected async onEditThemeClick_() {
+     this.page_ = CustomizeChromePage.CATEGORIES;
+     await this.updateComplete;
+diff --git a/chrome/browser/ui/webui/new_tab_page/core/ntp_load_time_data.cc b/chrome/browser/ui/webui/new_tab_page/core/ntp_load_time_data.cc
+index 6b14122a55ef1..04ac5a927b28b 100644
+--- a/chrome/browser/ui/webui/new_tab_page/core/ntp_load_time_data.cc
++++ b/chrome/browser/ui/webui/new_tab_page/core/ntp_load_time_data.cc
+@@ -221,6 +221,8 @@ base::DictValue BuildLoadTimeData(Profile* profile,
+   dict.Set("shortcutsEnabled",
+            base::FeatureList::IsEnabled(ntp_features::kNtpShortcuts));
+   dict.Set("logoEnabled", base::FeatureList::IsEnabled(ntp_features::kNtpLogo));
++  dict.Set("searchBoxVisible",
++           profile->GetPrefs()->GetBoolean(prefs::kNtpSearchBoxVisible));
+   dict.Set("animatedDoodlesEnabled",
+            base::FeatureList::IsEnabled(ntp_features::kNtpAnimatedDoodles));
+   dict.Set("doodleMuralsEnabled",
+diff --git a/chrome/browser/ui/webui/new_tab_page/new_tab_page.mojom b/chrome/browser/ui/webui/new_tab_page/new_tab_page.mojom
+index 48970e88ff48e..53e58d2479d42 100644
+--- a/chrome/browser/ui/webui/new_tab_page/new_tab_page.mojom
++++ b/chrome/browser/ui/webui/new_tab_page/new_tab_page.mojom
+@@ -204,6 +204,9 @@ interface PageHandler {
+   SetModulesDisabled(array<string> module_ids,
+                      bool disabled,
+                      bool is_user_action);
++  // Sends the current logo and search box visibility to the page.
++  UpdateSearchBoxVisibility();
++
+   // Triggers a call to |FooterVisibilityUpdated|.
+   UpdateFooterVisibility();
+   // Increments count of times the compose button was shown.
+@@ -248,6 +251,8 @@ interface PageHandler {
+ 
+ // WebUI-side handler for requests from the browser.
+ interface Page {
++  // Called when the logo and search box visibility changes.
++  SearchBoxVisibilityUpdated(bool visible);
+   // Sets the current theme.
+   SetTheme(Theme theme);
+   // Disables the modules in |ids|. If |all|, disables all modules and passes an
+diff --git a/chrome/browser/ui/webui/new_tab_page/new_tab_page_handler.cc b/chrome/browser/ui/webui/new_tab_page/new_tab_page_handler.cc
+index d4014302dcf95..cf1b030af2e12 100644
+--- a/chrome/browser/ui/webui/new_tab_page/new_tab_page_handler.cc
++++ b/chrome/browser/ui/webui/new_tab_page/new_tab_page_handler.cc
+@@ -510,6 +510,10 @@ NewTabPageHandler::NewTabPageHandler(
+   }
+ 
+   pref_change_registrar_.Init(profile_->GetPrefs());
++  pref_change_registrar_.Add(
++      prefs::kNtpSearchBoxVisible,
++      base::BindRepeating(&NewTabPageHandler::UpdateSearchBoxVisibility,
++                          base::Unretained(this)));
+   pref_change_registrar_.Add(
+       prefs::kNtpModulesVisible,
+       base::BindRepeating(&NewTabPageHandler::UpdateDisabledModules,
+@@ -583,6 +587,7 @@ void NewTabPageHandler::RegisterProfilePrefs(PrefRegistrySimple* registry) {
+   registry->RegisterListPref(prefs::kNtpHiddenModules);
+   registry->RegisterListPref(prefs::kNtpModulesOrder);
+   registry->RegisterBooleanPref(prefs::kNtpModulesVisible, true);
++  registry->RegisterBooleanPref(prefs::kNtpSearchBoxVisible, true);
+   registry->RegisterBooleanPref(prefs::kNtpToolChipsVisible, true);
+   registry->RegisterIntegerPref(prefs::kNtpCustomizeChromeButtonOpenCount, 0);
+   registry->RegisterDictionaryPref(prefs::kNtpModulesInteractedCountDict);
+@@ -649,6 +654,11 @@ void NewTabPageHandler::OnDismissModule(const std::string& module_id) {
+   MaybeLaunchInteractionSurvey(kDismissInteraction, module_id);
+ }
+ 
++void NewTabPageHandler::UpdateSearchBoxVisibility() {
++  page_->SearchBoxVisibilityUpdated(
++      profile_->GetPrefs()->GetBoolean(prefs::kNtpSearchBoxVisible));
++}
++
+ void NewTabPageHandler::SetModulesVisible(bool visible) {
+   DisableModuleAutoRemoval(profile_, ntp_modules::kAllModulesId);
+   profile_->GetPrefs()->SetBoolean(prefs::kNtpModulesVisible, visible);
+diff --git a/chrome/browser/ui/webui/new_tab_page/new_tab_page_handler.h b/chrome/browser/ui/webui/new_tab_page/new_tab_page_handler.h
+index 39edb10f382cb..a488a4b5c7f53 100644
+--- a/chrome/browser/ui/webui/new_tab_page/new_tab_page_handler.h
++++ b/chrome/browser/ui/webui/new_tab_page/new_tab_page_handler.h
+@@ -136,6 +136,7 @@ class NewTabPageHandler : public new_tab_page::mojom::PageHandler,
+   void GetMostVisitedSettings(GetMostVisitedSettingsCallback callback) override;
+   void GetDoodle(GetDoodleCallback callback) override;
+   void OnDismissModule(const std::string& module_id) override;
++  void UpdateSearchBoxVisibility() override;
+   void SetModulesVisible(bool visible) override;
+   void SetModulesDisabled(const std::vector<std::string>& module_ids,
+                           bool disabled,
+diff --git a/chrome/browser/ui/webui/new_tab_page/new_tab_page_handler_browsertest.cc b/chrome/browser/ui/webui/new_tab_page/new_tab_page_handler_browsertest.cc
+index cf4ede2b77fb6..698f4ed81d8f8 100644
+--- a/chrome/browser/ui/webui/new_tab_page/new_tab_page_handler_browsertest.cc
++++ b/chrome/browser/ui/webui/new_tab_page/new_tab_page_handler_browsertest.cc
+@@ -61,6 +61,8 @@ class MockPage : public new_tab_page::mojom::Page {
+ 
+   void FlushForTesting() { receiver_.FlushForTesting(); }
+ 
++  MOCK_METHOD(void, SearchBoxVisibilityUpdated, (bool), (override));
++
+   MOCK_METHOD(void, SetTheme, (new_tab_page::mojom::ThemePtr));
+   MOCK_METHOD(void,
+               SetDisabledModules,
+diff --git a/chrome/browser/ui/webui/new_tab_page/new_tab_page_handler_unittest.cc b/chrome/browser/ui/webui/new_tab_page/new_tab_page_handler_unittest.cc
+index 405a67f6369b4..e54821d0e8747 100644
+--- a/chrome/browser/ui/webui/new_tab_page/new_tab_page_handler_unittest.cc
++++ b/chrome/browser/ui/webui/new_tab_page/new_tab_page_handler_unittest.cc
+@@ -118,6 +118,8 @@ class MockPage : public new_tab_page::mojom::Page {
+ 
+   void FlushForTesting() { receiver_.FlushForTesting(); }
+ 
++  MOCK_METHOD(void, SearchBoxVisibilityUpdated, (bool), (override));
++
+   MOCK_METHOD(void, SetTheme, (new_tab_page::mojom::ThemePtr));
+   MOCK_METHOD(void,
+               SetDisabledModules,
+diff --git a/chrome/browser/ui/webui/side_panel/customize_chrome/customize_chrome.mojom b/chrome/browser/ui/webui/side_panel/customize_chrome/customize_chrome.mojom
+index 254b68dc62705..06fe0ca45c32a 100644
+--- a/chrome/browser/ui/webui/side_panel/customize_chrome/customize_chrome.mojom
++++ b/chrome/browser/ui/webui/side_panel/customize_chrome/customize_chrome.mojom
+@@ -222,6 +222,12 @@ interface CustomizeChromePageHandler {
+   // Triggers a call to |CustomizeChromePage.NtpManagedByNameUpdated()|.
+   UpdateNtpManagedByName();
+ 
++  // Sets whether the built-in NTP shows its logo and search box.
++  SetSearchBoxVisible(bool visible);
++
++  // Sends the current logo and search box visibility to the side panel.
++  UpdateSearchBoxVisibility();
++
+   // If |visible| the NTP footer will be shown.
+   SetFooterVisible(bool visible);
+ 
+@@ -231,6 +237,8 @@ interface CustomizeChromePageHandler {
+ 
+ // WebUI-side handler for requests from the browser.
+ interface CustomizeChromePage {
++  // Called when the logo and search box visibility changes.
++  SearchBoxVisibilityUpdated(bool visible);
+   // Sets available modules and their associated properties such as id, name,
+   // enabled status, visibility and managed state.
+   SetModulesSettings(array<ModuleSettings> modules_settings, bool managed,
+diff --git a/chrome/browser/ui/webui/side_panel/customize_chrome/customize_chrome_page_handler.cc b/chrome/browser/ui/webui/side_panel/customize_chrome/customize_chrome_page_handler.cc
+index 4eea19a40d105..9bf031a069726 100644
+--- a/chrome/browser/ui/webui/side_panel/customize_chrome/customize_chrome_page_handler.cc
++++ b/chrome/browser/ui/webui/side_panel/customize_chrome/customize_chrome_page_handler.cc
+@@ -143,6 +143,11 @@ CustomizeChromePageHandler::CustomizeChromePageHandler(
+   OnBrowserWindowInterfaceChanged();
+ 
+   pref_change_registrar_.Init(profile_->GetPrefs());
++  pref_change_registrar_.Add(
++      prefs::kNtpSearchBoxVisible,
++      base::BindRepeating(
++          &CustomizeChromePageHandler::UpdateSearchBoxVisibility,
++          base::Unretained(this)));
+   pref_change_registrar_.Add(
+       prefs::kNtpModulesVisible,
+       base::BindRepeating(&CustomizeChromePageHandler::UpdateModulesSettings,
+@@ -581,6 +586,10 @@ void CustomizeChromePageHandler::OnBrowserWindowInterfaceChanged() {
+ #endif
+ }
+ 
++void CustomizeChromePageHandler::SetSearchBoxVisible(bool visible) {
++  profile_->GetPrefs()->SetBoolean(prefs::kNtpSearchBoxVisible, visible);
++}
++
+ void CustomizeChromePageHandler::SetFooterVisible(bool visible) {
+   profile_->GetPrefs()->SetBoolean(prefs::kNtpFooterVisible, visible);
+ }
+@@ -616,6 +625,11 @@ void CustomizeChromePageHandler::UpdateFooterSettings() {
+ #endif
+ }
+ 
++void CustomizeChromePageHandler::UpdateSearchBoxVisibility() {
++  page_->SearchBoxVisibilityUpdated(
++      profile_->GetPrefs()->GetBoolean(prefs::kNtpSearchBoxVisible));
++}
++
+ void CustomizeChromePageHandler::SetModulesVisible(bool visible) {
+   DisableModuleAutoRemoval(profile_, ntp_modules::kAllModulesId);
+   profile_->GetPrefs()->SetBoolean(prefs::kNtpModulesVisible, visible);
+diff --git a/chrome/browser/ui/webui/side_panel/customize_chrome/customize_chrome_page_handler.h b/chrome/browser/ui/webui/side_panel/customize_chrome/customize_chrome_page_handler.h
+index 8749c06918921..7c301a49df0c9 100644
+--- a/chrome/browser/ui/webui/side_panel/customize_chrome/customize_chrome_page_handler.h
++++ b/chrome/browser/ui/webui/side_panel/customize_chrome/customize_chrome_page_handler.h
+@@ -150,8 +150,10 @@ class CustomizeChromePageHandler
+                               bool visible,
+                               bool personal_shortcuts_visible) override;
+   void UpdateMostVisitedSettings() override;
++  void SetSearchBoxVisible(bool visible) override;
+   void SetFooterVisible(bool visible) override;
+   void UpdateFooterSettings() override;
++  void UpdateSearchBoxVisibility() override;
+   void SetModulesVisible(bool visible) override;
+   void SetModuleDisabled(const std::string& module_id, bool disabled) override;
+   void UpdateModulesSettings() override;
+diff --git a/chrome/browser/ui/webui/side_panel/customize_chrome/customize_chrome_page_handler_android_unittest.cc b/chrome/browser/ui/webui/side_panel/customize_chrome/customize_chrome_page_handler_android_unittest.cc
+index 180575f780a27..06f72f2ca9be5 100644
+--- a/chrome/browser/ui/webui/side_panel/customize_chrome/customize_chrome_page_handler_android_unittest.cc
++++ b/chrome/browser/ui/webui/side_panel/customize_chrome/customize_chrome_page_handler_android_unittest.cc
+@@ -47,6 +47,8 @@ class MockPage : public side_panel::mojom::CustomizeChromePage {
+ 
+   void FlushForTesting() { receiver_.FlushForTesting(); }
+ 
++  MOCK_METHOD(void, SearchBoxVisibilityUpdated, (bool), (override));
++
+   MOCK_METHOD(void,
+               SetModulesSettings,
+               (std::vector<side_panel::mojom::ModuleSettingsPtr>, bool, bool),
+diff --git a/chrome/browser/ui/webui/side_panel/customize_chrome/customize_chrome_page_handler_unittest.cc b/chrome/browser/ui/webui/side_panel/customize_chrome/customize_chrome_page_handler_unittest.cc
+index b763e2d60561f..0184000259a6c 100644
+--- a/chrome/browser/ui/webui/side_panel/customize_chrome/customize_chrome_page_handler_unittest.cc
++++ b/chrome/browser/ui/webui/side_panel/customize_chrome/customize_chrome_page_handler_unittest.cc
+@@ -174,6 +174,8 @@ class MockPage : public side_panel::mojom::CustomizeChromePage {
+ 
+   void FlushForTesting() { receiver_.FlushForTesting(); }
+ 
++  MOCK_METHOD(void, SearchBoxVisibilityUpdated, (bool), (override));
++
+   MOCK_METHOD3(
+       SetModulesSettings,
+       void(std::vector<side_panel::mojom::ModuleSettingsPtr> modules_settings,
+diff --git a/chrome/browser/ui/webui/side_panel/customize_chrome/customize_chrome_ui.cc b/chrome/browser/ui/webui/side_panel/customize_chrome/customize_chrome_ui.cc
+index 5fd3ee1f9f0ff..1c46b774d4435 100644
+--- a/chrome/browser/ui/webui/side_panel/customize_chrome/customize_chrome_ui.cc
++++ b/chrome/browser/ui/webui/side_panel/customize_chrome/customize_chrome_ui.cc
+@@ -22,6 +22,7 @@
+ #include "chrome/browser/ui/webui/side_panel/customize_chrome/customize_chrome_page_handler.h"
+ #include "chrome/browser/ui/webui/side_panel/customize_chrome/customize_chrome_section.h"
+ #include "chrome/browser/ui/webui/theme_source.h"
++#include "chrome/common/pref_names.h"
+ #include "chrome/common/webui_url_constants.h"
+ #include "chrome/grit/branded_strings.h"
+ #include "chrome/grit/generated_resources.h"
+@@ -30,6 +31,7 @@
+ #include "chrome/grit/side_panel_shared_resources.h"
+ #include "chrome/grit/side_panel_shared_resources_map.h"
+ #include "components/ntp_tiles/features.h"
++#include "components/prefs/pref_service.h"
+ #include "components/search/ntp_features.h"
+ #include "components/strings/grit/components_strings.h"
+ #include "content/public/browser/render_frame_host.h"
+@@ -161,6 +163,7 @@ CustomizeChromeUI::CustomizeChromeUI(content::WebUI* web_ui)
+       {"shortcutsSuggested", IDS_NTP_CUSTOMIZE_MOST_VISITED_DESC},
+       {"enterpriseShortcutsCurated",
+        IDS_NTP_CUSTOMIZE_ENTERPRISE_SHORTCUTS_DESC},
++      {"showSearchBoxToggle", IDS_NTP_CUSTOMIZE_SHOW_SEARCH_BOX_LABEL},
+       {"showShortcutsToggle", IDS_NTP_CUSTOMIZE_SHOW_SHORTCUTS_LABEL},
+       {"showPersonalShortcutsToggle",
+        IDS_NTP_CUSTOMIZE_SHOW_PERSONAL_SHORTCUTS_LABEL},
+@@ -309,6 +312,8 @@ CustomizeChromeUI::CustomizeChromeUI(content::WebUI* web_ui)
+ 
+   source->AddBoolean("wallpaperSearchEnabled", wallpaper_search_enabled);
+   source->AddBoolean("toolbarCustomizationEnabled", !BUILDFLAG(IS_ANDROID));
++  source->AddBoolean("searchBoxVisible", profile_->GetPrefs()->GetBoolean(
++                                             prefs::kNtpSearchBoxVisible));
+   // Chrome Web Store themes are extension themes, which aren't supported on
+   // Android.
+   source->AddBoolean("chromeWebStoreThemesEnabled", !BUILDFLAG(IS_ANDROID));
+diff --git a/chrome/common/pref_names.h b/chrome/common/pref_names.h
+index 86920468b63b6..5970de66cc301 100644
+--- a/chrome/common/pref_names.h
++++ b/chrome/common/pref_names.h
+@@ -1596,6 +1596,9 @@ inline constexpr char kNtpMicrosoftFilesModuleRetryAfterTime[] =
+ inline constexpr char kNtpModulesOrder[] = "NewTabPage.ModulesOrder";
+ // Whether NTP modules are visible.
+ inline constexpr char kNtpModulesVisible[] = "NewTabPage.ModulesVisible";
++
++// Whether the built-in NTP shows its logo and search box.
++inline constexpr char kNtpSearchBoxVisible[] = "NewTabPage.SearchBoxVisible";
+ // Whether the AI action chips are visible in the NTP.
+ inline constexpr char kNtpToolChipsVisible[] = "NewTabPage.ToolChipsVisible";
+ // Dictionary of number of times a module has loaded.

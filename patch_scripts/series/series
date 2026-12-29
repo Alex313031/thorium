@@ -194,6 +194,9 @@ other/container-tabs.patch
 third_party/skia: other/windows-gdi-font-rendering-skia.patch
 other/windows-gdi-font-rendering.patch
 
+# 91 - Show or hide the built-in NTP logo and search box.
+other/ntp-search-visibility.patch
+
 # 95 - Conditional / platform-specific overlays that are still active.
 [raspi] other/linux-widevine-cdm-locations.patch
 [raspi] other/raspi-netflix-chromeos-ua.patch

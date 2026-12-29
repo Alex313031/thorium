@@ -45,6 +45,7 @@ Choose a build that matches your CPU. A binary compiled for an unsupported SIMD 
 - The desktop downloads page shows full URLs by default and includes a copy-link button. Disable `thorium://flags/#downloads-show-full-url` and relaunch to show only Chromium's source information.
 - On desktop, a submenu below the default text-search command searches selected text with other engines and active site searches from `thorium://settings/searchEngines`, without changing the default. Selections Chromium treats as URLs keep its "Go to" behavior.
 - Adds close confirmation, close-window-with-last-tab, background-mode, quiet-notification, custom New Tab Page, auto-dark-mode, theme, avatar-button, extension-menu, and tab-hover-card controls.
+- Adds a **Show logo and search box** toggle in the built-in New Tab Page's customization panel, preserving the background and shortcuts when turned off.
 
 #### Performance and Media
 

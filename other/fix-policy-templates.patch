@@ -23,6 +23,19 @@ index 855c26604f9c7..3d4c746701a2f 100644
    ]
  }
  
+diff --git a/components/policy/tools/generate_policy_source.py b/components/policy/tools/generate_policy_source.py
+index bae3831eaabaf..a0bab27051fcd 100755
+--- a/components/policy/tools/generate_policy_source.py
++++ b/components/policy/tools/generate_policy_source.py
+@@ -27,7 +27,7 @@ from xml.sax.saxutils import escape as xml_escape
+ 
+ CHROME_POLICY_KEY = 'SOFTWARE\\\\Policies\\\\Google\\\\Chrome'
+ CHROME_FOR_TESTING_POLICY_KEY = CHROME_POLICY_KEY + ' for Testing'
+-CHROMIUM_POLICY_KEY = 'SOFTWARE\\\\Policies\\\\Chromium'
++CHROMIUM_POLICY_KEY = 'SOFTWARE\\\\Policies\\\\Thorium'
+ PLATFORM_STRINGS = {
+   'chrome_frame': ['win'],
+   'chrome_os': ['chrome_os'],
 diff --git a/components/policy/tools/template_writers/writer_configuration.py b/components/policy/tools/template_writers/writer_configuration.py
 index 4a4dc51a09cca..e1943a2b1f6c7 100755
 --- a/components/policy/tools/template_writers/writer_configuration.py
