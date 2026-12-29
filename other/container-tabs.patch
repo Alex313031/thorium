@@ -102,7 +102,7 @@ index fb5d3ae5580d6..104dd4473823f 100644
            New Tab Group
          </message>
 diff --git a/chrome/app/settings_strings.grdp b/chrome/app/settings_strings.grdp
-index 15fbaf981588b..32d01a738d051 100644
+index 15fbaf981588b..95cff814d810c 100644
 --- a/chrome/app/settings_strings.grdp
 +++ b/chrome/app/settings_strings.grdp
 @@ -4233,4 +4233,90 @@
@@ -114,7 +114,7 @@ index 15fbaf981588b..32d01a738d051 100644
 +      Containers
 +    </message>
 +    <message name="IDS_SETTINGS_CONTAINERS_DESCRIPTION" desc="Explains containers under the toggle that turns them on.">
-+      Containers keep cookies and site data separate, so you can sign in to multiple accounts on the same site at once. Right-click a link to open it in a container.
++      Containers keep cookies and site data separate, so you can sign in to multiple accounts on the same site at once. Right-click a link to choose a container, or set a default container for new tabs below.
 +    </message>
 +    <message name="IDS_SETTINGS_CONTAINERS_ENABLE" desc="Label of the toggle that turns on containers and their controls in menus.">
 +      Enable containers
@@ -2092,13 +2092,17 @@ index 0000000000000..7bf7cbc2e83db
 +</cr-iconset>
 diff --git a/chrome/browser/resources/settings/people_page/containers_page.css b/chrome/browser/resources/settings/people_page/containers_page.css
 new file mode 100644
-index 0000000000000..0b49a66208dba
+index 0000000000000..e14260e831d94
 --- /dev/null
 +++ b/chrome/browser/resources/settings/people_page/containers_page.css
-@@ -0,0 +1,100 @@
+@@ -0,0 +1,104 @@
 +/* Copyright 2026 The Helium Authors
 + * SPDX-License-Identifier: GPL-3.0-only
 + * See //third_party/container_tabs/LICENSE.helium. */
++
++/* #css_wrapper_metadata_start
++ * #type=style-lit
++ * #css_wrapper_metadata_end */
 +
 +.container-row {
 +  gap: 12px;
@@ -2198,7 +2202,7 @@ index 0000000000000..0b49a66208dba
 +}
 diff --git a/chrome/browser/resources/settings/people_page/containers_page.html b/chrome/browser/resources/settings/people_page/containers_page.html
 new file mode 100644
-index 0000000000000..c9a19e77e0fba
+index 0000000000000..8bab9000b5aa7
 --- /dev/null
 +++ b/chrome/browser/resources/settings/people_page/containers_page.html
 @@ -0,0 +1,127 @@
@@ -2227,10 +2231,10 @@ index 0000000000000..c9a19e77e0fba
 +          aria-describedby="newTabTargetDescription"
 +          @change="${this.onNewTabTargetChange_}">
 +        <option value="none" ?selected="${this.newTabTarget_ === 'none'}">$i18n{containersNoContainer}</option>
-+        ${this.containers_.map(container => html`
-+          <option value="${this.getNewTabTargetValue_(container)}"
-+              ?selected="${this.newTabTarget_ === this.getNewTabTargetValue_(container)}">
-+            ${container.name}
++        ${this.containers_.map(item => html`
++          <option value="${this.getNewTabTargetValue_(item)}"
++              ?selected="${this.newTabTarget_ === this.getNewTabTargetValue_(item)}">
++            ${item.name}
 +          </option>
 +        `)}
 +        <option value="temporary" ?selected="${this.newTabTarget_ === 'temporary'}">$i18n{containersNewTemporary}</option>
@@ -2245,11 +2249,11 @@ index 0000000000000..c9a19e77e0fba
 +        <div class="container-name">${item.name}</div>
 +        <cr-icon-button iron-icon="containers:edit"
 +            title="$i18n{edit}" aria-label="${this.getEditLabel_(item)}"
-+            @click="${() => this.onEditClick_(item)}">
++            data-container-id="${item.id}" @click="${this.onEditClick_}">
 +        </cr-icon-button>
 +        <cr-icon-button iron-icon="settings20:delete"
 +            title="$i18n{remove}" aria-label="${this.getRemoveLabel_(item)}"
-+            @click="${() => this.onRemoveClick_(item)}">
++            data-container-id="${item.id}" @click="${this.onRemoveClick_}">
 +        </cr-icon-button>
 +      </div>
 +    `)}
@@ -2283,7 +2287,7 @@ index 0000000000000..c9a19e77e0fba
 +                title="${this.getColorLabel_(item)}"
 +                aria-label="${this.getColorLabel_(item)}"
 +                aria-pressed="${this.isColorSelected_(item, this.edited_)}"
-+                @click="${() => this.onColorClick_(item)}">
++                data-color="${item}" @click="${this.onColorClick_}">
 +              <span class="swatch"></span>
 +            </button>
 +          `)}
@@ -2296,7 +2300,7 @@ index 0000000000000..c9a19e77e0fba
 +                aria-label="${this.getIconLabel_(item)}"
 +                style="${this.getIconChoiceStyle_(item, this.edited_)}"
 +                aria-pressed="${this.isIconSelected_(item, this.edited_)}"
-+                @click="${() => this.onIconClick_(item)}">
++                data-icon="${item}" @click="${this.onIconClick_}">
 +            </cr-icon-button>
 +          `)}
 +        </div>
@@ -2322,7 +2326,7 @@ index 0000000000000..c9a19e77e0fba
 +        <cr-button class="cancel-button" @click="${this.onCancelClick_}">
 +          $i18n{cancel}
 +        </cr-button>
-+        <cr-button class="action-button" @click="${this.onRemoveConfirm_}">
++        <cr-button class="action-button" @click="${this.onRemoveConfirmClick_}">
 +          $i18n{remove}
 +        </cr-button>
 +      </div>
@@ -2331,10 +2335,10 @@ index 0000000000000..c9a19e77e0fba
 +</settings-section>
 diff --git a/chrome/browser/resources/settings/people_page/containers_page.ts b/chrome/browser/resources/settings/people_page/containers_page.ts
 new file mode 100644
-index 0000000000000..3ffc14975e8af
+index 0000000000000..38a5e4ef950b6
 --- /dev/null
 +++ b/chrome/browser/resources/settings/people_page/containers_page.ts
-@@ -0,0 +1,395 @@
+@@ -0,0 +1,406 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license in
@@ -2423,8 +2427,7 @@ index 0000000000000..3ffc14975e8af
 +// Like tab groups, containers are shown in colors that follow the theme.
 +function toCssColor(color: number): string {
 +  return getTabGroupColorVar(
-+      COLORS.get(color & 0xffffff)?.color ?? Color.kGrey,
-+      loadTimeData.getBoolean('useTabGroupColorRefresh'));
++      COLORS.get(color & 0xffffff)?.color ?? Color.kGrey);
 +}
 +
 +const ENABLED_PREF = 'thorium.containers.enabled';
@@ -2436,11 +2439,9 @@ index 0000000000000..3ffc14975e8af
 +  color: number;
 +}
 +
-+const SettingsContainersPageElementBase =
-+    PrefServiceObserverMixinLit(CrLitElement);
++const ContainersPageElementBase = PrefServiceObserverMixinLit(CrLitElement);
 +
-+export class SettingsContainersPageElement extends
-+    SettingsContainersPageElementBase {
++export class ContainersPageElement extends ContainersPageElementBase {
 +  static get is() {
 +    return 'settings-containers-page';
 +  }
@@ -2494,7 +2495,7 @@ index 0000000000000..3ffc14975e8af
 +    this.mirrorPref(ENABLED_PREF, 'enabledPref_');
 +    const handler = this.handler_ = ContainersSettingsHandler.getRemote();
 +    this.uiReceiver_ = this.createUIReceiver_();
-+    this.handler_!.bindUI(this.uiReceiver_.$.bindNewPipeAndPassRemote());
++    handler.bindUI(this.uiReceiver_.$.bindNewPipeAndPassRemote());
 +
 +    const [containers, target] = await Promise.all([
 +      handler.getContainers(),
@@ -2529,10 +2530,10 @@ index 0000000000000..3ffc14975e8af
 +
 +  // The select's options are stamped from containers_, so its value can only
 +  // be set once they're rendered.
-+  protected syncNewTabTargetSelect_() {
++  private syncNewTabTargetSelect_() {
 +    this.updateComplete.then(() => {
 +      const select =
-+          this.shadowRoot!.querySelector<HTMLSelectElement>('#newTabTarget');
++          this.shadowRoot.querySelector<HTMLSelectElement>('#newTabTarget');
 +
 +      if (select) {
 +        select.value = this.newTabTarget_;
@@ -2640,7 +2641,17 @@ index 0000000000000..3ffc14975e8af
 +    };
 +  }
 +
-+  protected onEditClick_(container: Container) {
++  private getContainerFromEvent_(e: Event): Container|undefined {
++    const id = (e.currentTarget as HTMLElement).dataset['containerId'];
++    return this.containers_.find(container => container.id === id);
++  }
++
++  protected onEditClick_(e: Event) {
++    const container = this.getContainerFromEvent_(e);
++    if (!container) {
++      return;
++    }
++
 +    this.edited_ = {
 +      id: container.id,
 +      name: container.name,
@@ -2656,11 +2667,13 @@ index 0000000000000..3ffc14975e8af
 +    };
 +  }
 +
-+  protected onColorClick_(color: number) {
++  protected onColorClick_(e: Event) {
++    const color = Number((e.currentTarget as HTMLElement).dataset['color']);
 +    this.edited_ = {...this.edited_!, color};
 +  }
 +
-+  protected onIconClick_(icon: Icon) {
++  protected onIconClick_(e: Event) {
++    const icon = Number((e.currentTarget as HTMLElement).dataset['icon']);
 +    this.edited_ = {...this.edited_!, icon};
 +  }
 +
@@ -2689,11 +2702,14 @@ index 0000000000000..3ffc14975e8af
 +    }
 +  }
 +
-+  protected onRemoveClick_(container: Container) {
-+    this.removed_ = container;
++  protected onRemoveClick_(e: Event) {
++    const container = this.getContainerFromEvent_(e);
++    if (container) {
++      this.removed_ = container;
++    }
 +  }
 +
-+  protected onRemoveConfirm_() {
++  protected onRemoveConfirmClick_() {
 +    const removed = this.removed_;
 +    if (!removed) {
 +      return;
@@ -2718,18 +2734,17 @@ index 0000000000000..3ffc14975e8af
 +  }
 +
 +  private closeDialog_(selector: string) {
-+    this.shadowRoot!.querySelector<CrDialogElement>(selector)?.close();
++    this.shadowRoot.querySelector<CrDialogElement>(selector)?.close();
 +  }
 +}
 +
 +declare global {
 +  interface HTMLElementTagNameMap {
-+    'settings-containers-page': SettingsContainersPageElement;
++    'settings-containers-page': ContainersPageElement;
 +  }
 +}
 +
-+customElements.define(
-+    SettingsContainersPageElement.is, SettingsContainersPageElement);
++customElements.define(ContainersPageElement.is, ContainersPageElement);
 diff --git a/chrome/browser/resources/settings/people_page/people_page_index.css b/chrome/browser/resources/settings/people_page/people_page_index.css
 index 9415bc39f775a..7b4ebe2c23d56 100644
 --- a/chrome/browser/resources/settings/people_page/people_page_index.css
@@ -2780,7 +2795,7 @@ index a44244731de69..85ea8fbdd3070 100644
  <!--_html_template_end_-->`;
  }
 diff --git a/chrome/browser/resources/settings/people_page/people_page_index.ts b/chrome/browser/resources/settings/people_page/people_page_index.ts
-index b5d176f4a4ccf..a3753cbc77418 100644
+index b5d176f4a4ccf..1a63a3b1d340b 100644
 --- a/chrome/browser/resources/settings/people_page/people_page_index.ts
 +++ b/chrome/browser/resources/settings/people_page/people_page_index.ts
 @@ -3,6 +3,7 @@
@@ -2791,19 +2806,11 @@ index b5d176f4a4ccf..a3753cbc77418 100644
  import './people_page.js';
  
  import type {CrViewManagerElement} from 'chrome://resources/cr_elements/cr_view_manager/cr_view_manager.js';
-@@ -45,6 +46,7 @@ export class SettingsPeoplePageIndexElement extends
-   static override get properties() {
-     return {
-       routes_: {type: Object},
-+      containersAvailable_: {type: Boolean},
-     };
-   }
- 
-@@ -52,6 +54,16 @@ export class SettingsPeoplePageIndexElement extends
+@@ -52,6 +53,16 @@ export class SettingsPeoplePageIndexElement extends
    protected readonly enableDeviceTabVisibilitySettings_: boolean =
        loadTimeData.getBoolean('enableDeviceTabVisibilitySettings');
  
-+  protected accessor containersAvailable_: boolean =
++  protected readonly containersAvailable_: boolean =
 +      loadTimeData.getBoolean('containersAvailable');
 +
 +  private showDefaultViews_() {
@@ -2816,7 +2823,7 @@ index b5d176f4a4ccf..a3753cbc77418 100644
    override currentRouteChanged(newRoute: Route, oldRoute?: Route) {
      super.currentRouteChanged(newRoute, oldRoute);
  
-@@ -60,14 +72,12 @@ export class SettingsPeoplePageIndexElement extends
+@@ -60,14 +71,12 @@ export class SettingsPeoplePageIndexElement extends
      queueMicrotask(() => {
        switch (newRoute) {
          case routes.PEOPLE:
@@ -2833,7 +2840,7 @@ index b5d176f4a4ccf..a3753cbc77418 100644
            break;
          case routes.SYNC:
            this.$.viewManager.switchView('sync', 'no-animation', 'no-animation');
-@@ -94,8 +104,7 @@ export class SettingsPeoplePageIndexElement extends
+@@ -94,8 +103,7 @@ export class SettingsPeoplePageIndexElement extends
          case routes.SIGN_OUT:
            // Switch to settings-people-page since these dialogs reside
            // there, otherwise they will not be visible even if open.
