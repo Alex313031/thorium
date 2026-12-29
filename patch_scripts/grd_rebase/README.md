@@ -42,8 +42,8 @@ The files in `config/` are reviewed inputs, not generated setup output:
   message ownership; used to prevent feature-patch strings from being handled
   by the overlay replacement workflow. Pass a non-default ownership file to
   `sync_grd_strings.py` with `--feature-message-ownership`.
-- `xtb_additions.tsv` contains 8244 translation entries across 407 XTB files.
-  100 owner/bundle/ID groups provide all 81 translations. Another 50 groups
+- `xtb_additions.tsv` contains 8406 translation entries across 407 XTB files.
+  102 owner/bundle/ID groups provide all 81 translations. Another 50 groups
   supply individual locales where an upstream translation is missing or its
   wording needs correction. Other locales use normal ID migration.
   Container entries distinguish upstream translations, machine translations
@@ -103,6 +103,10 @@ Run the scripts after Chromium and non-string feature patches are in place:
 1. Run `sync_grd_strings.py`.
 2. Run `merge_thorium_xtb.py`.
 3. Run `merge_thorium_xtb.py --check` on the same tree and inventory.
+
+Managed-message coverage checks group targets by XTB and reuse sync's indexes
+for unchanged bundles. The final check reuses validated GRD registrations but
+reads the XTBs from disk. No cache is shared between commands or build profiles.
 
 For a Windows legacy checkout, pass `--windows-legacy` to the sync and merge
 commands, including dry runs. The read-only check detects the prepared profile

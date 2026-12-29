@@ -131,8 +131,9 @@ python3 patch_scripts\series\refresh_rework_states.py
 ```
 
 This replays the default and SSE2 series from Git objects, the Thorium overlays
-and the installed Rust sysroot in temporary directories. It runs the setup
-translation checks and reports stale manifests with a nonzero exit code.
+and the installed Rust sysroot in temporary directories. Resource includes are
+loaded in batches; both profiles still run the full replay and setup translation
+checks. Stale manifests are reported with a nonzero exit code.
 Once both profiles replay successfully, add `--write` to refresh
 [`file-states.tsv`](file-states.tsv) and [`setup-outputs.tsv`](setup-outputs.tsv).
 Run the check again to verify the result.

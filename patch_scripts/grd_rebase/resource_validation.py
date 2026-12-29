@@ -369,8 +369,8 @@ def windows_resource_requirements(source, grds):
     return requirements
 
 
-def read_bundle(source, path, language):
-    root = ET.parse(source / path).getroot()
+def read_bundle(source, path, language, *, text=None):
+    root = ET.fromstring(text) if text is not None else ET.parse(source / path).getroot()
     if root.tag != "translationbundle" or not root.get("lang"):
         raise ValueError(f"{path}: missing translationbundle language")
     if language and language_key(root.attrib["lang"]) != language:
@@ -383,6 +383,17 @@ def read_bundle(source, path, language):
         for child in condition:
             check_xtb_condition(child.tag, "if", child.attrib, path)
     return root
+
+
+def bundle_translations(root, path):
+    """Index unconditional translations without building text-editing spans."""
+    found = {}
+    for node in root.findall("translation"):
+        ident = node.get("id")
+        if not ident or ident in found:
+            raise ValueError(f"{path}: missing or duplicate translation ID {ident}")
+        found[ident] = node
+    return found
 
 
 def check_installer(source):
@@ -489,8 +500,9 @@ def missing_windows_translations(source, requirements, planned=()):
                     yield grd_path, name, ident, lang, path
 
 
-def check_inventory(source, groups, legacy_grd):
-    registrations = validate_inventory_sources(source, groups)
+def check_inventory(source, groups, legacy_grd, registrations):
+    """Check final files using the source registrations validated by the caller."""
+    registrations = dict(registrations)
     check_installer(source)
     requirements = {}
     if legacy_grd is not None:
@@ -510,12 +522,7 @@ def check_inventory(source, groups, legacy_grd):
         for node in root.findall("./*//translation"):
             if node.get("id") in reviewed:
                 raise ValueError(f"{path}: conditional entry for reviewed translation {node.attrib['id']}")
-        found = {}
-        for node in root.findall("translation"):
-            ident = node.attrib["id"]
-            if ident in found:
-                raise ValueError(f"{path}: duplicate translation ID {ident}")
-            found[ident] = node
+        found = bundle_translations(root, path)
         missing = differing = 0
         for row in additions:
             node = found.get(row.translation_id)

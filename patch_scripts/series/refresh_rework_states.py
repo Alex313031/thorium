@@ -56,6 +56,8 @@ def materialize(tree, stage, names, old_inputs, prefix=""):
                 raise ValueError(f"sync the pinned dependency {prefix}{module} first")
             materialize(sub, stage, [n[len(start):] for n in nested], old_inputs, prefix + start)
             names -= nested
+    if not names:
+        return
     ordered = sorted(names)
     requests = "".join(f"HEAD:{name}\n" for name in ordered).encode()
     stream = io.BytesIO(git(tree, "cat-file", "--batch", data=requests))
@@ -79,6 +81,8 @@ def materialize(tree, stage, names, old_inputs, prefix=""):
 
 def copy_inputs(tree, stage, names, old_inputs):
     remaining = set(names)
+    if not remaining:
+        return
     plan = setup.base_copy_plan(ROOT, tree, "default")
     for source, destination in plan.files:
         name = destination.relative_to(tree).as_posix()
@@ -93,7 +97,8 @@ def copy_inputs(tree, stage, names, old_inputs):
                 if overlay.is_file():
                     put(stage, name, overlay.read_bytes())
                     remaining.remove(name)
-    materialize(tree, stage, remaining, old_inputs)
+    if remaining:
+        materialize(tree, stage, remaining, old_inputs)
 
 
 def run_translations(tree, stage, paths, old_inputs):
@@ -111,20 +116,21 @@ def run_translations(tree, stage, paths, old_inputs):
         resources.update(n.decode() for n in names.split(b"\0") if n)
     copy_inputs(tree, stage, resources - paths, old_inputs)
     bundles = set()
-    pending = list(parents)
+    pending = set(parents)
     visited = set()
     while pending:
-        name = pending.pop()
-        if name in visited:
-            continue
-        visited.add(name)
-        root = ET.parse(stage / name)
-        parts = set(resource_validation.grd_part_paths(name, root.getroot()))
+        # Load each level of includes together instead of querying Git once
+        # per resource file, including files with no further includes.
+        parts = set()
+        for name in sorted(pending):
+            root = ET.parse(stage / name)
+            parts.update(resource_validation.grd_part_paths(name, root.getroot()))
+            bundles.update((Path(name).parent / node.attrib["path"]).as_posix()
+                           for node in root.findall(".//translations//file"))
+        visited.update(pending)
         copy_inputs(tree, stage, parts - paths - resources, old_inputs)
         resources.update(parts)
-        pending.extend(parts - visited)
-        bundles.update((Path(name).parent / node.attrib["path"]).as_posix()
-                       for node in root.findall(".//translations//file"))
+        pending = parts - visited
     for filename in ("xtb_additions.tsv", "windows_legacy_xtb_additions.tsv"):
         with (config / filename).open(encoding="utf-8", newline="") as f:
             bundles.update(row["target_path"] for row in csv.DictReader(f, delimiter="\t"))

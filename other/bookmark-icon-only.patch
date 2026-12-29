@@ -1,0 +1,321 @@
+diff --git a/chrome/app/bookmarks_strings.grdp b/chrome/app/bookmarks_strings.grdp
+index 06d9f5b263c30..ddfb25dbcf3ab 100644
+--- a/chrome/app/bookmarks_strings.grdp
++++ b/chrome/app/bookmarks_strings.grdp
+@@ -33,6 +33,9 @@
+   </if>
+ 
+   <if expr="not use_titlecase">
++    <message name="IDS_BOOKMARK_BAR_SHOW_ICON_ONLY" desc="Checkbox in a single bookmark's context menu. Hides only this bookmark's title on the bookmarks bar while keeping its name for search and other menus.">
++      Show icon only
++    </message>
+     <message name="IDS_BOOKMARK_BAR_SHOW_APPS_SHORTCUT" desc="Name shown in the context menu to hide/show the apps shortcut in the bookmark bar">
+       Show apps shortcut
+     </message>
+@@ -47,6 +50,9 @@
+     </message>
+   </if>
+   <if expr="use_titlecase">
++    <message name="IDS_BOOKMARK_BAR_SHOW_ICON_ONLY" desc="In Title Case: Checkbox in a single bookmark's context menu. Hides only this bookmark's title on the bookmarks bar while keeping its name for search and other menus.">
++      Show Icon Only
++    </message>
+     <message name="IDS_BOOKMARK_BAR_SHOW_APPS_SHORTCUT" desc="In Title Case: Name shown in the context menu to hide/show the apps shortcut in the bookmark bar">
+       Show Apps Shortcut
+     </message>
+diff --git a/chrome/app/chrome_command_ids.h b/chrome/app/chrome_command_ids.h
+index d0f119dab203b..745ae0d945aa6 100644
+--- a/chrome/app/chrome_command_ids.h
++++ b/chrome/app/chrome_command_ids.h
+@@ -439,6 +439,7 @@
+ #define IDC_BOOKMARK_BAR_SUBMENU_ALWAYS_SHOW 51026
+ #define IDC_BOOKMARK_BAR_SUBMENU_ONLY_ON_NTP 51027
+ #define IDC_BOOKMARK_BAR_OPEN_ALL_ISOLATED 51028
++#define IDC_BOOKMARK_BAR_SHOW_ICON_ONLY 51029
+ 
+ // Context menu items for Sharing
+ #define IDC_CONTENT_CONTEXT_GENERATE_QR_CODE 51034
+diff --git a/chrome/browser/bookmarks/bookmark_bar_utils.cc b/chrome/browser/bookmarks/bookmark_bar_utils.cc
+index 64d7d3c72e610..0be28996803d3 100644
+--- a/chrome/browser/bookmarks/bookmark_bar_utils.cc
++++ b/chrome/browser/bookmarks/bookmark_bar_utils.cc
+@@ -4,9 +4,13 @@
+ 
+ #include "chrome/browser/bookmarks/bookmark_bar_utils.h"
+ 
++#include <string>
++
+ #include "base/feature_list.h"
+ #include "build/build_config.h"
+ #include "chrome/browser/profiles/profile.h"
++#include "components/bookmarks/browser/bookmark_model.h"
++#include "components/bookmarks/browser/bookmark_node.h"
+ #include "components/bookmarks/common/bookmark_bar_visibility_state.h"
+ #include "components/bookmarks/common/bookmark_pref_names.h"
+ #include "components/prefs/pref_service.h"
+@@ -16,6 +20,28 @@
+ 
+ namespace chrome {
+ 
++namespace {
++
++constexpr char kBookmarkIconOnlyKey[] = "thorium.bookmark_bar_icon_only";
++
++}  // namespace
++
++bool ShouldShowBookmarkIconOnly(const bookmarks::BookmarkNode* node) {
++  std::string value;
++  return node->is_url() && node->GetMetaInfo(kBookmarkIconOnlyKey, &value) &&
++         value == "true";
++}
++
++void SetShowBookmarkIconOnly(bookmarks::BookmarkModel* model,
++                             const bookmarks::BookmarkNode* node,
++                             bool icon_only) {
++  if (icon_only) {
++    model->SetNodeMetaInfo(node, kBookmarkIconOnlyKey, "true");
++  } else {
++    model->DeleteNodeMetaInfo(node, kBookmarkIconOnlyKey);
++  }
++}
++
+ void ToggleBookmarkBarWhenVisible(content::BrowserContext* browser_context) {
+   PrefService* prefs = user_prefs::UserPrefs::Get(browser_context);
+   // The user changed when the bookmark bar is shown, update the preferences.
+diff --git a/chrome/browser/bookmarks/bookmark_bar_utils.h b/chrome/browser/bookmarks/bookmark_bar_utils.h
+index c61d5b567f7a8..9f5319ff2acec 100644
+--- a/chrome/browser/bookmarks/bookmark_bar_utils.h
++++ b/chrome/browser/bookmarks/bookmark_bar_utils.h
+@@ -7,12 +7,24 @@
+ 
+ class Profile;
+ 
++namespace bookmarks {
++class BookmarkModel;
++class BookmarkNode;
++}  // namespace bookmarks
++
+ namespace content {
+ class BrowserContext;
+ }  // namespace content
+ 
+ namespace chrome {
+ 
++// Stores a per-bookmark display choice without changing the bookmark's title.
++// Only URL buttons on the bookmarks bar use this setting.
++bool ShouldShowBookmarkIconOnly(const bookmarks::BookmarkNode* node);
++void SetShowBookmarkIconOnly(bookmarks::BookmarkModel* model,
++                             const bookmarks::BookmarkNode* node,
++                             bool icon_only);
++
+ // Toggles whether the bookmark bar is shown only on the new tab page or on
+ // all tabs. This is a preference modifier, not a visual modifier.
+ void ToggleBookmarkBarWhenVisible(content::BrowserContext* browser_context);
+diff --git a/chrome/browser/bookmarks/bookmark_merged_surface_service.cc b/chrome/browser/bookmarks/bookmark_merged_surface_service.cc
+index 00cffe35f755d..f1d15f6236349 100644
+--- a/chrome/browser/bookmarks/bookmark_merged_surface_service.cc
++++ b/chrome/browser/bookmarks/bookmark_merged_surface_service.cc
+@@ -576,6 +576,13 @@ void BookmarkMergedSurfaceService::BookmarkNodeChanged(
+   }
+ }
+ 
++void BookmarkMergedSurfaceService::BookmarkMetaInfoChanged(
++    const bookmarks::BookmarkNode* node) {
++  for (auto& observer : observers_) {
++    observer.BookmarkMetaInfoChanged(node);
++  }
++}
++
+ void BookmarkMergedSurfaceService::BookmarkNodeFaviconChanged(
+     const bookmarks::BookmarkNode* node) {
+   for (auto& observer : observers_) {
+diff --git a/chrome/browser/bookmarks/bookmark_merged_surface_service.h b/chrome/browser/bookmarks/bookmark_merged_surface_service.h
+index 1b1f9d1c13b5f..a45171cfadd55 100644
+--- a/chrome/browser/bookmarks/bookmark_merged_surface_service.h
++++ b/chrome/browser/bookmarks/bookmark_merged_surface_service.h
+@@ -181,6 +181,7 @@ class BookmarkMergedSurfaceService
+                            const std::set<GURL>& no_longer_bookmarked,
+                            const base::Location& location) override;
+   void BookmarkNodeChanged(const bookmarks::BookmarkNode* node) override;
++  void BookmarkMetaInfoChanged(const bookmarks::BookmarkNode* node) override;
+   void BookmarkNodeFaviconChanged(const bookmarks::BookmarkNode* node) override;
+   void BookmarkNodeChildrenReordered(
+       const bookmarks::BookmarkNode* node) override;
+diff --git a/chrome/browser/bookmarks/bookmark_merged_surface_service_observer.h b/chrome/browser/bookmarks/bookmark_merged_surface_service_observer.h
+index 4d84ca3729b0d..2094d6076863c 100644
+--- a/chrome/browser/bookmarks/bookmark_merged_surface_service_observer.h
++++ b/chrome/browser/bookmarks/bookmark_merged_surface_service_observer.h
+@@ -43,6 +43,9 @@ class BookmarkMergedSurfaceServiceObserver : public base::CheckedObserver {
+   // Invoked when the title or url of a node changes.
+   virtual void BookmarkNodeChanged(const bookmarks::BookmarkNode* node) = 0;
+ 
++  // Invoked when a node's metadata changes, including its bar display choice.
++  virtual void BookmarkMetaInfoChanged(const bookmarks::BookmarkNode* node) {}
++
+   // Invoked when a favicon has been loaded or changed.
+   virtual void BookmarkNodeFaviconChanged(
+       const bookmarks::BookmarkNode* node) = 0;
+diff --git a/chrome/browser/ui/bookmarks/bookmark_context_menu_controller.cc b/chrome/browser/ui/bookmarks/bookmark_context_menu_controller.cc
+index aa119b7f7b666..2c45fc5d6c482 100644
+--- a/chrome/browser/ui/bookmarks/bookmark_context_menu_controller.cc
++++ b/chrome/browser/ui/bookmarks/bookmark_context_menu_controller.cc
+@@ -312,6 +312,11 @@ void BookmarkContextMenuController::BuildMenu() {
+     AddItem(IDC_BOOKMARK_BAR_EDIT, IDS_BOOKMARK_BAR_EDIT);
+   }
+ 
++  if (selection_.size() == 1 && selection_[0]->is_url()) {
++    AddCheckboxItem(IDC_BOOKMARK_BAR_SHOW_ICON_ONLY,
++                    IDS_BOOKMARK_BAR_SHOW_ICON_ONLY);
++  }
++
+   AddSeparator();
+   AddItem(IDC_CUT, IDS_CUT);
+   AddItem(IDC_COPY, IDS_COPY);
+@@ -528,6 +533,12 @@ void BookmarkContextMenuController::ExecuteCommand(int id, int event_flags) {
+       break;
+     }
+ 
++    case IDC_BOOKMARK_BAR_SHOW_ICON_ONLY:
++      chrome::SetShowBookmarkIconOnly(
++          bookmark_service_->bookmark_model(), selection_[0],
++          !chrome::ShouldShowBookmarkIconOnly(selection_[0]));
++      break;
++
+     case IDC_BOOKMARK_BAR_ALWAYS_SHOW:
+       chrome::ToggleBookmarkBarWhenVisible(profile_);
+       break;
+@@ -666,6 +677,10 @@ std::u16string BookmarkContextMenuController::GetLabelForCommandId(
+ 
+ bool BookmarkContextMenuController::IsCommandIdChecked(int command_id) const {
+   PrefService* prefs = profile_->GetPrefs();
++  if (command_id == IDC_BOOKMARK_BAR_SHOW_ICON_ONLY) {
++    return selection_.size() == 1 &&
++           chrome::ShouldShowBookmarkIconOnly(selection_[0]);
++  }
+   if (command_id == IDC_BOOKMARK_BAR_ALWAYS_SHOW) {
+     return prefs->GetBoolean(bookmarks::prefs::kShowBookmarkBar);
+   }
+@@ -743,6 +758,11 @@ bool BookmarkContextMenuController::IsCommandIdEnabled(int command_id) const {
+     case IDC_BOOKMARK_BAR_EDIT:
+       return selection_.size() == 1 && !is_any_node_permanent && can_edit;
+ 
++    case IDC_BOOKMARK_BAR_SHOW_ICON_ONLY:
++      return selection_.size() == 1 && selection_[0]->is_url() &&
++             selection_[0]->parent()->type() == BookmarkNode::BOOKMARK_BAR &&
++             can_edit;
++
+     case IDC_BOOKMARK_BAR_MOVE:
+       return !is_any_node_permanent && can_edit;
+ 
+diff --git a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc b/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc
+index c3cd73d4ec5b8..dea35fbcf4f90 100644
+--- a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc
++++ b/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc
+@@ -1315,6 +1315,10 @@ void BookmarkBarView::BookmarkNodeChanged(const BookmarkNode* node) {
+   drop_weak_ptr_factory_.InvalidateWeakPtrs();
+ }
+ 
++void BookmarkBarView::BookmarkMetaInfoChanged(const BookmarkNode* node) {
++  BookmarkNodeChanged(node);
++}
++
+ void BookmarkBarView::BookmarkParentFolderChildrenReordered(
+     const BookmarkParentFolder& folder) {
+   // See comment in BookmarkNodeMoved() for details on this.
+@@ -1790,6 +1794,10 @@ BookmarkBarView::CreateAppsPageShortcutButton() {
+ void BookmarkBarView::ConfigureButton(const BookmarkNode* node,
+                                       views::LabelButton* button) {
+   button->SetText(node->GetTitle());
++  if (node->is_url()) {
++    static_cast<BookmarkButton*>(button)->SetShowIconOnly(
++        chrome::ShouldShowBookmarkIconOnly(node));
++  }
+   button->GetViewAccessibility().SetName(std::u16string(node->GetTitle()));
+   button->SetID(VIEW_ID_BOOKMARK_BAR_ELEMENT);
+   // We don't always have a color provider (ui tests, for example).
+diff --git a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.h b/chrome/browser/ui/views/bookmarks/bookmark_bar_view.h
+index 8f00550c7d1aa..cc0ec2d41caf9 100644
+--- a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.h
++++ b/chrome/browser/ui/views/bookmarks/bookmark_bar_view.h
+@@ -232,6 +232,7 @@ class BookmarkBarView
+                          const BookmarkParentFolder& new_parent,
+                          size_t new_index) override;
+   void BookmarkNodeChanged(const bookmarks::BookmarkNode* node) override;
++  void BookmarkMetaInfoChanged(const bookmarks::BookmarkNode* node) override;
+   void BookmarkNodeFaviconChanged(const bookmarks::BookmarkNode* node) override;
+   void BookmarkParentFolderChildrenReordered(
+       const BookmarkParentFolder& folder) override;
+diff --git a/chrome/browser/ui/views/bookmarks/bookmark_button.cc b/chrome/browser/ui/views/bookmarks/bookmark_button.cc
+index 902ec46aaa8e1..5d9f06e393273 100644
+--- a/chrome/browser/ui/views/bookmarks/bookmark_button.cc
++++ b/chrome/browser/ui/views/bookmarks/bookmark_button.cc
+@@ -113,6 +113,7 @@ BookmarkButton::BookmarkButton(PressedCallback callback,
+     : BookmarkButtonBase(base::BindRepeating(&BookmarkButton::OnButtonPressed,
+                                              base::Unretained(this)),
+                          title),
++      title_(title),
+       callback_(std::move(callback)),
+       url_(url),
+       browser_(browser) {}
+@@ -171,10 +172,21 @@ void BookmarkButton::AdjustAccessibleName(std::u16string& new_name,
+ }
+ 
+ void BookmarkButton::SetText(std::u16string_view text) {
+-  BookmarkButtonBase::SetText(text);
++  title_ = text;
++  BookmarkButtonBase::SetText(show_icon_only_ ? std::u16string_view()
++                                              : std::u16string_view(title_));
++  GetViewAccessibility().SetName(title_);
+   tooltip_text_needs_update_ = true;
+ }
+ 
++void BookmarkButton::SetShowIconOnly(bool show_icon_only) {
++  if (show_icon_only_ == show_icon_only) {
++    return;
++  }
++  show_icon_only_ = show_icon_only;
++  SetText(title_);
++}
++
+ void BookmarkButton::MaybeUpdateTooltipText() {
+   if (!tooltip_text_needs_update_) {
+     return;
+@@ -187,7 +199,7 @@ void BookmarkButton::MaybeUpdateTooltipText() {
+       GetWidget()->GetTooltipManager();
+   if (tooltip_manager) {
+     SetTooltipText(BookmarkBarView::CreateToolTipForURLAndTitle(
+-        max_tooltip_width_, tooltip_manager->GetFontList(), *url_, GetText()));
++        max_tooltip_width_, tooltip_manager->GetFontList(), *url_, title_));
+   }
+ }
+ 
+diff --git a/chrome/browser/ui/views/bookmarks/bookmark_button.h b/chrome/browser/ui/views/bookmarks/bookmark_button.h
+index b2ae6a565cfab..73c09fd8f3bb4 100644
+--- a/chrome/browser/ui/views/bookmarks/bookmark_button.h
++++ b/chrome/browser/ui/views/bookmarks/bookmark_button.h
+@@ -5,6 +5,7 @@
+ #ifndef CHROME_BROWSER_UI_VIEWS_BOOKMARKS_BOOKMARK_BUTTON_H_
+ #define CHROME_BROWSER_UI_VIEWS_BOOKMARKS_BOOKMARK_BUTTON_H_
+ 
++#include <string>
+ #include <string_view>
+ 
+ #include "base/memory/raw_ptr.h"
+@@ -59,6 +60,9 @@ class BookmarkButton : public BookmarkButtonBase, public views::WidgetObserver {
+ 
+   void OnButtonPressed(const ui::Event& event);
+ 
++  // Hides the visible label while retaining the title for tooltips and a11y.
++  void SetShowIconOnly(bool show_icon_only);
++
+   // views::View:
+   void AddedToWidget() override;
+   void RemovedFromWidget() override;
+@@ -94,6 +98,8 @@ class BookmarkButton : public BookmarkButtonBase, public views::WidgetObserver {
+   mutable int max_tooltip_width_ = 0;
+   // Whether the tooltip text needs to be recomputed.
+   bool tooltip_text_needs_update_ = true;
++  std::u16string title_;
++  bool show_icon_only_ = false;
+   PressedCallback callback_;
+   const raw_ref<const GURL> url_;
+   const raw_ptr<BrowserWindowInterface> browser_;

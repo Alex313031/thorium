@@ -147,29 +147,18 @@ Linux/macOS:
 python3 patch_scripts/series/refresh_series.py --source-tree /path/to/chromium/src
 ```
 
-The refresh runner applies the series to temporary Git indexes and compares
-temporary trees, so it does not modify the Chromium worktree or Chromium's real
-index. It only reports patch files whose re-exported form differs from the
-current file.
+Refresh uses temporary Git indexes based on each repository's `HEAD`, which
+must match the intended series base. The Chromium worktree and real index stay
+unchanged. Only changed patch diffs are reported; `--write` saves them.
 
-Refresh follows normal apply/check condition handling by default: unconditional
-entries are processed, while conditional entries are skipped. Pass
-`--condition sse2` or `--condition raspi` to refresh that variant together with
-the unconditional entries that precede it. In condition mode, unconditional
-entries are applied as context only; only entries with the requested condition
-are eligible for refresh/write.
+By default, all unconditional patches are checked. `--condition sse2` or
+`--condition raspi` refreshes only that variant. Earlier base patches in the
+same repositories are applied in batches as context. Unrelated repositories
+and patches after each repository's last target are skipped.
 
-`--all-conditions` selects every conditional entry in one combined temporary
-index flow. It is useful for checking series coverage and whether the current
-set of conditional patches can be applied together, but it does not create an
-isolated audit for each build variant. It therefore cannot replace separate
-`--condition sse2` and `--condition raspi` runs when validating those variants.
-The runner rejects `--all-conditions --write` and also verifies that every
-`other/**/*.patch` file is listed in the series.
-
-The temporary indexes are initialized from each apply root's `HEAD`. The
-Chromium worktree may have local changes, but the checked-out `HEAD` must be
-the intended base revision for the series.
+`--all-conditions` checks the entire series together; each variant still needs
+a separate run. It cannot be combined with `--write`. Every run also checks
+that all `other/**/*.patch` files are listed in the series.
 
 To overwrite changed unconditional patch files on Windows:
 
@@ -195,8 +184,9 @@ Variant dry-run on Linux/macOS:
 python3 patch_scripts/series/refresh_series.py --source-tree /path/to/chromium/src --condition raspi
 ```
 
-Variant write-back only updates patches tagged with the requested condition;
-unconditional entries are applied as context and reported as `context-only`:
+Variant write-back only updates patches tagged with the requested condition.
+Required unconditional entries are reported as `context-only`; skipped context
+is counted separately:
 
 Windows:
 

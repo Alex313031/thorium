@@ -38,3 +38,4 @@
 "chromeos/ash/experiences/settings_ui/resources/ash_settings_search_tag_strings.grdp","False","False","explicit_text_sync","M160 ChromeOS message migration; preserve only the reviewed browser/OS branding messages in message_allowlist.csv."
 "chromeos/ash/experiences/settings_ui/resources/ash_settings_strings.grd","False","False","explicit_text_sync","M160 ChromeOS message migration; preserve only the reviewed browser/OS branding messages in message_allowlist.csv."
 "components/components_strings.grd","False","True","feature_patch_messages","Auto-detected from current patch series."
+"chrome/app/bookmarks_strings.grdp","False","True","feature_patch_messages","Auto-detected from current patch series."

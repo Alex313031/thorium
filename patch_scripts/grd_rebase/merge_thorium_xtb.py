@@ -345,7 +345,7 @@ def main() -> int:
     )
     windows_legacy = args.windows_legacy or legacy_grd is not None
     inventory_groups = load_workflow_inventory(inventory, windows_legacy)
-    validate_inventory_sources(args.chromium_root, inventory_groups)
+    registrations = validate_inventory_sources(args.chromium_root, inventory_groups)
     # Import after inventory definitions: sync uses this module's inventory loader.
     if __package__:
         from .sync_grd_strings import check_workflow_translations
@@ -357,7 +357,7 @@ def main() -> int:
         args.file_allowlist, args.message_allowlist, args.feature_message_ownership,
     )
     if args.check:
-        return check_inventory(args.chromium_root, inventory_groups, legacy_grd)
+        return check_inventory(args.chromium_root, inventory_groups, legacy_grd, registrations)
     additions_by_target = [
         (target_path, additions)
         for target_path, additions in sorted(inventory_groups.items())

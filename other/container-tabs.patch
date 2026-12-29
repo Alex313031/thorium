@@ -1,8 +1,8 @@
 diff --git a/chrome/app/chrome_command_ids.h b/chrome/app/chrome_command_ids.h
-index d0f119dab203b..2b897b2a9cf43 100644
+index 745ae0d945aa6..d6e6714fc540e 100644
 --- a/chrome/app/chrome_command_ids.h
 +++ b/chrome/app/chrome_command_ids.h
-@@ -639,5 +639,13 @@
+@@ -640,5 +640,13 @@
  #define IDC_WRITING_DIRECTION_DEFAULT 57311
  #define IDC_CONTENT_CONTEXT_CONTEXTUAL_TASKS_SUBMENU 57309
  

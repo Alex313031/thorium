@@ -17,7 +17,8 @@ if __package__:
         normalize_xtb_translation_text,
     )
     from .resource_validation import (
-        WINDOWS_MESSAGE_IDS, language_key, message_placeholders, missing_windows_translations,
+        WINDOWS_MESSAGE_IDS, bundle_translations, language_key, message_placeholders,
+        missing_windows_translations, read_bundle,
         validate_inventory_sources, validate_owner, validate_translation,
         windows_resource_requirements, xtb_spans,
     )
@@ -34,7 +35,8 @@ else:
         normalize_xtb_translation_text,
     )
     from resource_validation import (
-        WINDOWS_MESSAGE_IDS, language_key, message_placeholders, missing_windows_translations,
+        WINDOWS_MESSAGE_IDS, bundle_translations, language_key, message_placeholders,
+        missing_windows_translations, read_bundle,
         validate_inventory_sources, validate_owner, validate_translation,
         windows_resource_requirements, xtb_spans,
     )
@@ -132,6 +134,7 @@ GRDP_PARENT_GRD_PATHS = {
     "chromeos/ash/experiences/settings_ui/resources/ash_settings_search_tag_strings.grdp":
         "chromeos/ash/experiences/settings_ui/resources/ash_settings_strings.grd",
     "chrome/app/app_management_strings.grdp": "chrome/app/generated_resources.grd",
+    "chrome/app/bookmarks_strings.grdp": "chrome/app/generated_resources.grd",
     "chrome/app/extensions_strings.grdp": "chrome/app/generated_resources.grd",
     "chrome/app/glic_strings.grdp": "chrome/app/generated_resources.grd",
     "chrome/app/settings_chromium_strings.grdp": "chrome/app/chromium_strings.grd",
@@ -1170,28 +1173,32 @@ def find_uncovered_targets(
             if path in required:
                 required[path] = {row: ph for row, ph in required[path].items() if row[0] not in ids}
     mappings = build_grd_xtb_mapping(source_root, sorted(required))
-    checked_xtbs = {}
+    # A shared XTB can serve several GRDP files. Check all of its managed IDs
+    # together so only one parsed bundle needs to stay in memory at a time.
+    targets_by_xtb = {}
     for path, targets in required.items():
         for xtb in mappings[path].xtb_files:
-            target = xtb.chromium_path
-            if target not in checked_xtbs:
-                if target in updated_xtb_contents:
-                    cached = _build_xtb_cache(updated_xtb_contents[target], target, language_key(xtb.lang))
-                elif target in xtb_cache:
-                    cached = xtb_cache[target]
-                else:
-                    cached = _build_xtb_cache((source_root / target).read_text(encoding="utf-8"),
-                                              target, language_key(xtb.lang))
-                checked_xtbs[target] = cached.by_id
-            present = checked_xtbs[target]
+            targets_by_xtb.setdefault(xtb.chromium_path, []).append((path, xtb.lang, targets))
+    for target, groups in targets_by_xtb.items():
+        if target in xtb_cache and target not in updated_xtb_contents:
+            # Sync already parsed and validated this unchanged bundle. Reuse
+            # its index, parsing only the blocks needed for placeholder checks.
+            cached = xtb_cache[target].by_id
+            needed = {ident for _, _, targets in groups for _, _, ident in targets}
+            present = {ident: ET.fromstring(cached[ident][0]) for ident in needed if ident in cached}
+        else:
+            root = read_bundle(source_root, target, language_key(groups[0][1]),
+                               text=updated_xtb_contents.get(target))
+            present = bundle_translations(root, target)
+        for path, lang, targets in groups:
             for (name, old_id, new_id), placeholders in targets.items():
                 if (target, new_id) in planned:
                     # Reviewed inventory blocks were validated against the planned source.
                     continue
                 if new_id not in present:
-                    missing.append(XtbTranslationMissing(path, name, old_id, new_id, xtb.lang, target))
+                    missing.append(XtbTranslationMissing(path, name, old_id, new_id, lang, target))
                 else:
-                    validate_translation(ET.fromstring(present[new_id][0]), placeholders,
+                    validate_translation(present[new_id], placeholders,
                                          f"{target}: {name} ({new_id})")
     return missing
 

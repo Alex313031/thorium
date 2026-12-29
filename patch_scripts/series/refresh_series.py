@@ -9,6 +9,7 @@ compares it with the existing patch file.
 """
 
 import argparse
+import itertools
 from pathlib import Path
 import subprocess
 import sys
@@ -120,6 +121,50 @@ def refresh_allowed(
     return requested_condition in entry.conditions
 
 
+def variant_context_entries(
+    entries: list[apply_series.SeriesEntry],
+    source_tree: Path,
+) -> list[apply_series.SeriesEntry]:
+    """Keep each target repository's prefix through its last variant patch."""
+    roots: dict[Path, Path] = {}
+
+    def repo_root(entry: apply_series.SeriesEntry) -> Path:
+        apply_dir = (source_tree / entry.apply_root).resolve()
+        if apply_dir not in roots:
+            roots[apply_dir] = Path(
+                apply_series.git_output(apply_dir, ["rev-parse", "--show-toplevel"])
+            ).resolve()
+        return roots[apply_dir]
+
+    last_target = {
+        repo_root(entry): index
+        for index, entry in enumerate(entries)
+        if entry.conditions
+    }
+    if not last_target:
+        return []
+    return [
+        entry
+        for index, entry in enumerate(entries[:max(last_target.values()) + 1])
+        if index <= last_target.get(repo_root(entry), -1)
+    ]
+
+
+def apply_patches(apply_dir: Path, patches: list[Path], env: dict[str, str]) -> bool:
+    command = apply_series.git_apply_command(apply_dir, patches[0], ["--cached"])
+    command.extend(str(patch) for patch in patches[1:])
+    result = subprocess.run(
+        command, env=env, text=True, encoding="utf-8", errors="replace", capture_output=True
+    )
+    if result.returncode == 0:
+        return True
+    if result.stdout:
+        print(result.stdout, end="")
+    if result.stderr:
+        print(result.stderr, end="", file=sys.stderr)
+    return False
+
+
 def main(argv: list[str]) -> int:
     default_root = default_thorium_root()
     parser = argparse.ArgumentParser(description=__doc__)
@@ -200,6 +245,16 @@ def main(argv: list[str]) -> int:
             print(f"error: {error}", file=sys.stderr)
         return 2
 
+    skipped_context = 0
+    if requested_condition is not None:
+        try:
+            needed_entries = variant_context_entries(entries, source_tree)
+        except (OSError, subprocess.CalledProcessError) as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
+        skipped_context = len(entries) - len(needed_entries)
+        entries = needed_entries
+
     changed = 0
     skipped_headers = 0
     clean = 0
@@ -210,63 +265,73 @@ def main(argv: list[str]) -> int:
         indexes: dict[str, Path] = {}
         envs: dict[Path, dict[str, str]] = {}
 
-        for entry in entries:
-            patch = (thorium_root / entry.patch_path).resolve()
-            apply_dir = (source_tree / entry.apply_root).resolve()
-            label = (
-                f"{entry.apply_root}: {entry.patch_path}"
-                if entry.apply_root != "."
-                else entry.patch_path
-            )
-            print(f"scan: {label}", flush=True)
+        groups = itertools.groupby(
+            entries,
+            key=lambda entry: (
+                entry.apply_root,
+                refresh_allowed(entry, requested_condition, args.all_conditions),
+            ),
+        )
+        for (apply_root, refresh), group in groups:
+            apply_dir = (source_tree / apply_root).resolve()
             env = apply_series.prepare_temp_index(apply_dir, temp_dir, indexes, envs)
-            before_tree = git_text(apply_dir, ["write-tree"], env)
-
-            result = subprocess.run(
-                apply_series.git_apply_command(apply_dir, patch, ["--cached"]),
-                env=env,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                capture_output=True,
-            )
-            output = f"{result.stdout}{result.stderr}"
-            if result.returncode != 0:
-                if result.stdout:
-                    print(result.stdout, end="")
-                if result.stderr:
-                    print(result.stderr, end="", file=sys.stderr)
-                print(f"failed: {label}", file=sys.stderr)
-                return 1
-
-            after_tree = git_text(apply_dir, ["write-tree"], env)
-            if not refresh_allowed(entry, requested_condition, args.all_conditions):
-                context_only += 1
+            if not refresh:
+                context = list(group)
+                print(f"context: {len(context)} patch(es) in {apply_root}", flush=True)
+                # Bound command length on Windows while sharing Git's index
+                # read/write across each batch. Preserve series order.
+                for start in range(0, len(context), 32):
+                    batch = context[start:start + 32]
+                    patches = [(thorium_root / entry.patch_path).resolve() for entry in batch]
+                    if not apply_patches(apply_dir, patches, env):
+                        print(
+                            "failed context batch: " + ", ".join(entry.patch_path for entry in batch),
+                            file=sys.stderr,
+                        )
+                        return 1
+                context_only += len(context)
                 continue
 
-            if patch_has_mail_header(patch):
-                skipped_headers += 1
-                print(f"skip mail-style patch: {label}")
-                continue
+            for entry in group:
+                patch = (thorium_root / entry.patch_path).resolve()
+                label = (
+                    f"{apply_root}: {entry.patch_path}"
+                    if apply_root != "."
+                    else entry.patch_path
+                )
+                print(f"scan: {label}", flush=True)
+                mail_header = patch_has_mail_header(patch)
+                before_tree = git_text(apply_dir, ["write-tree"], env)
 
-            diff_text = patch_diff(apply_dir, before_tree, after_tree, env)
-            if normalized_patch_text(patch) == diff_text:
-                clean += 1
-                continue
-
-            changed += 1
-            action = "update" if args.write else "would update"
-            print(f"{action}: {label}")
-
-            if args.write:
-                if not diff_text:
-                    print(f"error: refreshed diff is empty for {label}", file=sys.stderr)
+                if not apply_patches(apply_dir, [patch], env):
+                    print(f"failed: {label}", file=sys.stderr)
                     return 1
-                write_patch(patch, diff_text)
+
+                if mail_header:
+                    skipped_headers += 1
+                    print(f"skip mail-style patch: {label}")
+                    continue
+
+                after_tree = git_text(apply_dir, ["write-tree"], env)
+                diff_text = patch_diff(apply_dir, before_tree, after_tree, env)
+                if normalized_patch_text(patch) == diff_text:
+                    clean += 1
+                    continue
+
+                changed += 1
+                action = "update" if args.write else "would update"
+                print(f"{action}: {label}")
+
+                if args.write:
+                    if not diff_text:
+                        print(f"error: refreshed diff is empty for {label}", file=sys.stderr)
+                        return 1
+                    write_patch(patch, diff_text)
 
     print(
         f"summary: {'updated' if args.write else 'would update'} {changed} patch(es); "
         f"{clean} clean; {context_only} context-only; "
+        f"{skipped_context} unrelated context skipped; "
         f"{skipped_headers} skipped mail-style patch(es)"
     )
     return 0

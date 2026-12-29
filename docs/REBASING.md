@@ -144,7 +144,11 @@ python3 patch_scripts/series/refresh_series.py \
 ```
 
 Then refresh each conditional variant in its own run. The current series uses
-the `sse2` and `raspi` conditions:
+the `sse2` and `raspi` conditions. These runs only export and update the selected
+variant patches. Earlier base patches in the same Git repositories are applied
+in ordered batches as context; unrelated repositories and patches after the
+last target in each repository are skipped. Use the unconditional or
+`--all-conditions` run above to check the full base series:
 
 ```shell
 python3 patch_scripts/series/refresh_series.py \
