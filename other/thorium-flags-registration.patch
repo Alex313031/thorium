@@ -18,7 +18,7 @@ index 24b6bb0671795..8edf4c1c1281f 100644
      "unexpire_flags.h",
      "universal_web_contents_observers.cc",
 diff --git a/chrome/browser/about_flags.cc b/chrome/browser/about_flags.cc
-index 8c687d309024f..03f40f517b83c 100644
+index 8c687d309024f..4ddfbdce8bad8 100644
 --- a/chrome/browser/about_flags.cc
 +++ b/chrome/browser/about_flags.cc
 @@ -1,4 +1,4 @@
@@ -27,7 +27,15 @@ index 8c687d309024f..03f40f517b83c 100644
  // Use of this source code is governed by a BSD-style license that can be
  // found in the LICENSE file.
  
-@@ -150,6 +150,7 @@
+@@ -109,6 +109,7 @@
+ #include "components/data_sharing/public/switches.h"
+ #include "components/desktop_to_mobile_promos/features.h"
+ #include "components/download/public/common/download_features.h"
++#include "components/embedder_support/user_agent_utils.h"
+ #include "components/enterprise/browser/reporting/reporting_features.h"
+ #include "components/enterprise/client_certificates/core/features.h"
+ #include "components/enterprise/connectors/core/features.h"
+@@ -150,6 +151,7 @@
  #include "components/paint_preview/buildflags/buildflags.h"
  #include "components/paint_preview/features/features.h"
  #include "components/password_manager/core/browser/features/password_features.h"
@@ -35,7 +43,7 @@ index 8c687d309024f..03f40f517b83c 100644
  #include "components/password_manager/core/common/password_manager_features.h"
  #include "components/payments/core/features.h"
  #include "components/performance_manager/public/features.h"
-@@ -5135,11 +5136,16 @@ constexpr char kEnterpriseIsolatedModeInternalName[] =
+@@ -5135,11 +5137,16 @@ constexpr char kEnterpriseIsolatedModeInternalName[] =
      "force-enterprise-isolated-mode";
  
  // When adding a new choice, add it to the end of the list.
@@ -306,10 +314,10 @@ index 0000000000000..abb7a8f5653e1
 +#endif  // CHROME_BROWSER_THORIUM_FLAG_CHOICES_H_
 diff --git a/chrome/browser/thorium_flag_entries.h b/chrome/browser/thorium_flag_entries.h
 new file mode 100644
-index 0000000000000..766b4912ec545
+index 0000000000000..e2fff0b371dfa
 --- /dev/null
 +++ b/chrome/browser/thorium_flag_entries.h
-@@ -0,0 +1,389 @@
+@@ -0,0 +1,395 @@
 +// Copyright (c) 2026 Alex313031.
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -445,6 +453,12 @@ index 0000000000000..766b4912ec545
 +     "Encrypted ClientHello",
 +     "Controls whether Thorium allows TLS Encrypted ClientHello. Enabled still requires server support and usable HTTPS/SVCB DNS records.",
 +     kOsAll, MULTI_VALUE_TYPE(kEncryptedClientHelloChoices)},
++    {"chrome-brand-compatibility",
++     "Chrome Brand Compatibility",
++     "Adds the Google Chrome brand to User-Agent Client Hints for "
++     "compatibility with sites that check the browser brand. Applies to "
++     "all profiles. Disabled by default. Restart required.",
++     kOsAll, FEATURE_VALUE_TYPE(embedder_support::kChromeBrandCompatibility)},
 +    {"webrtc-ip-handling-policy",
 +     "WebRTC IP Handling Policy",
 +     "Controls which network interfaces WebRTC can use. Default follows your "

@@ -946,10 +946,10 @@ index d61ebdb994f36..55ad65cf8c737 100644
        "//chrome/browser/ui/android/extensions",
        "//chrome/browser/ui/android/extensions/browser_window_helper/internal",
 diff --git a/chrome/browser/about_flags.cc b/chrome/browser/about_flags.cc
-index e82fb048d1495..e1da0e3ddcc29 100644
+index f8dddca3cd997..ca54bd7ad24b9 100644
 --- a/chrome/browser/about_flags.cc
 +++ b/chrome/browser/about_flags.cc
-@@ -391,6 +391,10 @@
+@@ -392,6 +392,10 @@
  #include "extensions/common/switches.h"
  #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
  
@@ -960,7 +960,7 @@ index e82fb048d1495..e1da0e3ddcc29 100644
  #if BUILDFLAG(ENABLE_PDF)
  #include "pdf/pdf_features.h"
  #endif
-@@ -7765,7 +7769,7 @@ const FeatureEntry kFeatureEntries[] = {
+@@ -7766,7 +7770,7 @@ const FeatureEntry kFeatureEntries[] = {
  
      {"settings-in-tab", flag_descriptions::kSettingsInTabName,
       flag_descriptions::kSettingsInTabDescription, kOsAndroid,
@@ -969,7 +969,7 @@ index e82fb048d1495..e1da0e3ddcc29 100644
       FEATURE_VALUE_TYPE(chrome::android::kSettingsInTabDesktop)},
  #else
       FEATURE_VALUE_TYPE(chrome::android::kSettingsInTab)},
-@@ -8987,6 +8991,13 @@ const FeatureEntry kFeatureEntries[] = {
+@@ -8988,6 +8992,13 @@ const FeatureEntry kFeatureEntries[] = {
           extensions_features::kBackForwardCacheForComponentExtensionFrames)},
  #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
  
@@ -983,7 +983,7 @@ index e82fb048d1495..e1da0e3ddcc29 100644
  #if BUILDFLAG(ENABLE_EXTENSIONS)
      {"api-contextual-tasks-private",
       flag_descriptions::kApiContextualTasksPrivateName,
-@@ -13802,13 +13813,13 @@ const FeatureEntry kFeatureEntries[] = {
+@@ -13803,13 +13814,13 @@ const FeatureEntry kFeatureEntries[] = {
       FEATURE_VALUE_TYPE(features::kReadAnythingSendFeedback)},
  #endif
  
@@ -3799,10 +3799,10 @@ index ac0499ab05e78..0d55559a08346 100644
                      && event.getClassification() == MotionEvent.CLASSIFICATION_TWO_FINGER_SWIPE) {
                  if (mPendingTwoFingerSwipeDownEvent != null) {
 diff --git a/components/embedder_support/user_agent_utils.cc b/components/embedder_support/user_agent_utils.cc
-index afd1e4c4d2a88..cfb0b12219357 100644
+index 7afc07cd24145..c3752eff8350a 100644
 --- a/components/embedder_support/user_agent_utils.cc
 +++ b/components/embedder_support/user_agent_utils.cc
-@@ -287,7 +287,7 @@ std::string GetUnifiedPlatform() {
+@@ -295,7 +295,7 @@ std::string GetUnifiedPlatform() {
  #if BUILDFLAG(IS_ANDROID)
    // The Android XR device by default also has the unified platform of desktop
    // form factor.
@@ -3811,7 +3811,7 @@ index afd1e4c4d2a88..cfb0b12219357 100644
        base::android::device_info::is_xr()) {
      return base::FeatureList::IsEnabled(
                 blink::features::kAndroidDesktopUASpoofAsChromeOS)
-@@ -559,7 +559,7 @@ bool GetMobileBitForUAMetadata() {
+@@ -567,7 +567,7 @@ bool GetMobileBitForUAMetadata() {
    // Android and not a desktop form factor, AND the kUseMobileUserAgent switch
    // is present.
  #if BUILDFLAG(IS_ANDROID)
@@ -3820,7 +3820,7 @@ index afd1e4c4d2a88..cfb0b12219357 100644
        base::android::device_info::is_xr()) {
      return false;
    }
-@@ -585,7 +585,7 @@ std::string GetPlatformVersion() {
+@@ -593,7 +593,7 @@ std::string GetPlatformVersion() {
    // info checks.
    if (!base::FeatureList::IsEnabled(
            blink::features::kAndroidDesktopUAPlatform) &&
@@ -3829,7 +3829,7 @@ index afd1e4c4d2a88..cfb0b12219357 100644
         base::android::device_info::is_xr())) {
      return std::string();
    }
-@@ -605,7 +605,7 @@ std::string GetPlatformVersion() {
+@@ -613,7 +613,7 @@ std::string GetPlatformVersion() {
  
  std::string GetPlatformForUAMetadata() {
  #if BUILDFLAG(IS_ANDROID)
@@ -3838,7 +3838,7 @@ index afd1e4c4d2a88..cfb0b12219357 100644
        base::android::device_info::is_xr()) {
      return base::FeatureList::IsEnabled(
                 blink::features::kAndroidDesktopUAPlatform)
-@@ -727,7 +727,7 @@ std::string GetCpuArchitecture() {
+@@ -735,7 +735,7 @@ std::string GetCpuArchitecture() {
  #elif BUILDFLAG(IS_IOS)
    return "arm";
  #elif BUILDFLAG(IS_ANDROID)
@@ -3847,7 +3847,7 @@ index afd1e4c4d2a88..cfb0b12219357 100644
        base::android::device_info::is_xr()) {
      return GetAndroidDesktopCpuArchitecture();
    }
-@@ -759,7 +759,7 @@ std::string GetCpuBitness() {
+@@ -767,7 +767,7 @@ std::string GetCpuBitness() {
  #elif BUILDFLAG(IS_APPLE) || BUILDFLAG(IS_FUCHSIA)
    return "64";
  #elif BUILDFLAG(IS_ANDROID)
@@ -3856,7 +3856,7 @@ index afd1e4c4d2a88..cfb0b12219357 100644
        base::android::device_info::is_xr()) {
      return "64";
    }
-@@ -825,7 +825,7 @@ std::string BuildModelInfo() {
+@@ -833,7 +833,7 @@ std::string BuildModelInfo() {
    // Model information is not exposed on Android desktop unless
    // kAndroidDesktopUAModel is enabled.
    if (!base::FeatureList::IsEnabled(blink::features::kAndroidDesktopUAModel) &&

@@ -1,8 +1,8 @@
 diff --git a/chrome/browser/about_flags.cc b/chrome/browser/about_flags.cc
-index 92aecaf8d4e23..b202e00b71c8f 100644
+index 33d297c06d89a..0d57152e0e423 100644
 --- a/chrome/browser/about_flags.cc
 +++ b/chrome/browser/about_flags.cc
-@@ -8287,6 +8287,12 @@ const FeatureEntry kFeatureEntries[] = {
+@@ -8288,6 +8288,12 @@ const FeatureEntry kFeatureEntries[] = {
       flag_descriptions::kForceHighPerformanceGPUDescription, kOsWin,
       SINGLE_VALUE_TYPE(switches::kForceHighPerformanceGPU)},
  

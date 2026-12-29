@@ -1,8 +1,8 @@
 diff --git a/components/embedder_support/user_agent_utils.cc b/components/embedder_support/user_agent_utils.cc
-index cfb0b12219357..142d616cd1c7e 100644
+index c3752eff8350a..9bb742208386e 100644
 --- a/components/embedder_support/user_agent_utils.cc
 +++ b/components/embedder_support/user_agent_utils.cc
-@@ -418,6 +418,8 @@ std::string GetOSVersion(IncludeAndroidBuildNumber include_android_build_number,
+@@ -426,6 +426,8 @@ std::string GetOSVersion(IncludeAndroidBuildNumber include_android_build_number,
  #elif BUILDFLAG(IS_ANDROID)
                        "%s%s", android_version_str.c_str(),
                        android_info_str.c_str()
@@ -11,7 +11,7 @@ index cfb0b12219357..142d616cd1c7e 100644
  #else
                        ""
  #endif
-@@ -804,6 +806,11 @@ std::string BuildOSCpuInfoFromOSVersionAndCpuType(const std::string& os_version,
+@@ -812,6 +814,11 @@ std::string BuildOSCpuInfoFromOSVersionAndCpuType(const std::string& os_version,
  #elif BUILDFLAG(IS_IOS)
                        "CPU %s OS %s like Mac OS X", cpu_type.c_str(),
                        os_version.c_str()

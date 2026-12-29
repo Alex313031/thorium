@@ -1,0 +1,49 @@
+diff --git a/components/embedder_support/user_agent_utils.cc b/components/embedder_support/user_agent_utils.cc
+index afd1e4c4d2a88..7afc07cd24145 100644
+--- a/components/embedder_support/user_agent_utils.cc
++++ b/components/embedder_support/user_agent_utils.cc
+@@ -55,6 +55,8 @@
+ 
+ namespace embedder_support {
+ 
++BASE_FEATURE(kChromeBrandCompatibility, base::FEATURE_DISABLED_BY_DEFAULT);
++
+ namespace {
+ 
+ #if BUILDFLAG(IS_WIN)
+@@ -164,6 +166,12 @@ const blink::UserAgentBrandList GetUserAgentBrandList(
+   std::optional<std::string> brand;
+ #if !BUILDFLAG(CHROMIUM_BRANDING)
+   brand = version_info::GetProductName();
++#else
++  // Keep explicit command-line UA overrides and their metadata rules intact.
++  if (base::FeatureList::IsEnabled(kChromeBrandCompatibility) &&
++      !GetUserAgentFromCommandLine().has_value()) {
++    brand = "Google Chrome";
++  }
+ #endif
+ 
+   std::string brand_version =
+diff --git a/components/embedder_support/user_agent_utils.h b/components/embedder_support/user_agent_utils.h
+index 969d223d70c33..a54345c0341ab 100644
+--- a/components/embedder_support/user_agent_utils.h
++++ b/components/embedder_support/user_agent_utils.h
+@@ -8,6 +8,7 @@
+ #include <optional>
+ #include <string>
+ 
++#include "base/feature_list.h"
+ #include "build/build_config.h"
+ #include "third_party/blink/public/common/user_agent/user_agent_brand_version_type.h"
+ #include "third_party/blink/public/common/user_agent/user_agent_metadata.h"
+@@ -18,6 +19,10 @@ struct UserAgentMetadata;
+ 
+ namespace embedder_support {
+ 
++// Reports Google Chrome in default UA Client Hints for Chromium-branded
++// builds. Explicit user agent overrides retain their upstream behavior.
++BASE_DECLARE_FEATURE(kChromeBrandCompatibility);
++
+ enum class IncludeAndroidBuildNumber { Include, Exclude };
+ enum class IncludeAndroidModel { Include, Exclude };
+ 

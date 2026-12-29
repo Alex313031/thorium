@@ -46,10 +46,10 @@ index abee8d241a993..6a9971c5d8541 100644
        <!-- Saving Page-->
        <message name="IDS_SAVE_PAGE_DESC_HTML_ONLY" desc="In the Save Page dialog, the description of saving only the HTML of a webpage.">
 diff --git a/chrome/browser/about_flags.cc b/chrome/browser/about_flags.cc
-index 03f40f517b83c..e82fb048d1495 100644
+index 4ddfbdce8bad8..f8dddca3cd997 100644
 --- a/chrome/browser/about_flags.cc
 +++ b/chrome/browser/about_flags.cc
-@@ -8400,6 +8400,12 @@ const FeatureEntry kFeatureEntries[] = {
+@@ -8401,6 +8401,12 @@ const FeatureEntry kFeatureEntries[] = {
       FEATURE_VALUE_TYPE(
           heavy_ad_intervention::features::kHeavyAdPrivacyMitigations)},
  

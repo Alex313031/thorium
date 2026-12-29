@@ -314,7 +314,7 @@ index e6d4faa7793e7..a6352e11d3861 100644
    "+components/content_capture/common",
    "+components/content_extraction/content/browser",
 diff --git a/chrome/browser/about_flags.cc b/chrome/browser/about_flags.cc
-index e1da0e3ddcc29..92aecaf8d4e23 100644
+index ca54bd7ad24b9..33d297c06d89a 100644
 --- a/chrome/browser/about_flags.cc
 +++ b/chrome/browser/about_flags.cc
 @@ -102,6 +102,7 @@
@@ -2938,7 +2938,7 @@ index 5555eafc81974..565a3e0dad10b 100644
  }  // namespace tab_util
  
 diff --git a/chrome/browser/thorium_flag_entries.h b/chrome/browser/thorium_flag_entries.h
-index 766b4912ec545..389f509bb1d4a 100644
+index e2fff0b371dfa..ca49fddcff7d8 100644
 --- a/chrome/browser/thorium_flag_entries.h
 +++ b/chrome/browser/thorium_flag_entries.h
 @@ -26,6 +26,13 @@

@@ -24,6 +24,30 @@ The command line used by a running desktop build is shown on
 `thorium://flags` are experiments and do not necessarily map one-to-one to a
 single command-line switch.
 
+## Chrome brand compatibility
+
+Open `chrome://flags/#chrome-brand-compatibility` (also available through
+`thorium://flags`), enable **Chrome Brand Compatibility**, and restart Thorium.
+The feature is disabled by default and applies to all profiles, including
+Incognito and Guest windows, on desktop and Android.
+
+For command-line control, use `--enable-features=ChromeBrandCompatibility`
+or `--disable-features=ChromeBrandCompatibility`. Append the feature name to
+an existing comma-separated feature list when using other feature overrides.
+Fully exit Thorium before launching it with changed arguments.
+
+When enabled, default UA Client Hints include `Google Chrome` alongside
+`Chromium` and GREASE. Major and full versions come from the actual Chromium
+version, and brand ordering follows Chromium's existing algorithm. HTTP headers,
+page and worker JavaScript, and extension contexts use the same default metadata.
+The traditional User-Agent string and platform information retain their existing
+behavior. A valid `--user-agent` override takes precedence and keeps Chromium's
+normal metadata handling; DevTools and WebContents UA overrides also retain
+precedence.
+
+This option addresses browser-brand checks. It does not guarantee that a site
+will accept a login or that a native application will recognize the browser.
+
 ## WebRTC IP handling policy
 
 Open `chrome://flags/#webrtc-ip-handling-policy` (also available through

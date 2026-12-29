@@ -143,6 +143,7 @@ other/quiet-notification-defaults.patch
 other/secure-doh-without-system-dns-config.patch
 other/keep-doh-enabled-on-managed-devices.patch
 other/add-flag-for-encrypted-client-hello.patch
+other/add-flag-for-chrome-brand-compatibility.patch
 other/reduce-doh-request-headers.patch
 other/disable-alternate-error-pages-by-default.patch
 other/add-flag-to-keep-all-history.patch

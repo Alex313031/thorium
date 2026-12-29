@@ -235,6 +235,7 @@ overlay-derived, or still need separate provenance review.
 - [`secure-doh-without-system-dns-config.patch`](../other/secure-doh-without-system-dns-config.patch) — Keeps explicitly configured Secure DoH available without system DNS configuration, with a `#disable-thorium-dns-config` opt-out. Other DNS modes and configuration merging retain upstream behavior.
 - [`keep-doh-enabled-on-managed-devices.patch`](../other/keep-doh-enabled-on-managed-devices.patch) — Prevents device-management and parental-control detection from implicitly disabling DoH; an explicit managed `DnsOverHttpsMode` policy remains authoritative.
 - [`add-flag-for-encrypted-client-hello.patch`](../other/add-flag-for-encrypted-client-hello.patch)
+- [`add-flag-for-chrome-brand-compatibility.patch`](../other/add-flag-for-chrome-brand-compatibility.patch) — Adds the opt-in `ChromeBrandCompatibility` feature. Reports `Google Chrome` alongside `Chromium` and GREASE in default UA Client Hints, using the actual Chromium versions and upstream ordering. Preserves explicit UA overrides. The flag entry is owned by `thorium-flags-registration.patch`; see [usage](CMDLINE_FLAGS_LIST.md#chrome-brand-compatibility).
 - [`reduce-doh-request-headers.patch`](../other/reduce-doh-request-headers.patch)
 - [`disable-alternate-error-pages-by-default.patch`](../other/disable-alternate-error-pages-by-default.patch)
 - [`add-flag-to-keep-all-history.patch`](../other/add-flag-to-keep-all-history.patch)
