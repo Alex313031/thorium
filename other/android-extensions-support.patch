@@ -3038,7 +3038,7 @@ index 9e01bd8c61036..c5406797cfbbc 100644
          Delete app data?
        </message>
 diff --git a/chrome/browser/ui/android/toolbar/java/res/layout/toolbar_phone.xml b/chrome/browser/ui/android/toolbar/java/res/layout/toolbar_phone.xml
-index 9e1f21d5a0c8e..078568eaf4c1b 100644
+index 9e1f21d5a0c8e..74f9891343fa2 100644
 --- a/chrome/browser/ui/android/toolbar/java/res/layout/toolbar_phone.xml
 +++ b/chrome/browser/ui/android/toolbar/java/res/layout/toolbar_phone.xml
 @@ -74,6 +74,12 @@ found in the LICENSE file.
@@ -3049,7 +3049,7 @@ index 9e1f21d5a0c8e..078568eaf4c1b 100644
 +            android:id="@+id/extensions_toolbar_container_stub"
 +            android:inflatedId="@+id/extensions_toolbar_container"
 +            android:layout_width="wrap_content"
-+            android:layout_height="match_parent" />
++            android:layout_height="@dimen/toolbar_button_height" />
 +
          <org.chromium.chrome.browser.toolbar.top.ToggleTabStackButton
              android:id="@+id/tab_switcher_button"

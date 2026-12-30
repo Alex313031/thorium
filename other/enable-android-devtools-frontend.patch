@@ -1,5 +1,5 @@
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/contextmenu/ChromeContextMenuPopulator.java b/chrome/android/java/src/org/chromium/chrome/browser/contextmenu/ChromeContextMenuPopulator.java
-index 6cb7d74d71e79..81fa32df9b471 100644
+index 6cb7d74d71e79..023703a39a53b 100644
 --- a/chrome/android/java/src/org/chromium/chrome/browser/contextmenu/ChromeContextMenuPopulator.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/contextmenu/ChromeContextMenuPopulator.java
 @@ -87,7 +87,6 @@ import org.chromium.chrome.browser.share.qrcode.QrCodeCoordinator;
@@ -10,15 +10,7 @@ index 6cb7d74d71e79..81fa32df9b471 100644
  import org.chromium.chrome.browser.translate.TranslateBridge;
  import org.chromium.chrome.browser.translate.TranslateUtils;
  import org.chromium.chrome.browser.ui.lens.LensOverlayCoordinator;
-@@ -120,7 +119,6 @@ import org.chromium.ui.listmenu.ListMenuSubmenuItemProperties;
- import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
- import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
- import org.chromium.ui.modelutil.PropertyModel;
--import org.chromium.ui.mojom.MenuSourceType;
- import org.chromium.ui.widget.Toast;
- import org.chromium.url.GURL;
- 
-@@ -487,16 +485,7 @@ public class ChromeContextMenuPopulator implements ContextMenuPopulator {
+@@ -487,16 +486,7 @@ public class ChromeContextMenuPopulator implements ContextMenuPopulator {
  
      @VisibleForTesting
      boolean shouldShowEmptySpaceContextMenu() {

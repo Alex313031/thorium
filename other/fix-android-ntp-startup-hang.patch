@@ -65,6 +65,54 @@ index d191ff6706f1b..11d0edd7affd0 100644
              case UrlConstants.BOOKMARKS_HOST ->
                      isIncognito
                              ? isIncognitoBookmarksPageOverrideEnabled()
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tab/TabImpl.java b/chrome/android/java/src/org/chromium/chrome/browser/tab/TabImpl.java
+index 699d9546a55b2..5789e85f09f49 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/tab/TabImpl.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/tab/TabImpl.java
+@@ -97,6 +97,7 @@ import org.chromium.components.autofill.AutofillSelectionActionMenuDelegate;
+ import org.chromium.components.autofill.AutofillSelectionMenuItemHelper;
+ import org.chromium.components.embedder_support.contextmenu.ContextMenuPopulatorFactory;
+ import org.chromium.components.embedder_support.util.UrlConstants;
++import org.chromium.components.embedder_support.util.UrlUtilities;
+ import org.chromium.components.embedder_support.view.ContentView;
+ import org.chromium.components.embedder_support.virtual_structure.PageContentProtoViewStructureBuilder;
+ import org.chromium.components.prefs.PrefChangeRegistrar;
+@@ -2685,8 +2686,13 @@ class TabImpl implements Tab {
+                 assumeNonNull(failedRestoreUrl);
+                 LoadUrlParams params =
+                         new LoadUrlParams(failedRestoreUrl, PageTransition.GENERATED);
+-                params.setIsRendererInitiated(true);
+-                params.setInitiatorOrigin(Origin.createOpaqueOrigin());
++                // Recreate an internal NTP as a browser navigation so its extension
++                // override can load. Keep the opaque initiator for all other URLs,
++                // including direct chrome-extension:// URLs.
++                if (!UrlUtilities.isNtpUrl(failedRestoreUrl)) {
++                    params.setIsRendererInitiated(true);
++                    params.setInitiatorOrigin(Origin.createOpaqueOrigin());
++                }
+                 loadUrl(params);
+             }
+         }
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tabmodel/TabPersistentStoreImpl.java b/chrome/android/java/src/org/chromium/chrome/browser/tabmodel/TabPersistentStoreImpl.java
+index ea70647677c3c..0ac3b405e45f3 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/tabmodel/TabPersistentStoreImpl.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/tabmodel/TabPersistentStoreImpl.java
+@@ -964,8 +964,13 @@ public class TabPersistentStoreImpl implements TabPersistentStore {
+                 }
+             }
+             LoadUrlParams params = new LoadUrlParams(tabToRestore.url);
+-            params.setIsRendererInitiated(true);
+-            params.setInitiatorOrigin(Origin.createOpaqueOrigin());
++            // Recreate an internal NTP as a browser navigation so its extension
++            // override can load. Keep the opaque initiator for all other URLs,
++            // including direct chrome-extension:// URLs.
++            if (!UrlUtilities.isNtpUrl(tabToRestore.url)) {
++                params.setIsRendererInitiated(true);
++                params.setInitiatorOrigin(Origin.createOpaqueOrigin());
++            }
+             tab =
+                     tabCreator.createNewTab(
+                             params, TabLaunchType.FROM_RESTORE, /* parent= */ null, restoredIndex);
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ui/AppLaunchDrawBlocker.java b/chrome/android/java/src/org/chromium/chrome/browser/ui/AppLaunchDrawBlocker.java
 index 3181ee8150f09..c27588095252a 100644
 --- a/chrome/android/java/src/org/chromium/chrome/browser/ui/AppLaunchDrawBlocker.java
@@ -149,6 +197,139 @@ index 3181ee8150f09..c27588095252a 100644
          mBlockDrawForInitialTab = false;
          RecordHistogram.recordTimesHistogram(
                  "Android.AppLaunchDrawBlocker.ActiveTabAvailable", uptimeMillis() - mStartTime);
+diff --git a/chrome/browser/sessions/BUILD.gn b/chrome/browser/sessions/BUILD.gn
+index 0314f32cc625f..abac85a408616 100644
+--- a/chrome/browser/sessions/BUILD.gn
++++ b/chrome/browser/sessions/BUILD.gn
+@@ -104,6 +104,7 @@ source_set("impl") {
+     sources += [ "session_restore_android.cc" ]
+     deps += [
+       "//chrome/browser/android:tabs_public",
++      "//chrome/browser/flags:flags_android",
+       "//chrome/browser/ui/android/tab_model",
+       "//chrome/browser/ui/browser_window:create_browser_window",
+     ]
+diff --git a/chrome/browser/sessions/chrome_serialized_navigation_driver.cc b/chrome/browser/sessions/chrome_serialized_navigation_driver.cc
+index 516c0b3428b80..5dd7a605365ea 100644
+--- a/chrome/browser/sessions/chrome_serialized_navigation_driver.cc
++++ b/chrome/browser/sessions/chrome_serialized_navigation_driver.cc
+@@ -12,6 +12,8 @@
+ #include "content/public/common/referrer.h"
+ 
+ #if BUILDFLAG(IS_ANDROID)
++#include "base/feature_list.h"
++#include "chrome/browser/flags/android/chrome_feature_list.h"
+ #include "chrome/browser/search/search.h"
+ #include "content/public/common/content_features.h"
+ #include "third_party/blink/public/common/page_state/page_state.h"
+@@ -69,11 +71,11 @@ void ChromeSerializedNavigationDriver::Sanitize(
+   }
+ 
+ #if BUILDFLAG(IS_ANDROID)
+-  // If the WebUI NTP is enabled, then we need to skip the rewrite from
+-  // chrome://newtab to the native chrome-native://newtab url. Otherwise,
+-  // users that previously had a WebUI NTP open will see the native NTP upon
+-  // session restore.
++  // Keep chrome://newtab and its PageState when WebUI or URL overrides are
++  // supported. Rewriting to chrome-native://newtab would discard an
++  // extension or policy NTP and explicitly select the native page instead.
+   if (!search::IsWebUiNtpEnabledForDesktopAndroid() &&
++      !base::FeatureList::IsEnabled(chrome::android::kChromeNativeUrlOverriding) &&
+       search::IsNewTabOrigin(navigation->virtual_url())) {
+     ChangeDestination(GURL(chrome::kChromeUINativeNewTabURL), navigation);
+   }
+diff --git a/chrome/browser/tab/BUILD.gn b/chrome/browser/tab/BUILD.gn
+index 4eddee29e0690..6dd03b203fb2b 100644
+--- a/chrome/browser/tab/BUILD.gn
++++ b/chrome/browser/tab/BUILD.gn
+@@ -107,6 +107,7 @@ android_library("java") {
+     "//chrome/browser/ui/android/pdf:java",
+     "//chrome/browser/ui/android/pdf:pdf_info_java",
+     "//chrome/browser/ui/android/strings:ui_strings_grd",
++    "//chrome/browser/url_constants/android:java",
+     "//chrome/browser/util:java",
+     "//components/browser_ui/util/android:java",
+     "//components/commerce/core:proto_java",
+diff --git a/chrome/browser/tab/java/src/org/chromium/chrome/browser/tab/TabStateAttributes.java b/chrome/browser/tab/java/src/org/chromium/chrome/browser/tab/TabStateAttributes.java
+index fda1e3cf711de..9a0a829a81c37 100644
+--- a/chrome/browser/tab/java/src/org/chromium/chrome/browser/tab/TabStateAttributes.java
++++ b/chrome/browser/tab/java/src/org/chromium/chrome/browser/tab/TabStateAttributes.java
+@@ -15,8 +15,8 @@ import org.chromium.base.task.PostTask;
+ import org.chromium.base.task.TaskTraits;
+ import org.chromium.build.annotations.NullMarked;
+ import org.chromium.build.annotations.Nullable;
++import org.chromium.chrome.browser.url_constants.UrlOverrideUtils;
+ import org.chromium.components.embedder_support.util.UrlConstants;
+-import org.chromium.components.embedder_support.util.UrlUtilities;
+ import org.chromium.content_public.browser.NavigationHandle;
+ import org.chromium.content_public.browser.WebContents;
+ import org.chromium.content_public.browser.WebContentsObserver;
+@@ -354,7 +354,11 @@ public class TabStateAttributes {
+ 
+     private static boolean isNtpWithoutNavigationState(Tab tab) {
+         GURL url = tab.getUrl();
+-        return url != null && UrlUtilities.isNtpUrl(url) && !tab.canGoBack() && !tab.canGoForward();
++        // An overridden NTP is a web page with navigation state worth saving.
++        return url != null
++                && UrlOverrideUtils.isNativeNtpUrl(url, tab.isIncognito())
++                && !tab.canGoBack()
++                && !tab.canGoForward();
+     }
+ 
+     /**
+diff --git a/chrome/browser/tab/web_contents_state.cc b/chrome/browser/tab/web_contents_state.cc
+index b471d0cddd3df..05c8fd47b20c1 100644
+--- a/chrome/browser/tab/web_contents_state.cc
++++ b/chrome/browser/tab/web_contents_state.cc
+@@ -18,9 +18,11 @@
+ #include "base/android/jni_bytebuffer.h"
+ #include "base/android/jni_string.h"
+ #include "base/containers/span.h"
++#include "base/feature_list.h"
+ #include "base/logging.h"
+ #include "base/metrics/histogram_functions.h"
+ #include "base/pickle.h"
++#include "chrome/browser/flags/android/chrome_feature_list.h"
+ #include "chrome/browser/profiles/profile.h"
+ #include "chrome/browser/search/search.h"
+ #include "chrome/common/webui_url_constants.h"
+@@ -162,14 +164,22 @@ std::unique_ptr<content::NavigationEntry> CreatePendingNavigationEntry(
+     referrer.policy = content::Referrer::ConvertToPolicy(referrer_policy);
+   }
+ 
+-  url::Origin initiator_origin =
+-      std::move(optional_initiator_origin).value_or(url::Origin());
++  // Lazy browser-created NTPs must retain their browser initiator when
++  // serialized. An invented opaque origin would block an extension override
++  // when the pending navigation is restored. Preserve any supplied origin.
++  const bool is_browser_ntp =
++      !optional_initiator_origin.has_value() &&
++      (search::IsNewTabOrigin(url) ||
++       url == GURL(chrome::kChromeUINativeNewTabURL));
++  if (!is_browser_ntp && !optional_initiator_origin.has_value()) {
++    optional_initiator_origin = url::Origin();
++  }
+   // TODO(crbug.com/40062134): Deal with getting initiator_base_url
+   // plumbed here too.
+   auto navigation_entry = content::NavigationController::CreateNavigationEntry(
+-      std::move(url), referrer, initiator_origin,
++      std::move(url), referrer, std::move(optional_initiator_origin),
+       /* initiator_base_url= */ std::nullopt, ui::PAGE_TRANSITION_LINK,
+-      /* is_renderer_initiated= */ true,
++      /* is_renderer_initiated= */ !is_browser_ntp,
+       /* extra_headers= */ "", browser_context,
+       /* blob_url_loader_factory= */ nullptr);
+   navigation_entry->SetTitle(std::move(title));
+@@ -458,7 +468,8 @@ bool WebContentsState::ExtractMetadata(base::span<const uint8_t> buffer,
+   }
+ 
+   // To match the sanitization in ChromeSerializedNavigationDriver::Sanitize.
+-  if (!search::IsWebUiNtpEnabledForDesktopAndroid()) {
++  if (!search::IsWebUiNtpEnabledForDesktopAndroid() &&
++      !base::FeatureList::IsEnabled(chrome::android::kChromeNativeUrlOverriding)) {
+     std::string_view newtab_no_slash = chrome::kChromeUINewTabURL;
+     if (!newtab_no_slash.empty() && newtab_no_slash.back() == '/') {
+       newtab_no_slash.remove_suffix(1);
 diff --git a/chrome/browser/url_constants/android/java/src/org/chromium/chrome/browser/url_constants/UrlOverrideUtils.java b/chrome/browser/url_constants/android/java/src/org/chromium/chrome/browser/url_constants/UrlOverrideUtils.java
 index 6a76fe2198f42..0f77964524902 100644
 --- a/chrome/browser/url_constants/android/java/src/org/chromium/chrome/browser/url_constants/UrlOverrideUtils.java

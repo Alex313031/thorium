@@ -2851,10 +2851,10 @@ index b5d176f4a4ccf..1a63a3b1d340b 100644
          case routes.MANAGE_PROFILE:
            this.$.viewManager.switchView(
 diff --git a/chrome/browser/sessions/chrome_serialized_navigation_driver.cc b/chrome/browser/sessions/chrome_serialized_navigation_driver.cc
-index 516c0b3428b80..f5da8fe22d81f 100644
+index 5dd7a605365ea..c312d1a01057e 100644
 --- a/chrome/browser/sessions/chrome_serialized_navigation_driver.cc
 +++ b/chrome/browser/sessions/chrome_serialized_navigation_driver.cc
-@@ -51,6 +51,7 @@ ChromeSerializedNavigationDriver::GetInstance() {
+@@ -53,6 +53,7 @@ ChromeSerializedNavigationDriver::GetInstance() {
  
  void ChromeSerializedNavigationDriver::Sanitize(
      sessions::SerializedNavigationEntry* navigation) const {

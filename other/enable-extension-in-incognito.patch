@@ -410,7 +410,7 @@ index 68ef64a24293b..00a2bd7e57388 100644
 +    default void didDestroyed() {}
  }
 diff --git a/chrome/browser/ui/android/extensions/extension_actions_bridge.cc b/chrome/browser/ui/android/extensions/extension_actions_bridge.cc
-index 3adefe262a9df..a03d091e76bc7 100644
+index 3adefe262a9df..6c87b82b05d1b 100644
 --- a/chrome/browser/ui/android/extensions/extension_actions_bridge.cc
 +++ b/chrome/browser/ui/android/extensions/extension_actions_bridge.cc
 @@ -13,7 +13,11 @@
@@ -438,7 +438,7 @@ index 3adefe262a9df..a03d091e76bc7 100644
        java_object_(java_object) {}
  
  ExtensionActionsBridge::~ExtensionActionsBridge() = default;
-@@ -52,12 +55,30 @@ void ExtensionActionsBridge::ClearExtensionData(JNIEnv* env) {
+@@ -52,12 +55,33 @@ void ExtensionActionsBridge::ClearExtensionData(JNIEnv* env) {
          install_directory, install_updacked_directory));
  }
  
@@ -446,10 +446,13 @@ index 3adefe262a9df..a03d091e76bc7 100644
 +  // A TabModel-scoped bridge can be removed while another window still uses the
 +  // same OTR profile. Its extensions must keep running until the last tab of
 +  // that profile is closed.
-+  for (const TabModel* model : TabModelList::models()) {
-+    if (model->GetProfile() == profile_ && model->GetTabCount() > 0) {
-+      return;
-+    }
++  bool has_tabs = false;
++  TabModelList::ForEach(profile_, [&has_tabs](TabModel* model) {
++    has_tabs = model->GetTabCount() > 0;
++    return !has_tabs;
++  });
++  if (has_tabs) {
++    return;
 +  }
 +  extensions::ProcessManager* manager =
 +          extensions::ProcessManagerFactory::GetForBrowserContextIfExists(profile_);
@@ -1811,7 +1814,7 @@ index 3ba82278067e2..92795c99258fa 100644
              ChromeAndroidTask task,
              Profile profile,
 diff --git a/chrome/browser/ui/android/toolbar/java/src/org/chromium/chrome/browser/toolbar/extensions/ExtensionsToolbarCoordinatorImpl.java b/chrome/browser/ui/android/toolbar/java/src/org/chromium/chrome/browser/toolbar/extensions/ExtensionsToolbarCoordinatorImpl.java
-index 48126aade4cb2..939c11d110c2f 100644
+index 48126aade4cb2..1721466ff86e0 100644
 --- a/chrome/browser/ui/android/toolbar/java/src/org/chromium/chrome/browser/toolbar/extensions/ExtensionsToolbarCoordinatorImpl.java
 +++ b/chrome/browser/ui/android/toolbar/java/src/org/chromium/chrome/browser/toolbar/extensions/ExtensionsToolbarCoordinatorImpl.java
 @@ -4,6 +4,8 @@
@@ -1883,18 +1886,19 @@ index 48126aade4cb2..939c11d110c2f 100644
      }
  
      @Override
-@@ -316,6 +326,10 @@ public class ExtensionsToolbarCoordinatorImpl
+@@ -316,6 +326,11 @@ public class ExtensionsToolbarCoordinatorImpl
          mToolbarModel.set(
                  ExtensionsToolbarProperties.EXTENSIONS_MENU_BUTTON_DEFAULT_BACKGROUND,
                  backgroundResource);
 +        mExtensionsMenuCoordinator.onTintChanged(
 +                /* tintList= */ null,
 +                mThemeColorProvider.getTint(),
++                mThemeColorProvider.getUnfocusedAlpha(),
 +                BrandedColorScheme.APP_DEFAULT);
      }
  
      @Override
-@@ -467,6 +481,8 @@ public class ExtensionsToolbarCoordinatorImpl
+@@ -467,6 +482,8 @@ public class ExtensionsToolbarCoordinatorImpl
              mExtensionsMenuCoordinator.setMenuButtonPinned(isMenuButtonPinned());
          }
  
