@@ -1,4 +1,16 @@
 {
+  "chrome/android/java/res_chromium_base/mipmap-hdpi/app_icon.png": [
+    "android_webview/nonembedded/java/res_icon/drawable-hdpi/icon_webview.png"
+  ],
+  "chrome/android/java/res_chromium_base/mipmap-mdpi/app_icon.png": [
+    "android_webview/nonembedded/java/res_icon/drawable-mdpi/icon_webview.png"
+  ],
+  "chrome/android/java/res_chromium_base/mipmap-xhdpi/app_icon.png": [
+    "android_webview/nonembedded/java/res_icon/drawable-xhdpi/icon_webview.png"
+  ],
+  "chrome/android/java/res_chromium_base/mipmap-xxhdpi/app_icon.png": [
+    "android_webview/nonembedded/java/res_icon/drawable-xxhdpi/icon_webview.png"
+  ],
   "chrome/app/theme/chromium/product_logo_128.png": [
     "chrome/app/theme/chromium/linux/product_logo_128.png"
   ],

@@ -133,3 +133,20 @@ target is published as `arm32` to distinguish 32-bit ARM from ARM64:
 The same suffix is used by `Thorium_Shell_*.apk` and
 `SystemWebView_*.apk`. Each output directory must still be generated and built
 for only one target CPU; renaming does not create a multi-architecture APK.
+
+## System WebView
+
+`SystemWebView_*.apk` is a separate WebView provider named **Thorium WebView**,
+with package name `com.thorium.webview`. Its application and WebView DevTools
+icons reuse Thorium's Android artwork at all four upstream densities through
+[`resource_aliases.json`](../../infra/resource_aliases.json). Rerun `setup.py`
+after updating the artwork or aliases, before building the APK.
+
+Installing the APK alone does not make it selectable in Android's **WebView
+implementation** menu. The ROM must support this provider and its signing
+identity; the package must also meet Android's SDK, version and installation
+requirements. Standard AOSP and Google configurations do not list
+`com.thorium.webview`. ROM maintainers can integrate it as a supported provider
+using Chromium's [WebView integration guide](https://chromium.googlesource.com/chromium/src/+/HEAD/android_webview/docs/aosp-system-integration.md).
+See [provider requirements](https://chromium.googlesource.com/chromium/src/+/HEAD/android_webview/docs/webview-providers.md)
+for details. Changing the app name or icon does not change provider eligibility.

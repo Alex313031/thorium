@@ -266,7 +266,9 @@ def copy_plan_destinations(plan: CopyPlan) -> set[Path]:
 
 def is_managed_relative_path(parts: tuple[str, ...]) -> bool:
     return bool(parts) and (
-        parts[0] in OVERLAY_COMPONENTS or parts[:2] == ("out", "thorium")
+        parts[0] in OVERLAY_COMPONENTS
+        or parts[:4] == ("android_webview", "nonembedded", "java", "res_icon")
+        or parts[:2] == ("out", "thorium")
     )
 
 
