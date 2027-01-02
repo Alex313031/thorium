@@ -183,7 +183,7 @@ index 74e819fd912db9337bcda0ea427d895893edf70a..41598d11693d048dc2f40b7ca5952206
      // On failure, we only expect the CV to timeout. Any other error value means
      // that we've unexpectedly woken up.
      // Note that WAIT_TIMEOUT != ERROR_TIMEOUT. WAIT_TIMEOUT is used with the
-@@ -64,12 +122,560 @@
+@@ -64,12 +122,561 @@
  #endif
  }
  
@@ -319,7 +319,8 @@ index 74e819fd912db9337bcda0ea427d895893edf70a..41598d11693d048dc2f40b7ca5952206
 +  TimedWait(TimeDelta::Max(), location);
 +}
 +
-+void WinXPCondVar::TimedWait(TimeDelta max_time, const Location& location) {
++void WinXPCondVar::TimedWait(TimeDelta max_time, const Location& location)
++    NO_THREAD_SAFETY_ANALYSIS {
 +  Event* waiting_event;
 +  HANDLE handle;
 +  {

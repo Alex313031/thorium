@@ -1021,7 +1021,7 @@ index 2ccae666da4ed..1dfe230d39fbd 100644
 +        if (TlsImage &&
 +            TlsImage->AddressOfIndex
 +           ) {
-+            LdrpNumberOfTlsEntries = ( (*(PLONG)TlsImage->AddressOfIndex + 1 > LdrpNumberOfTlsEntries) ? (*(PLONG)TlsImage->AddressOfIndex + 1) : LdrpNumberOfTlsEntries ) ;
++            const LONG tls_entries = *(PLONG)TlsImage->AddressOfIndex + 1; LdrpNumberOfTlsEntries = (tls_entries > 0 && static_cast<ULONG>(tls_entries) > LdrpNumberOfTlsEntries) ? static_cast<ULONG>(tls_entries) : LdrpNumberOfTlsEntries;
 +        }
 +    }
 +
@@ -2347,7 +2347,7 @@ index 2179eab70973e..9d568b126f64f 100644
 +        if (TlsImage &&
 +            TlsImage->AddressOfIndex
 +           ) {
-+            LdrpNumberOfTlsEntries = ( (*(PLONG)TlsImage->AddressOfIndex + 1 > LdrpNumberOfTlsEntries) ? (*(PLONG)TlsImage->AddressOfIndex + 1) : LdrpNumberOfTlsEntries ) ;
++            const LONG tls_entries = *(PLONG)TlsImage->AddressOfIndex + 1; LdrpNumberOfTlsEntries = (tls_entries > 0 && static_cast<ULONG>(tls_entries) > LdrpNumberOfTlsEntries) ? static_cast<ULONG>(tls_entries) : LdrpNumberOfTlsEntries;
 +        }
 +    }
 +

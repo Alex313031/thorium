@@ -17587,7 +17587,7 @@ index 0000000000000..5b73abfb425b4
 +  base::Lock global_lock_;
 +
 +  base::Lock lock_;
-+  std::map<NodeName, raw_ptr<TestNode, CtnExperimental>> nodes_;
++  std::map<NodeName, raw_ptr<TestNode>> nodes_;
 +};
 +
 +}  // namespace
@@ -22643,7 +22643,7 @@ index 0000000000000..c3f616ac32774
 + private:
 +  friend class Watch;
 +
-+  using WatchSet = std::set<raw_ptr<const Watch, SetExperimental>>;
++  using WatchSet = std::set<raw_ptr<const Watch>>;
 +
 +  ~WatcherDispatcher() override;
 +

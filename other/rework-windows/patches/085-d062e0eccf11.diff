@@ -154,6 +154,14 @@ diff --git a/net/quic/quic_chromium_client_session.cc b/net/quic/quic_chromium_c
        std::make_unique<QuicChromiumPacketWriter>(socket_ptr, task_runner_),
        CreateSessionAliveCallback(), IsGoogleHost(session_key_.host()));
  }
+@@ -4558,6 +4576,6 @@
+       std::move(ipv6_context), fallback_ipv4_peer_address,
+       std::make_unique<QuicChromiumPacketReader>(
+           std::move(socket), clock_, this, yield_after_packets_,
+-          yield_after_duration_, net_log_),
++          yield_after_duration_, session_pool_->report_ecn(), net_log_),
+       std::make_unique<QuicChromiumPacketWriter>(socket_ptr, task_runner_));
+ }
 diff --git a/net/quic/quic_chromium_client_session.h b/net/quic/quic_chromium_client_session.h
 index 8707b6107c9f2..3dbd801d13a49 100644
 --- a/net/quic/quic_chromium_client_session.h
